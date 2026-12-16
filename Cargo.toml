@@ -1,0 +1,30 @@
+[workspace]
+members = ["examples/owned", "examples/standalone"]
+default-members = ["."]
+resolver = "3"
+
+[package]
+name = "nsh-components"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/luoluoqixi/nsh-components"
+description = "基于 NSH 的跨平台 Rust 组件库和可嵌入示例"
+readme = "README.md"
+include = ["/src/**", "/tests/**", "/LICENSE", "/README.md", "/native/**", "/build.rs"]
+
+[features]
+default = []
+gallery = []
+full = ["editor", "rich-editor", "term", "plot", "highlight", "emoji-picker", "math"]
+editor = ["nsh-base/editor"]
+rich-editor = ["nsh-base/rich-editor"]
+term = ["nsh-base/term"]
+plot = ["nsh-base/plot"]
+highlight = ["nsh-base/highlight"]
+emoji-picker = ["nsh-base/emoji-picker"]
+math = ["nsh-base/math"]
+
+[dependencies]
+nsh-core = "0.9.0"
+nsh-base = { version = "0.9.0", default-features = false }

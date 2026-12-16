@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# 用只读 Git 查询生成提交区间的审查材料。可指定输出文件，默认写入计划的临时目录。
+# 用法：review-package [-C DIR] PLAN_FILE BASE HEAD [OUTFILE]
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+if [ "${1:-}" = "-C" ]; then
+  [ -d "${2:-}" ] || { echo "bad -C directory: ${2:-}" >&2; exit 2; }
+  cd "$2"
+  shift 2
+fi
+
+if [ $# -lt 3 ] || [ $# -gt 4 ]; then
+  echo "usage: review-package [-C DIR] PLAN_FILE BASE HEAD [OUTFILE]" >&2
+  exit 2
+fi
+
+plan=$1
+base=$2
+head=$3
+[ -f "$plan" ] || { echo "no such plan file: $plan" >&2; exit 2; }
+
+# Invoke via bash rather than direct exec: some extractors (Python zipfile)
+# strip Unix exec bits when unpacking marketplace packages (#2040).
+repo=$("${BASH:-bash}" "$here/sdd-repo")
+
+# 先解析成提交 ID，避免把传入的引用当作命令选项或路径。
+export GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1
+base=$(git -C "$repo" rev-parse --verify --quiet --end-of-options "${base}^{commit}") || { echo "无效的 BASE: $2" >&2; exit 2; }
+head=$(git -C "$repo" rev-parse --verify --quiet --end-of-options "${head}^{commit}") || { echo "无效的 HEAD: $3" >&2; exit 2; }
+
+# Range guards (exit 3): a wrong-branch HEAD yields a range that is empty or
+# not rooted at BASE; either would silently produce a bogus review package.
+git -C "$repo" merge-base --is-ancestor "$base" "$head" || { echo "HEAD is not a descendant of BASE: ${base}..${head}" >&2; exit 3; }
+[ "$(git -C "$repo" rev-list --count "${base}..${head}")" -gt 0 ] || { echo "empty commit range: ${base}..${head}" >&2; exit 3; }
+
+if [ $# -eq 4 ]; then
+  out=$4
+else
+  dir=$("${BASH:-bash}" "$here/sdd-workspace" "$plan")
+  out="$dir/review-$(git -C "$repo" rev-parse --short "$base")..$(git -C "$repo" rev-parse --short "$head").diff"
+fi
+
+{
+  echo "# Review package: ${base}..${head}"
+  echo
+  echo "## Commits"
+  git -C "$repo" log --oneline "${base}..${head}"
+  echo
+  echo "## Files changed"
+  git -C "$repo" diff --no-ext-diff --no-textconv --stat "${base}..${head}"
+  echo
+  echo "## Diff"
+  git -C "$repo" diff --no-ext-diff --no-textconv -U10 "${base}..${head}"
+} > "$out"
+
+commits=$(git -C "$repo" rev-list --count "${base}..${head}")
+echo "wrote ${out}: ${commits} commit(s), $(wc -c < "$out" | tr -d ' ') bytes"

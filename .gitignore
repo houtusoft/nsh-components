@@ -1,0 +1,6 @@
+target/
+.nsh/
+/examples/*/dist/
+.DS_Store
+/docs/superpowers/.sdd/
+/docs/superpowers/.brainstorm/

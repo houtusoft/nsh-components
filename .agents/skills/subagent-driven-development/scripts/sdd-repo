@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# 从调用者所在的目录查找 nsh-components 根目录，全程不查询 Git。
+set -euo pipefail
+while :; do
+  if [ -f Cargo.toml ] && [ -d docs/superpowers ]; then
+    pwd -P
+    exit 0
+  fi
+  here=$(pwd -P)
+  cd ..
+  [ "$here" != "$(pwd -P)" ] || break
+done
+echo '请从含 Cargo.toml 和 docs/superpowers 的项目目录运行。' >&2
+exit 2

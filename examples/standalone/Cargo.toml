@@ -1,0 +1,9 @@
+[package]
+name = "nsh-components-standalone"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+nsh-core = "0.9.0"
+nsh-components = { path = "../..", features = ["gallery", "full"] }
