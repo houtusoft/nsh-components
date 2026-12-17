@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 54;
+	objectVersion = 56;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -15,7 +15,7 @@
 		1D98B7A405D1101BCCE1A333 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3BA15508B583410191D81F87 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		59D77D9C16DA828CF830EECF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		81BEB35DDB9FA62E436F36EB /* nsh-components-example.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = nsh-components-example.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		81BEB35DDB9FA62E436F36EB /* nsh-components-example.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "nsh-components-example.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		955945D800E029FFB6B4131E /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		AA1121D274EDA272805CEE09 /* build.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = build.sh; sourceTree = "<group>"; };
 		C6B7FE094ED789248F7200DA /* ExportOptions.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = ExportOptions.plist; sourceTree = "<group>"; };
@@ -76,8 +76,8 @@
 			);
 			dependencies = (
 			);
-			name = nsh-components-example;
-			productName = nsh-components-example;
+			name = "nsh-components-example";
+			productName = "nsh-components-example";
 			productReference = 81BEB35DDB9FA62E436F36EB /* nsh-components-example.app */;
 			productType = "com.apple.product-type.application";
 		};
@@ -166,14 +166,15 @@
 			baseConfigurationReference = 3BA15508B583410191D81F87 /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "$(DERIVED_FILE_DIR)/NshMobile/App.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = FJBGV8R3G8;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "$(DERIVED_FILE_DIR)/NshMobile/Info.plist";
-				CODE_SIGN_ENTITLEMENTS = "$(DERIVED_FILE_DIR)/NshMobile/App.entitlements";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -188,21 +189,33 @@
 					"-lz",
 					"-liconv",
 					"-lsqlite3",
-					"-framework UIKit",
-					"-framework Network",
-					"-framework Security",
-					"-framework CoreText",
-					"-framework CoreGraphics",
-					"-framework Foundation",
-					"-framework QuartzCore",
-					"-framework Metal",
-					"-framework CoreImage",
-					"-framework WebKit",
-					"-framework SystemConfiguration",
-					"-framework UserNotifications",
+					"-framework",
+					UIKit,
+					"-framework",
+					Network,
+					"-framework",
+					Security,
+					"-framework",
+					CoreText,
+					"-framework",
+					CoreGraphics,
+					"-framework",
+					Foundation,
+					"-framework",
+					QuartzCore,
+					"-framework",
+					Metal,
+					"-framework",
+					CoreImage,
+					"-framework",
+					WebKit,
+					"-framework",
+					SystemConfiguration,
+					"-framework",
+					UserNotifications,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.luoluoqixi.nshcomponents.example.nshdebug;
-				PRODUCT_NAME = nsh-components-example;
+				PRODUCT_NAME = "nsh-components-example";
 				SDKROOT = iphoneos;
 				SWIFT_OBJC_BRIDGING_HEADER = App/Bridge.h;
 				SWIFT_VERSION = 5.0;
@@ -215,6 +228,7 @@
 			baseConfigurationReference = 3BA15508B583410191D81F87 /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "$(DERIVED_FILE_DIR)/NshMobile/App.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -223,7 +237,6 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "$(DERIVED_FILE_DIR)/NshMobile/Info.plist";
-				CODE_SIGN_ENTITLEMENTS = "$(DERIVED_FILE_DIR)/NshMobile/App.entitlements";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -237,21 +250,33 @@
 					"-lz",
 					"-liconv",
 					"-lsqlite3",
-					"-framework UIKit",
-					"-framework Network",
-					"-framework Security",
-					"-framework CoreText",
-					"-framework CoreGraphics",
-					"-framework Foundation",
-					"-framework QuartzCore",
-					"-framework Metal",
-					"-framework CoreImage",
-					"-framework WebKit",
-					"-framework SystemConfiguration",
-					"-framework UserNotifications",
+					"-framework",
+					UIKit,
+					"-framework",
+					Network,
+					"-framework",
+					Security,
+					"-framework",
+					CoreText,
+					"-framework",
+					CoreGraphics,
+					"-framework",
+					Foundation,
+					"-framework",
+					QuartzCore,
+					"-framework",
+					Metal,
+					"-framework",
+					CoreImage,
+					"-framework",
+					WebKit,
+					"-framework",
+					SystemConfiguration,
+					"-framework",
+					UserNotifications,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.luoluoqixi.nshcomponents.example;
-				PRODUCT_NAME = nsh-components-example;
+				PRODUCT_NAME = "nsh-components-example";
 				SDKROOT = iphoneos;
 				SWIFT_OBJC_BRIDGING_HEADER = App/Bridge.h;
 				SWIFT_VERSION = 5.0;
