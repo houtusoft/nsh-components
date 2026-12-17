@@ -45,7 +45,7 @@ owned、standalone 或业务应用
 
 ## 示例宿主
 
-两个目录都是独立的 NSH 应用根目录。它们各有自己的 crate、模块名、应用 ID 和生成目录，使用同一份 `gallery::home()`。standalone 通过官方 CLI 生成目标入口，不引用 owned 的代码、资源或构建脚本。后续 nsh_build 的托管模式也使用这个应用作对照，缓存必须可删除且不在应用中创建 platform。
+两个目录都是独立的 NSH 应用根目录。它们各有自己的 crate、模块名、应用 ID 和生成目录，使用同一份 `gallery::home()`。standalone 通过官方 CLI 生成目标入口，不引用 owned 的代码、资源或构建脚本。nsh_build 的托管 Debug 模式也使用这个应用作对照，缓存必须可删除且不在应用中创建 platform。
 
 `examples/owned/platform/` 由 nsh_build 初始化，作为示例应用源码维护。应用 ID、签名、权限、部署版本和构建号由原生工程管理。调整应用标识时同时核对 nsh.json 和两个工程。两端的 `nsh/manifest.json` 记录模板协议和受管脚本摘要，升级时通过工具校验。保留 Gradle Wrapper 及脚本的执行权限。
 

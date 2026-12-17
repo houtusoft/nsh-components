@@ -17,7 +17,7 @@ cargo check -p nsh-components-standalone
 (cd examples/standalone && nsh package --target android --abi arm64-v8a -o dist/android)
 ```
 
-在该目录执行 `nsh run` 启动桌面，`nsh run --target ios` 使用模拟器，`nsh run --target android` 使用 Android 设备。官方 CLI 可以打包 iOS 应用，0.9.0 的 run 命令不提供 iPhone 真机选择。nsh_build 0.1.0 还需要自有工程，托管模式是后续目标。
+在该目录执行 `nsh run` 启动桌面，`nsh run --target ios` 使用模拟器，`nsh run --target android` 使用 Android 设备。官方 CLI 可以打包 iOS 应用，0.9.0 的 run 命令不提供 iPhone 真机选择。使用支持托管 Debug 的 nsh_build 时，也可从仓库根运行 `nsh_build --project-root examples/standalone dev ios --managed` 或将 ios 换为 android。
 
 ## 自有工程 · examples/owned
 
@@ -31,7 +31,7 @@ rustup target list --installed --toolchain nightly
 nsh_build --project-root examples/owned doctor
 ```
 
-`examples/owned/` 是含 nsh.json 的应用根目录。进入该目录后可省略 `--project-root examples/owned`。两端已有模板 2、native 协议 1 的工程，不需要再次运行 init。doctor 检查工具环境和受管脚本校验值，签名与设备可用性另外验证。
+`examples/owned/` 是含 nsh.json 的应用根目录。进入该目录后可省略 `--project-root examples/owned`。两端已有模板 3、native 协议 2 的工程，请使用支持该协议的 nsh_build，不需要再次运行 init。doctor 检查工具环境和受管脚本校验值，签名与设备可用性另外验证。
 
 ### iOS 真机与模拟器
 
@@ -113,4 +113,4 @@ cargo package --allow-dirty -p nsh-components --list
 
 ## 原生与打包排查
 
-先核对目标 Cargo 依赖图、NSH CLI 生成的注册调用，再核对应用最终链接和打包结果。只读查看生成物。库的原生注册、Cargo 编译和 Xcode 或 Gradle 最终打包需要分别验证。owned 使用 nsh_build 调用官方 CLI 生成 Rust 入口，再由 Xcode 或 Gradle 完成打包。检查 `examples/owned/.nsh/mobile/` 中的注册调用和最终应用中的资源。standalone 通过官方 CLI 打包后对照相同页面的行为，确认组件没有依赖 owned 中手工添加的源文件、链接项或资源。若新增 `package.metadata.nsh` 声明，需对照[兼容边界](superpowers/specs/2026-12-17-nsh-components-design.md#nsh_build-的兼容边界)逐项验证。nsh_build 仓库的 `docs/mobile-requirements.md` 记录待实现字段与验收方法。
+先核对目标 Cargo 依赖图、NSH CLI 生成的注册调用，再核对应用最终链接和打包结果。只读查看生成物。库的原生注册、Cargo 编译和 Xcode 或 Gradle 最终打包需要分别验证。owned 使用 nsh_build 调用官方 CLI 生成 Rust 入口，再由 Xcode 或 Gradle 完成打包。检查 `examples/owned/.nsh/mobile/` 中的注册调用和最终应用中的资源。standalone 通过官方 CLI 打包后对照相同页面的行为，确认组件没有依赖 owned 中手工添加的源文件、链接项或资源。若新增 `package.metadata.nsh` 声明，需对照[兼容边界](superpowers/specs/2026-12-17-nsh-components-design.md#nsh_build-的兼容边界)逐项验证。nsh_build 仓库的 `docs/native-inputs.md` 记录字段与预检方法。对 NSH 0.9.0 的重定向包，工具核实原始来源后可补回缺失的声明。用 `inspect --json` 查看条目的 `recovered` 标记。

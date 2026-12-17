@@ -12,6 +12,10 @@
 | 组件 | 交互目标和各平台回退规则已写入设计 | 首先验证 NativeList 转场，随后补齐 Button、Slider、Select、ContextMenu、Sheet、Toast、Dialog 等 |
 | TSX 与业务 | 以纯 Rust 为主，库不依赖业务仓库 | Rust API 和跨平台回归稳定后统一增加可选 TSX，LonaNote 继续只用 Rust |
 
+## 2026-12-17 自有工程升级
+
+owned 两端已升级到模板 3、native 协议 2。doctor 和 inspect 均通过。使用共享 Scheme 构建了 arm64 模拟器 Debug 应用，使用 Gradle 离线构建了 arm64-v8a Debug APK。两端均保留 `com.luoluoqixi.nshcomponents.example.nshdebug` 与版本 0.1.0 (1)。本轮未安装应用，未验证签名分发。示例没有触发重定向声明恢复，该场景由 nsh_build 的依赖图测试单独覆盖。
+
 ## 2026-12-17 双示例核对
 
 - 两个应用都通过 cargo check 和官方 nsh build。双示例配置检查通过。主库发布清单仍为 11 项，不含 examples。公开 API 测试、格式与全功能 Clippy 通过。
@@ -32,4 +36,4 @@
 
 ## 下一步验收
 
-先按 nsh_build 仓库的 `docs/mobile-plan.md` 推进托管宿主和原生依赖支持，用这两套示例验证兼容性。随后用最小原生控件证明单依赖接入能传递事件和释放资源，再验证 UIKit 分组列表的导航高亮。检查推入、完整返回、取消侧滑再返回、异步拒绝、滚动复用和 Sheet 内导航。Android 和桌面验证共享分组布局与相同的 Rust 回调。原生分支无法满足行为时记录缺口，保留共享路径供其他页面继续开发。
+用最小原生控件证明单依赖接入能传递事件和释放资源，再验证 UIKit 分组列表的导航高亮。检查推入、完整返回、取消侧滑再返回、异步拒绝、滚动复用和 Sheet 内导航。Android 和桌面验证共享分组布局与相同的 Rust 回调。原生分支无法满足行为时记录缺口，保留共享路径供其他页面继续开发。

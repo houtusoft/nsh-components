@@ -15,7 +15,7 @@
 
 ### 自有原生工程
 
-准备 Rust nightly、NSH CLI 0.9.0、nsh_build 和平台 SDK。工程已初始化。
+准备 Rust nightly、NSH CLI 0.9.0、支持模板 3 和 native 协议 2 的 nsh_build 及平台 SDK。工程已初始化。
 
 ```sh
 nsh_build --project-root examples/owned doctor
@@ -34,7 +34,7 @@ nsh_build --project-root examples/owned dev ios
 (cd examples/standalone && nsh run --target ios)
 ```
 
-NSH 0.9.0 的 iOS 运行命令只选择模拟器。需要选择 iPhone 真机时使用上面的 owned 示例。两套示例都不进入主库发布包。
+NSH 0.9.0 的 iOS 运行命令只选择模拟器。需要选择 iPhone 真机时可以使用 owned，也可运行 `nsh_build --project-root examples/standalone dev ios --managed`。两套示例都不进入主库发布包。
 
 ## 在 Rust 应用中使用
 

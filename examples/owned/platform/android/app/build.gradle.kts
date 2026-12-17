@@ -32,7 +32,7 @@ android {
     }
     buildTypes {
         debug {
-            applicationIdSuffix = ".nshdebug"
+            if (!"com.luoluoqixi.nshcomponents.example".endsWith(".nshdebug")) applicationIdSuffix = ".nshdebug"
             ndk.abiFilters += developmentAbi?.let {
                 require(it in mobileAbis) { "当前工程未启用 Android ABI $it" }
                 setOf(it)
