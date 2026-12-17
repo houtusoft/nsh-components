@@ -6,35 +6,17 @@
 
 ## 运行示例
 
-两个独立应用使用同一份 [Gallery](src/gallery/mod.rs)，通过相对路径依赖主库，均启用 `gallery` 和 `full`。应用标识不同，可分别安装对照。以下命令在仓库根目录执行。
+[Gallery 示例应用](examples/gallery/src/lib.rs) 使用自有 Xcode 和 Gradle 工程，通过相对路径依赖主库，启用 `gallery` 和 `full`。可嵌入的[示例页面](src/gallery/mod.rs) 随主库发布，应用及原生工程只保留在仓库内。
 
-| 示例 | 适用场景 | 构建方式 |
-| --- | --- | --- |
-| [examples/owned](examples/owned/src/lib.rs) | 真机选择、原生工程集成、IDE 调试 | [nsh_build](https://github.com/luoluoqixi/nsh_build) 和随应用维护的 Xcode、Gradle 工程 |
-| [examples/standalone](examples/standalone/src/lib.rs) | 验证普通 Rust 应用只引入库即可使用 | 官方 NSH CLI，目录里没有 platform |
-
-### 自有原生工程
-
-准备 Rust nightly、NSH CLI 0.9.0、支持模板 3 和 native 协议 2 的 nsh_build 及平台 SDK。工程已初始化。
+准备 Rust nightly、NSH CLI 0.9.0、支持模板 3 和 native 协议 2 的 [nsh_build](https://github.com/luoluoqixi/nsh_build) 及平台 SDK。在仓库根目录检查环境，再选择目标平台运行。
 
 ```sh
-nsh_build --project-root examples/owned doctor
-nsh_build --project-root examples/owned dev ios
+nsh_build --project-root examples/gallery doctor
+nsh_build --project-root examples/gallery dev ios
+nsh_build --project-root examples/gallery dev android
 ```
 
-在列表中选择 iPhone 或模拟器，确认后会编译、安装并启动 Debug 应用。按 `q` 取消。真机需要本机签名配置，详见[开发指南](docs/development.md)。Android 使用 `nsh_build --project-root examples/owned dev android`。
-
-### 无自有原生工程
-
-无需安装 nsh_build。任选一条命令生成应用描述、在桌面运行或在 iOS 模拟器运行。
-
-```sh
-(cd examples/standalone && nsh build)
-(cd examples/standalone && nsh run)
-(cd examples/standalone && nsh run --target ios)
-```
-
-NSH 0.9.0 的 iOS 运行命令只选择模拟器。需要选择 iPhone 真机时可以使用 owned，也可运行 `nsh_build --project-root examples/standalone dev ios --managed`。两套示例都不进入主库发布包。
+在列表中选择设备，确认后会编译、安装并启动 Debug 应用。按 `q` 取消。iPhone 真机可在 `examples/gallery/platform/ios/Local.xcconfig` 中设置 `DEVELOPMENT_TEAM = 你的团队ID`，该文件由 Git 忽略。签名与桌面运行方式见[开发指南](docs/development.md)。
 
 ## 在 Rust 应用中使用
 

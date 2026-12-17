@@ -14,7 +14,7 @@
 
 ### 包与依赖方向
 
-采用一个可发布的库包和两个 `publish = false` 的示例应用，同属 Cargo workspace。根目录默认构建库，显式选择示例应用时才启用其依赖的功能。单库只维护一套版本号、文档、依赖和原生注册入口。原三库方案能将示例源码排除在主包之外，但需要维护跨包导出和发布顺序。独立应用独占示例页面会导致其他应用无法嵌入，故选择单库的条件编译模块。
+采用一个可发布的库包和一个 `publish = false` 的示例应用，同属 Cargo workspace。根目录默认构建库，显式选择示例应用时才启用其依赖的功能。单库只维护一套版本号、文档、依赖和原生注册入口。原三库方案能将示例源码排除在主包之外，但需要维护跨包导出和发布顺序。独立应用独占示例页面会导致其他应用无法嵌入，故选择单库的条件编译模块。
 
 ```text
 nsh-components/
@@ -24,32 +24,31 @@ nsh-components/
   src/gallery/             可选示例目录、页面和小型样例数据
   src/native/              按需增加的原生适配层
   native/ios/ + build.rs   首个 Objective-C 组件接入时增加
-  examples/owned/          自有工程示例，含 platform/ios 和 platform/android
-  examples/standalone/     无自有工程示例，仅有应用清单和 Rust 入口
+  examples/gallery/        自有工程示例，含 platform/ios 和 platform/android
   docs/                    项目结构、开发文档、设计和计划
   .agents/skills/          仓库内独立维护的 Superpowers-ZH
 ```
 
-依赖方向为 `owned、standalone 或其他应用 → nsh-components → nsh-base / nsh-core / 平台后端`。库内 `gallery → ui / theme`，核心代码不反向引用 gallery，也不依赖示例应用。示例使用公开 API，宿主负责窗口、返回与关闭、偏好持久化、平台标识、权限和打包。嵌入时默认继承宿主主题。通过独立消费者测试验证主包导出。
+依赖方向为 `Gallery 示例应用或其他应用 → nsh-components → nsh-base / nsh-core / 平台后端`。库内 `gallery → ui / theme`，核心代码不反向引用 gallery，也不依赖示例应用。示例使用公开 API，宿主负责窗口、返回与关闭、偏好持久化、平台标识、权限和打包。嵌入时默认继承宿主主题。通过独立消费者测试验证主包导出。
 
 - `gallery` 默认关闭，用 `#[cfg(feature = "gallery")]` 控制整个模块。先提供 `gallery::home()`，随后增加目录和按稳定 key 打开的页面，拟用 `gallery::page(key)`。宿主可在已有导航栈或 Sheet 内打开单页，负责 push、返回和关闭。目录对未知 key 或已关闭的 feature 给出不可用结果，不创建空白页面。专属依赖标记 optional，静态资源引用也受同一条件控制。发布的 crate 包含可选模块源码，体积较大的展示资源留在应用侧，嵌入页面使用可独立工作的轻量内容。
-- 根包对 nsh-base 使用 `default-features = false`，转发 editor、rich-editor、term、plot、highlight、emoji-picker、math，`full` 聚合这七项。full 不启用 gallery，gallery 也不隐含 full。页面及目录条目遵循相同 feature 和平台条件。两套示例均打开两者。
+- 根包对 nsh-base 使用 `default-features = false`，转发 editor、rich-editor、term、plot、highlight、emoji-picker、math，`full` 聚合这七项。full 不启用 gallery，gallery 也不隐含 full。页面及目录条目遵循相同 feature 和平台条件。示例应用同时启用两项功能。
 - 业务应用可以设置 `ui-gallery = ["nsh-components/gallery"]`。分别检查默认、gallery、full 和组合构建，不能用 workspace 全量构建代替单独的消费测试。Cargo 会合并同一构建图中的 feature，宿主或 NSH runner 可能额外启用上游功能。上线前检查实际产物。
 
-两个示例应用在各自的 `Cargo.toml` 中的接入方式如下。LonaNote 现有 `app/Cargo.toml` 开发时可将路径改为 `../../nsh-components`，默认省略 features。单依赖指在既有 NSH 应用上新增这一个依赖，应用本身仍保留 NSH 入口、宏和平台依赖。
+示例应用通过 `examples/gallery/Cargo.toml` 引用主库。LonaNote 现有 `app/Cargo.toml` 开发时可将路径改为 `../../nsh-components`，默认省略 features。单依赖指在既有 NSH 应用上新增这一个依赖，应用本身仍保留 NSH 入口、宏和平台依赖。
 
 ```toml
 [dependencies]
 nsh-components = { path = "../..", features = ["gallery", "full"] }
 ```
 
-根包直接依赖 nsh-core，在 src/lib.rs 声明 `#[native_module("nsh-components")]`。当前模块入口为空。实现原生控件时再加入平台 `#[native_components(ios)]`、`#[native_components(android)]`，由小型注册函数委托本包的原生模块。按目标引入匹配版本的平台 crate，关闭其默认 feature，避免意外引入 JS 引擎。只在根包声明本库的模块入口，其他模块由普通 Rust 调用访问。使用独立命名空间如 `nsh-components/list`，避开保留的 `nsh/`。无需将每个纯 Rust Builder 注册成 TSX 组件。NSH CLI 会查找 Cargo 依赖中的模块入口并生成各平台注册调用。两个示例必须通过这条路径运行。正式验证同时检查根库、生成的 runner 和示例应用是否共享同一份 nsh-core、平台后端和组件类型。
+根包直接依赖 nsh-core，在 src/lib.rs 声明 `#[native_module("nsh-components")]`。当前模块入口为空。实现原生控件时再加入平台 `#[native_components(ios)]`、`#[native_components(android)]`，由小型注册函数委托本包的原生模块。按目标引入匹配版本的平台 crate，关闭其默认 feature，避免意外引入 JS 引擎。只在根包声明本库的模块入口，其他模块由普通 Rust 调用访问。使用独立命名空间如 `nsh-components/list`，避开保留的 `nsh/`。无需将每个纯 Rust Builder 注册成 TSX 组件。NSH CLI 会查找 Cargo 依赖中的模块入口并生成各平台注册调用。示例应用必须通过这条路径运行。正式验证同时检查根库、生成的 runner 和示例应用是否共享同一份 nsh-core、平台后端和组件类型。
 
 ## 主题与应用状态
 
 使用 NSH 自己的 `Theme`、`Tokens`、`AdaptiveColor`。静态主题由应用的 nsh.json 配置 theme，使用官方 cssVars 格式。运行时绑定 `.bg(move || theme().primary)`，通过 `set_tokens` 更新当前界面的主题，`set_color_scheme(Appearance::System / Light / Dark)` 控制明暗。组件默认读取当前主题，没有初始化步骤也能使用。组件库不在启动或挂载时重置应用主题。
 
-沿用九个预设名和起始色，具体明暗色由同一套生成器计算。两套示例建议首次展示 ocean，宿主未选择时沿用其原主题。
+沿用九个预设名和起始色，具体明暗色由同一套生成器计算。示例应用建议首次展示 ocean，宿主未选择时沿用其原主题。
 
 | mono | ocean | sakura | lavender | sunset | forest | ruby | golden | aqua |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -132,24 +131,18 @@ ui::native_list()
 
 ## nsh_build 的兼容边界
 
-`examples/owned` 采用 nsh_build 的标准自有工程，便于验证真机选择及与 LonaNote 一致的应用集成方式。原生工程只属于 owned，不增加主库的发布包或额外的 Swift / Kotlin 依赖。日常从仓库根目录执行 `nsh_build --project-root examples/owned dev ios` 或 `dev android`，桌面及模拟器保留官方 CLI 路径。操作见[开发指南](../../development.md)。
+`examples/gallery` 采用 nsh_build 的标准自有工程，便于验证真机选择及与 LonaNote 一致的应用集成方式。原生工程只属于示例应用，不增加主库的发布包或额外的 Swift / Kotlin 依赖。日常从仓库根目录执行 `nsh_build --project-root examples/gallery dev ios` 或 `dev android`，桌面及模拟器保留官方 CLI 路径。操作见[开发指南](../../development.md)。
 
-`examples/standalone` 只依赖官方 CLI，显式使用不同的应用 ID，单独生成 Rust runner 和平台产物。两个应用共用同一 Gallery 和功能开关，对照相同组件的原生行为、资源和主题。托管模式完成后额外用它构建 standalone，仍保留官方路径作为基准。
-
-NSH 0.9.0 的官方 iOS 运行命令只选模拟器。nsh_build 需要已初始化的原生工程才能走设备选择、构建和安装流程。接下来先在 nsh_build 中实现显式托管模式，按需在缓存中生成宿主，保留应用根目录和签名配置的边界。首批只支持移动端 Debug。需求、设计与分批验收分别见 nsh_build 仓库中的 `docs/mobile-requirements.md`、`docs/mobile-design.md` 和 `docs/mobile-plan.md`。
-
-将官方移动端 metadata 兼容列为 nsh_build 的通用工作，独立于组件库。NSH CLI 自动发现 Rust 注册入口和最终应用打包是两个环节。官方 0.9.0 在目标构建时读取 Cargo 图，并将 iOS 链接参数写到可执行文件的构建脚本。现有工具调用 nsh build 取得描述，再将入口改为 staticlib / cdylib。描述阶段的 build.rs 可能为空，若含实际 cargo:rustc-link-arg-bins 输出，现有工具会拒绝。Android 目前只专门收集 NSH Java 宿主。不能依赖扫描脚本文本来恢复 metadata。
+组件库通过一个自有工程验证平台集成，便于保留签名设置和使用 IDE。构建工具的宿主模式和兼容性测试由 nsh_build 仓库维护。NSH CLI 自动发现 Rust 注册入口和最终应用打包是两个环节。nsh_build 调用 nsh build 取得描述，再将入口改为 staticlib / cdylib。原生声明以目标 Cargo 依赖图为准，支持范围见 nsh_build 的 `docs/native-inputs.md`。
 
 1. 优先实现可核查的依赖解析与报告。读取实际 runner 针对目标和 ABI 的 cargo metadata，按包 ID 和已启用 feature 处理 package.metadata.nsh 及其 features 分支。普通依赖和间接依赖同样纳入。跟踪来源、路径、配置和冲突，区分支持、尚未支持和无关平台。已识别且会影响产物的未支持字段给出明确失败原因，未知字段按官方策略警告。无相关声明的旧宿主继续使用现有流程。特别测试 NSH 的版本重定向路径，0.9.0 的 write_retargeted 会重写清单，未复制 package.metadata.nsh。发生重定向时用 nsh-source-dir 定位原包并核对身份，从原声明目录解析相对路径，启用的 feature 以实际构建图为准。将这一补救行为单独标注，避免将其误认为官方已保留的能力。
 2. 接入最终链接和库打包。iOS 将 ios.linkerArgs 按原始参数顺序交给 Xcode 最终链接步骤，可采用构建前生成的响应文件并声明构建顺序；区分特殊链接参数和额外系统 framework 需求。Android 优先支持 android.libraries 的本地 JAR、AAR，解析相对声明 crate 的路径，并在 Gradle 依赖解析和资源合并之前接入。独立 DEX 需要专门验证，不按 JAR 处理。官方字段不会自动编译任意 Kotlin 或 Swift 工程。
 3. 补齐 ios.infoPlist、infoPlistStrings、entitlements，以及 android.permissions、queries、application、应用占位符处理。按官方规则保留应用覆盖、列表合并、保留键和未解决冲突报错。自有 Xcode、Gradle 源配置与声明冲突时显式报告，由宿主确认。生成构建输入，不直接重写受管源码，不代替签名或启用开发者账户能力。需要新模板时提供版本检查与显式升级路径，IDE 与 CLI 同样有效。桌面仍走官方 CLI。
-4. 使用最小测试包覆盖传递依赖、feature 开关、重复冲突、不同 ABI、旧模板及实际产物。检查 iOS 最终链接和有效 plist、签名权限，Android 合并后清单、资源和类。与同版官方打包交叉验证。两套示例当前没有额外的原生打包声明，必须另用最小测试包验证这些字段。
+4. 使用最小测试包覆盖传递依赖、feature 开关、重复冲突、不同 ABI、旧模板及实际产物。检查 iOS 最终链接和有效 plist、签名权限，Android 合并后清单、资源和类。与同版官方打包交叉验证。示例应用当前没有额外的原生打包声明，必须另用最小测试包验证这些字段。
 
 ## 首批验收与待定项
 
-双示例骨架完成后，先由独立子代理按 nsh_build 的实施计划推进托管宿主、依赖诊断和平台打包。以 owned 验证旧工程兼容性，以 standalone 比较官方 CLI 与托管构建。逐项记录尚未支持的字段及其对组件的影响。构建工具稳定后再集中开发组件，待示例和 Rust API 稳定再开始 LonaNote 业务迁移。
-
-先用外部消费工程验证 path 依赖、自动注册、原生 Switch 事件、Objective-C 工厂调用、默认与 gallery 构建隔离、iOS 模拟器和真机架构链接、Android 调试及发布构建。再用主题切换、Button、Card、NativeList 和 Sheet 内返回验证真实页面。逐批补齐 50 项和 NSH 扩展目录。发布前再验证 Git 和解包后的 crate、跨平台截图和交互回归。未通过真机测试的交互单列说明。
+使用 `examples/gallery` 验证 path 依赖、自动注册、原生 Switch 事件、Objective-C 工厂调用、默认与 gallery 构建隔离、iOS 模拟器和真机架构链接、Android 调试及发布构建。再用主题切换、Button、Card、NativeList 和 Sheet 内返回验证真实页面。逐批补齐 50 项和 NSH 扩展目录。发布前再验证 Git 和解包后的 crate、跨平台截图和交互回归。未通过真机测试的交互单列说明。
 
 内部模块名、颜色算法具体实现、原生静态库符号组织和测试工具交由实现者决定。单库与独立示例应用的分工已经确定。原生适配与构建工具的兼容细节以集成验证为准。
 

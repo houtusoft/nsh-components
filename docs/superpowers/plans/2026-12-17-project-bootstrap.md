@@ -1,6 +1,6 @@
 # nsh-components 单库工程初始化计划
 
-> 历史记录。本文中的 example/ 已迁移到 examples/owned/，另有 examples/standalone/。最新路径见[开发指南](../../development.md)。
+> 历史记录。本文中的 example/ 已迁移到 examples/gallery/。最新路径见[开发指南](../../development.md)。
 
 > 面向 AI 代理的工作者可使用 executing-plans 或 subagent-driven-development 逐任务验证。遵守本仓库 Git 授权约定。
 

@@ -1,5 +1,5 @@
 [workspace]
-members = ["examples/owned", "examples/standalone"]
+members = ["examples/gallery"]
 default-members = ["."]
 resolver = "3"
 
