@@ -66,7 +66,7 @@ mod gallery_tests {
 
             let mut app = start::<Shipping>(os);
             assert!(app.screen().shows("已选择标准配送"));
-            app.press("text:快速配送").unwrap();
+            app.press("text:快速配送（次日达）").unwrap();
             assert!(app.screen().shows("已选择快速配送"), "{os:?}");
         }
     }

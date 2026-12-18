@@ -34,7 +34,7 @@ mod examples {
     #[test]
     fn static_and_new_longbridge_sections() {
         for (app, label) in [
-            (page!("avatar"), "Avatar 头像与分组"),
+            (page!("avatar"), "四档尺寸与在线角标"),
             (page!("badge"), "Default"),
             (page!("alert"), "提示信息"),
             (page!("icon"), "Plus"),

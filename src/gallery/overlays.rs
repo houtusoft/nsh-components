@@ -1,12 +1,12 @@
-//! 浮层、菜单与反馈组件示例（`nsh-longbridge` + iOS `native_sheet` / 原生 Toast 占位口子）：
+//! 浮层、菜单与反馈组件示例（`nsh-longbridge` + iOS `native_sheet` / 原生 Toast 占位口子，对标 `rn-ui-kit` 示例丰富度）：
 //! `AlertDialog`、`Command`、`ContextMenu`、`Dialog`、`DropdownMenu`、`HoverCard`、`Popover`、
 //! `Progress`、`Sheet`、`Shimmer`、`Skeleton`、`Spinner`、`Toaster`、`Tooltip`。
 
-use super::{note, row, section};
+use super::{note, row, section, section_desc};
 use crate::theme::theme;
 use crate::ui::{
     self, ButtonVariant, CommandItem, DialogEvent, IconName, MenuItemVariant, NativeToastKind,
-    NativeToastOptions, Size, ToastKind,
+    NativeToastOptions, SelectItem, SelectValue, Size, ToastKind,
 };
 use nsh_core::{overlay::Placement, prelude::*};
 use std::time::Duration;
@@ -14,33 +14,76 @@ use std::time::Duration;
 pub(super) fn alert_dialog() -> impl IntoElement {
     let result = signal("尚未操作");
     view().gap_4().child(
-        section("AlertDialog 确认对话框").child(
+        section_desc("AlertDialog 确认对话框", "用于删除、不可逆操作的二次确认。").child(
             ui::card_content()
                 .gap_3()
                 .child(
-                    ui::alert_dialog()
-                        .trigger(
-                            ui::button()
-                                .variant(ButtonVariant::Destructive)
-                                .child("打开 AlertDialog"),
-                        )
+                    row()
                         .child(
-                            ui::alert_dialog_content()
-                                .child(
-                                    ui::alert_dialog_header()
-                                        .child(ui::alert_dialog_title().child("删除 3 个草稿？"))
-                                        .child(
-                                            ui::alert_dialog_description()
-                                                .child("此操作仅用于演示，不会删除真实数据。"),
-                                        ),
+                            ui::alert_dialog()
+                                .trigger(
+                                    ui::button()
+                                        .variant(ButtonVariant::Destructive)
+                                        .child("打开 AlertDialog"),
                                 )
                                 .child(
-                                    ui::alert_dialog_footer()
-                                        .child(ui::alert_dialog_cancel().child("取消"))
+                                    ui::alert_dialog_content()
                                         .child(
-                                            ui::alert_dialog_action()
-                                                .on_press(move |_: &_| result.set("确认删除"))
-                                                .child("删除"),
+                                            ui::alert_dialog_header()
+                                                .child(
+                                                    ui::alert_dialog_title()
+                                                        .child("删除 3 个草稿？"),
+                                                )
+                                                .child(
+                                                    ui::alert_dialog_description().child(
+                                                        "此操作仅用于演示，不会删除真实数据。",
+                                                    ),
+                                                ),
+                                        )
+                                        .child(
+                                            ui::alert_dialog_footer()
+                                                .child(ui::alert_dialog_cancel().child("取消"))
+                                                .child(
+                                                    ui::alert_dialog_action()
+                                                        .on_press(move |_: &_| {
+                                                            result.set("确认删除")
+                                                        })
+                                                        .child("删除"),
+                                                ),
+                                        ),
+                                ),
+                        )
+                        .child(
+                            ui::alert_dialog()
+                                .trigger(
+                                    ui::button()
+                                        .variant(ButtonVariant::Outline)
+                                        .child("发布确认"),
+                                )
+                                .child(
+                                    ui::alert_dialog_content()
+                                        .child(
+                                            ui::alert_dialog_header()
+                                                .child(
+                                                    ui::alert_dialog_title()
+                                                        .child("发布当前版本？"),
+                                                )
+                                                .child(
+                                                    ui::alert_dialog_description().child(
+                                                        "发布后所有团队成员将立即收到更新。",
+                                                    ),
+                                                ),
+                                        )
+                                        .child(
+                                            ui::alert_dialog_footer()
+                                                .child(ui::alert_dialog_cancel().child("再想想"))
+                                                .child(
+                                                    ui::alert_dialog_action()
+                                                        .on_press(move |_: &_| {
+                                                            result.set("确认发布")
+                                                        })
+                                                        .child("立即发布"),
+                                                ),
                                         ),
                                 ),
                         ),
@@ -63,10 +106,13 @@ pub(super) fn command() -> impl IntoElement {
         CommandItem::new("theme", "切换主题")
             .group("设置")
             .keywords(["dark", "light"]),
+        CommandItem::new("export", "导出工作区")
+            .group("设置")
+            .keywords(["zip", "backup"]),
     ];
 
     view().gap_4().child(
-        section("Command 命令面板").child(
+        section_desc("Command 命令面板", "支持分组、关键词过滤与快捷键标注。").child(
             ui::card_content()
                 .gap_3()
                 .child(
@@ -101,8 +147,14 @@ pub(super) fn command() -> impl IntoElement {
 
 pub(super) fn context_menu() -> impl IntoElement {
     let last = signal("尚未选择");
+    let show_meta = signal(true);
+
     view().gap_4().child(
-        section("ContextMenu 右键 / 长按菜单").child(
+        section_desc(
+            "ContextMenu 右键 / 长按菜单",
+            "桌面端右键、移动端长按唤出上下文菜单。",
+        )
+        .child(
             ui::card_content()
                 .gap_3()
                 .child(
@@ -129,6 +181,12 @@ pub(super) fn context_menu() -> impl IntoElement {
                                 .on_select(move || last.set("归档"))
                                 .child("移动到归档"),
                         )
+                        .child(
+                            ui::dropdown_menu_checkbox_item()
+                                .checked(show_meta)
+                                .on_change(move |v: &bool| show_meta.set(*v))
+                                .child("显示详细信息"),
+                        )
                         .child(ui::dropdown_menu_separator())
                         .child(
                             ui::dropdown_menu_item()
@@ -137,7 +195,13 @@ pub(super) fn context_menu() -> impl IntoElement {
                                 .child("删除"),
                         ),
                 )
-                .child(text(move || format!("最近动作：{}", last.get()))),
+                .child(text(move || {
+                    format!(
+                        "最近动作：{} · 详细信息：{}",
+                        last.get(),
+                        if show_meta.get() { "显示" } else { "隐藏" }
+                    )
+                })),
         ),
     )
 }
@@ -145,57 +209,220 @@ pub(super) fn context_menu() -> impl IntoElement {
 pub(super) fn dialog() -> impl IntoElement {
     let saved = signal("尚未保存".to_string());
     let draft = signal("组件实验室".to_string());
+    let choice = signal(Some(SharedString::from("first")));
+    let child_sheet = signal(false);
 
-    view().gap_4().child(
-        section("Dialog 表单对话框").child(
-            ui::card_content()
-                .gap_3()
-                .child(
+    let options = vec![
+        SelectItem::new("first", "第一个选项"),
+        SelectItem::new("second", "第二个选项"),
+    ];
+
+    view()
+        .gap_4()
+        .child(
+            section_desc("编辑工作区", "表单输入框结合底部取消/保存按钮。").child(
+                ui::card_content()
+                    .gap_3()
+                    .child(
+                        ui::dialog()
+                            .trigger(ui::button().variant(ButtonVariant::Outline).child("编辑名称"))
+                            .child(
+                                ui::dialog_content()
+                                    .child(
+                                        ui::dialog_header()
+                                            .child(ui::dialog_title().child("编辑工作区名称"))
+                                            .child(
+                                                ui::dialog_description()
+                                                    .child("修改完成后点击保存即可更新。"),
+                                            ),
+                                    )
+                                    .child(
+                                        ui::input()
+                                            .accessibility_label("工作区名称")
+                                            .value(move || Some(SharedString::from(draft.get())))
+                                            .on_change(move |v: &String| draft.set(v.clone())),
+                                    )
+                                    .child(
+                                        ui::dialog_footer()
+                                            .child(ui::dialog_close().child("取消"))
+                                            .child(
+                                                ui::dialog_close()
+                                                    .variant(ButtonVariant::Default)
+                                                    .on_press(move |_: &_| saved.set(draft.get()))
+                                                    .child("保存"),
+                                            ),
+                                    ),
+                            ),
+                    )
+                    .child(text(move || format!("已保存名称：{}", saved.get()))),
+            ),
+        )
+        .child(
+            section_desc(
+                "Dialog 内的嵌套弹层",
+                "验证 Dialog 内部再弹出 Select、DropdownMenu、Popover、AlertDialog、Toast 与子 Sheet 的层级和焦点返回。",
+            )
+            .child(
+                ui::card_content().child(
                     ui::dialog()
-                        .trigger(
-                            ui::button()
-                                .variant(ButtonVariant::Outline)
-                                .child("编辑名称"),
-                        )
+                        .trigger(ui::button().child("打开嵌套弹层"))
                         .child(
                             ui::dialog_content()
                                 .child(
                                     ui::dialog_header()
-                                        .child(ui::dialog_title().child("编辑工作区名称"))
+                                        .child(ui::dialog_title().child("嵌套弹层验证"))
                                         .child(
                                             ui::dialog_description()
-                                                .child("修改完成后点击保存即可更新。"),
+                                                .child("测试浮层叠加顺序与 Escape / 外部点击关闭。"),
                                         ),
                                 )
                                 .child(
-                                    ui::input()
-                                        .accessibility_label("工作区名称")
-                                        .value(move || Some(SharedString::from(draft.get())))
-                                        .on_change(move |v: &String| draft.set(v.clone())),
-                                )
-                                .child(
-                                    ui::dialog_footer()
-                                        .child(ui::dialog_close().child("取消"))
+                                    view()
+                                        .gap_3()
                                         .child(
-                                            ui::dialog_close()
-                                                .variant(ButtonVariant::Default)
-                                                .on_press(move |_: &_| saved.set(draft.get()))
-                                                .child("保存"),
-                                        ),
+                                            ui::select()
+                                                .w_full()
+                                                .items(options)
+                                                .value(move || {
+                                                    SelectValue::Controlled(choice.get())
+                                                })
+                                                .on_change(move |v: &Option<SharedString>| {
+                                                    choice.set(v.clone())
+                                                }),
+                                        )
+                                        .child(
+                                            row()
+                                                .child(
+                                                    ui::dropdown_menu()
+                                                        .trigger(
+                                                            ui::button()
+                                                                .variant(ButtonVariant::Outline)
+                                                                .size(Size::Sm)
+                                                                .child("内嵌菜单"),
+                                                        )
+                                                        .child(
+                                                            ui::dropdown_menu_item()
+                                                                .child("操作一"),
+                                                        )
+                                                        .child(
+                                                            ui::dropdown_menu_item()
+                                                                .child("操作二"),
+                                                        ),
+                                                )
+                                                .child(
+                                                    ui::popover()
+                                                        .trigger(
+                                                            ui::button()
+                                                                .variant(ButtonVariant::Outline)
+                                                                .size(Size::Sm)
+                                                                .child("内嵌 Popover"),
+                                                        )
+                                                        .child(
+                                                            ui::input()
+                                                                .placeholder("Popover 输入焦点"),
+                                                        ),
+                                                )
+                                                .child(
+                                                    ui::alert_dialog()
+                                                        .trigger(
+                                                            ui::button()
+                                                                .variant(ButtonVariant::Outline)
+                                                                .size(Size::Sm)
+                                                                .child("子 AlertDialog"),
+                                                        )
+                                                        .child(
+                                                            ui::alert_dialog_content()
+                                                                .child(
+                                                                    ui::alert_dialog_header()
+                                                                        .child(
+                                                                            ui::alert_dialog_title()
+                                                                                .child("内层确认"),
+                                                                        )
+                                                                        .child(
+                                                                            ui::alert_dialog_description()
+                                                                                .child("取消后应保留外层 Dialog。"),
+                                                                        ),
+                                                                )
+                                                                .child(
+                                                                    ui::alert_dialog_footer()
+                                                                        .child(
+                                                                            ui::alert_dialog_cancel()
+                                                                                .child("取消"),
+                                                                        )
+                                                                        .child(
+                                                                            ui::alert_dialog_action()
+                                                                                .child("确认"),
+                                                                        ),
+                                                                ),
+                                                        ),
+                                                ),
+                                        )
+                                        .child(
+                                            row()
+                                                .child(
+                                                    ui::button()
+                                                        .variant(ButtonVariant::Secondary)
+                                                        .size(Size::Sm)
+                                                        .on_press(|_: &_| {
+                                                            ui::toast("Dialog 内提示")
+                                                                .kind(ToastKind::Info)
+                                                                .show();
+                                                        })
+                                                        .child("显示 Toast"),
+                                                )
+                                                .child(
+                                                    ui::button()
+                                                        .variant(ButtonVariant::Outline)
+                                                        .size(Size::Sm)
+                                                        .on_press(move |_: &_| {
+                                                            child_sheet.set(true)
+                                                        })
+                                                        .child("打开子 Sheet"),
+                                                ),
+                                        )
+                                        .child(when(child_sheet, move || {
+                                            ui::native_sheet(false)
+                                                .detents(vec![SheetDetent::Medium])
+                                                .on_close(move || child_sheet.set(false))
+                                                .on_cancel(move || child_sheet.set(false))
+                                                .child(
+                                                    view()
+                                                        .flex_1()
+                                                        .p_4()
+                                                        .gap_3()
+                                                        .bg(|| theme().background)
+                                                        .child(text("Dialog 中的子 Sheet"))
+                                                        .child(
+                                                            ui::button()
+                                                                .variant(ButtonVariant::Outline)
+                                                                .on_press(move |_: &_| {
+                                                                    child_sheet.set(false)
+                                                                })
+                                                                .child("关闭子 Sheet"),
+                                                        ),
+                                                )
+                                        })),
+                                )
+                                .child(
+                                    ui::dialog_footer().child(ui::dialog_close().child("完成")),
                                 ),
                         ),
-                )
-                .child(text(move || format!("已保存名称：{}", saved.get()))),
-        ),
-    )
+                ),
+            ),
+        )
 }
 
 pub(super) fn dropdown_menu() -> impl IntoElement {
     let show_bar = signal(true);
+    let align = signal(SharedString::from("left"));
     let last = signal("尚未选择");
 
     view().gap_4().child(
-        section("DropdownMenu 下拉菜单").child(
+        section_desc(
+            "DropdownMenu 下拉菜单",
+            "支持复选框、单选组、二级子菜单与危险项。",
+        )
+        .child(
             ui::card_content()
                 .gap_3()
                 .child(
@@ -206,6 +433,7 @@ pub(super) fn dropdown_menu() -> impl IntoElement {
                                 .icon_end(IconName::ChevronDown)
                                 .child("打开菜单"),
                         )
+                        .child(ui::dropdown_menu_label().child("文档操作"))
                         .child(
                             ui::dropdown_menu_item()
                                 .on_select(move || last.set("新建文件"))
@@ -218,6 +446,39 @@ pub(super) fn dropdown_menu() -> impl IntoElement {
                                 .child("显示状态栏"),
                         )
                         .child(ui::dropdown_menu_separator())
+                        .child(ui::dropdown_menu_label().child("对齐方式"))
+                        .child(
+                            ui::dropdown_menu_radio_group()
+                                .value(move || Some(align.get()))
+                                .on_change(move |v: &SharedString| align.set(v.clone()))
+                                .child(ui::dropdown_menu_radio_item().value("left").child("左对齐"))
+                                .child(
+                                    ui::dropdown_menu_radio_item()
+                                        .value("center")
+                                        .child("居中对齐"),
+                                )
+                                .child(
+                                    ui::dropdown_menu_radio_item()
+                                        .value("right")
+                                        .child("右对齐"),
+                                ),
+                        )
+                        .child(ui::dropdown_menu_separator())
+                        .child(
+                            ui::dropdown_menu_sub()
+                                .trigger(ui::dropdown_menu_sub_trigger().child("更多导出格式"))
+                                .child(
+                                    ui::dropdown_menu_item()
+                                        .on_select(move || last.set("导出 Markdown"))
+                                        .child("Markdown (.md)"),
+                                )
+                                .child(
+                                    ui::dropdown_menu_item()
+                                        .on_select(move || last.set("导出 PDF"))
+                                        .child("PDF (.pdf)"),
+                                ),
+                        )
+                        .child(ui::dropdown_menu_separator())
                         .child(
                             ui::dropdown_menu_item()
                                 .variant(MenuItemVariant::Destructive)
@@ -227,9 +488,10 @@ pub(super) fn dropdown_menu() -> impl IntoElement {
                 )
                 .child(text(move || {
                     format!(
-                        "最近动作：{} · 状态栏：{}",
+                        "最近动作：{} · 状态栏：{} · 对齐：{}",
                         last.get(),
-                        if show_bar.get() { "显示" } else { "隐藏" }
+                        if show_bar.get() { "显示" } else { "隐藏" },
+                        align.get()
                     )
                 })),
         ),
@@ -305,46 +567,77 @@ pub(super) fn popover() -> impl IntoElement {
 
 pub(super) fn progress() -> impl IntoElement {
     let value = signal(35.0_f32);
-    view().gap_4().child(
-        section("Progress 进度条").child(
-            ui::card_content()
-                .gap_3()
-                .child(text(move || format!("{:.0}%", value.get())))
-                .child(
-                    ui::progress()
-                        .value(move || value.get())
-                        .accessibility_label("上传进度"),
-                )
-                .child(
-                    row()
-                        .child(
-                            ui::button()
-                                .variant(ButtonVariant::Outline)
-                                .size(Size::Sm)
-                                .on_press(move |_: &_| value.update(|v| *v = (*v - 15.).max(0.)))
-                                .child("-15"),
-                        )
-                        .child(
-                            ui::button()
-                                .variant(ButtonVariant::Outline)
-                                .size(Size::Sm)
-                                .on_press(move |_: &_| value.update(|v| *v = (*v + 15.).min(100.)))
-                                .child("+15"),
-                        ),
-                )
-                .child(note("不确定进度（Indeterminate）："))
-                .child(ui::progress().accessibility_label("加载中")),
-        ),
-    )
+    view()
+        .gap_4()
+        .child(
+            section_desc("可控进度条", "点击下方按钮调节上传进度。").child(
+                ui::card_content()
+                    .gap_3()
+                    .child(text(move || format!("{:.0}%", value.get())))
+                    .child(
+                        ui::progress()
+                            .value(move || value.get())
+                            .accessibility_label("上传进度"),
+                    )
+                    .child(
+                        row()
+                            .child(
+                                ui::button()
+                                    .variant(ButtonVariant::Outline)
+                                    .size(Size::Sm)
+                                    .on_press(move |_: &_| {
+                                        value.update(|v| *v = (*v - 15.).max(0.))
+                                    })
+                                    .child("-15"),
+                            )
+                            .child(
+                                ui::button()
+                                    .variant(ButtonVariant::Outline)
+                                    .size(Size::Sm)
+                                    .on_press(move |_: &_| {
+                                        value.update(|v| *v = (*v + 15.).min(100.))
+                                    })
+                                    .child("+15"),
+                            )
+                            .child(
+                                ui::button()
+                                    .variant(ButtonVariant::Secondary)
+                                    .size(Size::Sm)
+                                    .on_press(move |_: &_| value.set(100.))
+                                    .child("完成"),
+                            )
+                            .child(
+                                ui::button()
+                                    .variant(ButtonVariant::Ghost)
+                                    .size(Size::Sm)
+                                    .on_press(move |_: &_| value.set(0.))
+                                    .child("重置"),
+                            ),
+                    ),
+            ),
+        )
+        .child(
+            section("不确定进度（Indeterminate）").child(
+                ui::card_content()
+                    .gap_3()
+                    .child(note("未传 value 时自动播放循环加载动画。"))
+                    .child(ui::progress().accessibility_label("加载中")),
+            ),
+        )
 }
 
 pub(super) fn sheet() -> impl IntoElement {
-    let native_open = signal(false);
+    let page_sheet_open = signal(false);
+    let form_sheet_open = signal(false);
 
     view()
         .gap_4()
         .child(
-            section("Sheet（nsh-longbridge 跨平台抽屉）").child(
+            section_desc(
+                "Sheet（nsh-longbridge 跨平台抽屉）",
+                "支持底部、右侧、左侧方向与下滑手势关闭。",
+            )
+            .child(
                 ui::card_content().child(
                     row()
                         .child(
@@ -392,25 +685,57 @@ pub(super) fn sheet() -> impl IntoElement {
                                                 .child(ui::sheet_close().child("关闭")),
                                         ),
                                 ),
+                        )
+                        .child(
+                            ui::sheet()
+                                .trigger(
+                                    ui::button()
+                                        .variant(ButtonVariant::Outline)
+                                        .child("左侧 Sheet"),
+                                )
+                                .child(
+                                    ui::sheet_content()
+                                        .side(Placement::Left)
+                                        .child(
+                                            ui::sheet_header()
+                                                .child(ui::sheet_title().child("导航抽屉")),
+                                        )
+                                        .child(
+                                            ui::sheet_footer()
+                                                .child(ui::sheet_close().child("关闭")),
+                                        ),
+                                ),
                         ),
                 ),
             ),
         )
         .child(
-            section("NativeSheet（iOS 原生 PageSheet / Detents）").child(
+            section_desc(
+                "NativeSheet（iOS 原生 PageSheet / FormSheet）",
+                "iOS 上使用 UIKit UISheetPresentationController（支持 Medium/Large 档位与抓手）。",
+            )
+            .child(
                 ui::card_content()
                     .gap_3()
-                    .child(note("iOS 上使用 UIKit UISheetPresentationController（支持 Medium/Large 档位与抓手）。"))
                     .child(
-                        ui::button()
-                            .on_press(move |_: &_| native_open.set(true))
-                            .child("打开 iOS 原生 Sheet"),
+                        row()
+                            .child(
+                                ui::button()
+                                    .on_press(move |_: &_| page_sheet_open.set(true))
+                                    .child("打开 iOS 原生 Sheet"),
+                            )
+                            .child(
+                                ui::button()
+                                    .variant(ButtonVariant::Outline)
+                                    .on_press(move |_: &_| form_sheet_open.set(true))
+                                    .child("打开 FormSheet"),
+                            ),
                     )
-                    .child(when(native_open, move || {
+                    .child(when(page_sheet_open, move || {
                         ui::native_sheet(false)
                             .detents(vec![SheetDetent::Medium, SheetDetent::Large])
-                            .on_close(move || native_open.set(false))
-                            .on_cancel(move || native_open.set(false))
+                            .on_close(move || page_sheet_open.set(false))
+                            .on_cancel(move || page_sheet_open.set(false))
                             .child(
                                 view()
                                     .flex_1()
@@ -419,11 +744,34 @@ pub(super) fn sheet() -> impl IntoElement {
                                     .bg(|| theme().background)
                                     .text_color(|| theme().foreground)
                                     .child(text("原生 PageSheet 内容").text_size(px(18.)))
-                                    .child(note("可上下拖动切换 Medium / Large 档位，或直接下拉关闭。"))
+                                    .child(note(
+                                        "可上下拖动切换 Medium / Large 档位，或直接下拉关闭。",
+                                    ))
                                     .child(
                                         ui::button()
                                             .variant(ButtonVariant::Outline)
-                                            .on_press(move |_: &_| native_open.set(false))
+                                            .on_press(move |_: &_| page_sheet_open.set(false))
+                                            .child("关闭"),
+                                    ),
+                            )
+                    }))
+                    .child(when(form_sheet_open, move || {
+                        ui::native_sheet(true)
+                            .on_close(move || form_sheet_open.set(false))
+                            .on_cancel(move || form_sheet_open.set(false))
+                            .child(
+                                view()
+                                    .flex_1()
+                                    .p_4()
+                                    .gap_3()
+                                    .bg(|| theme().background)
+                                    .text_color(|| theme().foreground)
+                                    .child(text("原生 FormSheet 内容").text_size(px(18.)))
+                                    .child(note("iPad / 大屏自动以居中表单样式展示。"))
+                                    .child(
+                                        ui::button()
+                                            .variant(ButtonVariant::Outline)
+                                            .on_press(move |_: &_| form_sheet_open.set(false))
                                             .child("关闭"),
                                     ),
                             )
@@ -445,55 +793,71 @@ pub(super) fn shimmer() -> impl IntoElement {
 
 pub(super) fn skeleton() -> impl IntoElement {
     let loading = signal(true);
-    view().gap_4().child(
-        section("Skeleton 骨架屏").child(
-            ui::card_content()
-                .gap_3()
-                .child(
-                    ui::button()
-                        .variant(ButtonVariant::Outline)
-                        .size(Size::Sm)
-                        .on_press(move |_: &_| loading.update(|v| *v = !*v))
-                        .child(text(move || {
-                            if loading.get() {
-                                "显示内容"
-                            } else {
-                                "重新加载"
-                            }
-                        })),
-                )
-                .child(dynamic(move || {
-                    if loading.get() {
-                        view()
-                            .flex_row()
-                            .items_center()
-                            .gap_3()
-                            .child(ui::skeleton().size(px(44.)).rounded_full())
-                            .child(
-                                view()
-                                    .flex_1()
-                                    .gap_2()
-                                    .child(ui::skeleton().h(px(14.)).w(relative(0.6)))
-                                    .child(ui::skeleton().h(px(12.)).w(relative(0.85))),
-                            )
-                            .into_element()
-                    } else {
-                        view()
-                            .flex_row()
-                            .items_center()
-                            .gap_3()
-                            .child(ui::avatar().name("设计团队"))
-                            .child(
-                                view()
-                                    .gap_1()
-                                    .child(text("设计团队").font_weight(FontWeight::SEMIBOLD))
-                                    .child(note("内容加载完成")),
-                            )
-                            .into_element()
-                    }
-                })),
-        ),
-    )
+    view()
+        .gap_4()
+        .child(
+            section_desc(
+                "切换骨架与真实内容",
+                "点击按钮在加载态与已加载卡片之间切换。",
+            )
+            .child(
+                ui::card_content()
+                    .gap_3()
+                    .child(
+                        ui::button()
+                            .variant(ButtonVariant::Outline)
+                            .size(Size::Sm)
+                            .on_press(move |_: &_| loading.update(|v| *v = !*v))
+                            .child(text(move || {
+                                if loading.get() {
+                                    "显示内容"
+                                } else {
+                                    "重新加载"
+                                }
+                            })),
+                    )
+                    .child(dynamic(move || {
+                        if loading.get() {
+                            view()
+                                .flex_row()
+                                .items_center()
+                                .gap_3()
+                                .child(ui::skeleton().size(px(44.)).rounded_full())
+                                .child(
+                                    view()
+                                        .flex_1()
+                                        .gap_2()
+                                        .child(ui::skeleton().h(px(14.)).w(relative(0.6)))
+                                        .child(ui::skeleton().h(px(12.)).w(relative(0.85))),
+                                )
+                                .into_element()
+                        } else {
+                            view()
+                                .flex_row()
+                                .items_center()
+                                .gap_3()
+                                .child(ui::avatar().name("设计团队"))
+                                .child(
+                                    view()
+                                        .gap_1()
+                                        .child(text("设计团队").font_weight(FontWeight::SEMIBOLD))
+                                        .child(note("内容加载完成")),
+                                )
+                                .into_element()
+                        }
+                    })),
+            ),
+        )
+        .child(
+            section("文章段落骨架").child(
+                ui::card_content()
+                    .gap_2()
+                    .child(ui::skeleton().h(px(120.)).w_full().rounded(px(10.)))
+                    .child(ui::skeleton().h(px(16.)).w(relative(0.75)))
+                    .child(ui::skeleton().h(px(12.)).w_full())
+                    .child(ui::skeleton().h(px(12.)).w(relative(0.5))),
+            ),
+        )
 }
 
 pub(super) fn spinner() -> impl IntoElement {
@@ -517,7 +881,8 @@ pub(super) fn spinner() -> impl IntoElement {
                 )
                 .child(when(running, || {
                     row()
-                        .gap_3()
+                        .gap_4()
+                        .child(ui::spinner().size(Size::Xs))
                         .child(ui::spinner().size(Size::Sm).accessibility_label("正在保存"))
                         .child(ui::spinner().size(Size::Md))
                         .child(ui::spinner().size(Size::Lg))
@@ -532,66 +897,123 @@ pub(super) fn toaster() -> impl IntoElement {
     view()
         .gap_4()
         .child(
-            section("Toaster（nsh-longbridge 跨平台通知队列）").child(
-                ui::card_content()
-                    .gap_3()
-                    .child(note("自绘 Toast 完全使用 nsh-longbridge::Toaster，支持按 ID 原地更新与 Action 按钮。"))
-                    .child(
-                        row()
-                            .child(
-                                ui::button()
-                                    .on_press(|_: &_| {
-                                        ui::toast("已保存到工作区")
-                                            .kind(ToastKind::Success)
-                                            .show();
-                                    })
-                                    .child("成功提示"),
-                            )
-                            .child(
-                                ui::button()
-                                    .variant(ButtonVariant::Destructive)
-                                    .on_press(|_: &_| {
-                                        ui::toast("同步失败")
-                                            .description("请检查网络状态后重试。")
-                                            .kind(ToastKind::Error)
-                                            .show();
-                                    })
-                                    .child("错误提示"),
-                            )
-                            .child(
-                                ui::button()
-                                    .variant(ButtonVariant::Outline)
-                                    .on_press(|_: &_| {
-                                        ui::toast("正在刷新索引…")
-                                            .id("refresh-index")
-                                            .kind(ToastKind::Loading)
-                                            .show();
-                                        set_timeout(Duration::from_millis(900), || {
-                                            ui::toast("索引已刷新")
-                                                .id("refresh-index")
-                                                .description("异步任务已完成。")
-                                                .kind(ToastKind::Success)
-                                                .show();
-                                        });
-                                    })
-                                    .child("加载后完成"),
-                            )
-                            .child(
-                                ui::button()
-                                    .variant(ButtonVariant::Ghost)
-                                    .on_press(|_: &_| ui::dismiss_toast(None))
-                                    .child("关闭全部"),
-                            ),
-                    ),
+            section_desc("基础 Toast（六种语义）", "自绘 Toast 完全使用 nsh-longbridge::Toaster。").child(
+                ui::card_content().gap_3().child(
+                    row()
+                        .child(
+                            ui::button()
+                                .variant(ButtonVariant::Outline)
+                                .on_press(|_: &_| {
+                                    ui::toast("普通消息")
+                                        .description("这是一条基础提示。")
+                                        .show();
+                                })
+                                .child("普通"),
+                        )
+                        .child(
+                            ui::button()
+                                .variant(ButtonVariant::Secondary)
+                                .on_press(|_: &_| {
+                                    ui::toast("同步中")
+                                        .description("正在连接服务器。")
+                                        .kind(ToastKind::Info)
+                                        .show();
+                                })
+                                .child("信息"),
+                        )
+                        .child(
+                            ui::button()
+                                .on_press(|_: &_| {
+                                    ui::toast("已保存到工作区")
+                                        .description("工作区配置已写入本地。")
+                                        .kind(ToastKind::Success)
+                                        .show();
+                                })
+                                .child("成功提示"),
+                        )
+                        .child(
+                            ui::button()
+                                .variant(ButtonVariant::Outline)
+                                .on_press(|_: &_| {
+                                    ui::toast("空间不足")
+                                        .description("建议先清理附件缓存。")
+                                        .kind(ToastKind::Warning)
+                                        .show();
+                                })
+                                .child("警告"),
+                        )
+                        .child(
+                            ui::button()
+                                .variant(ButtonVariant::Destructive)
+                                .on_press(|_: &_| {
+                                    ui::toast("同步失败")
+                                        .description("请检查网络状态后重试。")
+                                        .kind(ToastKind::Error)
+                                        .show();
+                                })
+                                .child("错误提示"),
+                        )
+                        .child(
+                            ui::button()
+                                .variant(ButtonVariant::Ghost)
+                                .on_press(|_: &_| {
+                                    ui::toast("仅标题提示").kind(ToastKind::Success).show();
+                                })
+                                .child("仅 Title"),
+                        ),
+                ),
             ),
         )
         .child(
-            section("原生 Toast 扩展预留口子（后续对标 Burnt）").child(
+            section_desc("加载、原地更新与 Action 按钮", "按相同 ID 原地切换加载态到完成态。").child(
+                ui::card_content().gap_3().child(
+                    row()
+                        .child(
+                            ui::button()
+                                .variant(ButtonVariant::Outline)
+                                .on_press(|_: &_| {
+                                    ui::toast("正在刷新索引…")
+                                        .id("refresh-index")
+                                        .kind(ToastKind::Loading)
+                                        .show();
+                                    set_timeout(Duration::from_millis(900), || {
+                                        ui::toast("索引已刷新")
+                                            .id("refresh-index")
+                                            .description("异步任务已完成。")
+                                            .kind(ToastKind::Success)
+                                            .show();
+                                    });
+                                })
+                                .child("加载后完成"),
+                        )
+                        .child(
+                            ui::button()
+                                .variant(ButtonVariant::Outline)
+                                .on_press(|_: &_| {
+                                    ui::toast("已归档 3 项内容")
+                                        .action("undo", "撤销")
+                                        .kind(ToastKind::Info)
+                                        .show();
+                                })
+                                .child("附带操作按钮"),
+                        )
+                        .child(
+                            ui::button()
+                                .variant(ButtonVariant::Ghost)
+                                .on_press(|_: &_| ui::dismiss_toast(None))
+                                .child("关闭全部"),
+                        ),
+                ),
+            ),
+        )
+        .child(
+            section_desc(
+                "原生 Toast 扩展预留口子（后续对标 Burnt）",
+                "保留 iOS/Android 原生 Toast 桥接入口（`ui::native_toast_banner`），后续升级为对标 Burnt 的系统级原生 Toast。",
+            )
+            .child(
                 ui::card_content()
                     .gap_3()
-                    .child(note(
-                        "保留 iOS/Android 原生 Toast 桥接入口（`ui::native_toast_banner`），后续升级为对标 Burnt 的系统级原生 Toast。",
-                    ))
                     .child(
                         ui::switch()
                             .checked(show_native_preview)

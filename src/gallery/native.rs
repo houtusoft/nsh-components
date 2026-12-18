@@ -1,13 +1,13 @@
 //! 本库保留的核心原生与扩展组件示例：
 //! `NativeList`、`NativeDialog`、`GlassEffect`、`ColorPicker`、`Link`、`SearchField`。
 
-use super::{note, row, section};
+use super::{note, page_bg, row, section};
 use crate::{
     theme::theme,
     ui::{self, GlassEffect, ListAction, ListModel, ListRow as Row, ListSection as Section},
 };
 use nsh_base::{ColorChannel, ColorFormat, ColorPickerEvent};
-use nsh_core::prelude::*;
+use nsh_core::{element::safe_area, prelude::*};
 
 fn initial_list_model() -> ListModel {
     let mut backup = Section::new("backup", "自动备份").footer("选择一项作为备份间隔。");
@@ -370,12 +370,18 @@ pub(super) fn glass_effect() -> impl IntoElement {
     view()
         .flex_1()
         .relative()
+        .bg(page_bg)
         .child(
             scroll().flex_1().child(
                 view()
-                    .p_4()
-                    .pb(px(140.))
+                    .pt(move || safe_area().top + px(12.))
+                    .pb(move || safe_area().bottom + px(132.))
+                    .pl(move || safe_area().left + px(16.))
+                    .pr(move || safe_area().right + px(16.))
                     .gap_4()
+                    .child(note(
+                        "GlassEffect 示例 · 滚动下方色块并切换材质观察液态玻璃透视效果",
+                    ))
                     .child(
                         section("iOS 26 液态玻璃（UIGlassEffect）").child(
                             ui::card_content()
@@ -440,7 +446,7 @@ pub(super) fn glass_effect() -> impl IntoElement {
                 .absolute()
                 .left(px(16.))
                 .right(px(16.))
-                .bottom(px(20.))
+                .bottom(move || safe_area().bottom + px(16.))
                 .child(dynamic(move || {
                     ui::glass_effect(kind(), interactive.get())
                         .flex_row()

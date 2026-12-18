@@ -1,9 +1,9 @@
-//! 展示、导航、数据与布局组件示例（全部来自 `nsh-longbridge`）：
+//! 展示、导航、数据与布局组件示例（全部来自 `nsh-longbridge`，对标 `rn-ui-kit` 示例丰富度）：
 //! `Accordion`、`Alert`、`Avatar`、`Badge`、`Breadcrumb`、`Card`、`DescriptionList`、`Empty`、
 //! `FilterChip`、`Item`、`Kbd`、`Pagination`、`Separator`、`Stepper`、`Tabs`、`Tree`、
 //! `DataTable`、`Table`、`ResizablePanelGroup`、`ScrollArea`、`SelectionBar`。
 
-use super::{note, row, section};
+use super::{note, page_bg, row, section, section_desc};
 use crate::theme::theme;
 use crate::ui::{
     self, AlertVariant, BadgeVariant, ButtonVariant, DataTableAlign, DataTableColumn,
@@ -13,95 +13,315 @@ use crate::ui::{
 use nsh_core::{element::key_label, geometry::Axis, prelude::*};
 
 pub(super) fn accordion() -> impl IntoElement {
-    let open = signal(vec![SharedString::from("a")]);
-    view().gap_4().child(
-        section("Accordion 手风琴").child(
-            ui::card_content().child(
-                ui::accordion()
-                    .value(move || open.get())
-                    .on_change(move |v: &Vec<SharedString>| open.set(v.clone()))
-                    .child(
-                        ui::accordion_item()
-                            .value("a")
-                            .child(ui::accordion_trigger().child("设计体系来自哪里？"))
-                            .child(
-                                ui::accordion_panel()
-                                    .child("基础样式与动效完全复用 nsh-longbridge，三层 Design Tokens 统一驱动。"),
-                            ),
-                    )
-                    .child(
-                        ui::accordion_item()
-                            .value("b")
-                            .child(ui::accordion_trigger().child("移动端原生组件如何接入？"))
-                            .child(
-                                ui::accordion_panel()
-                                    .child("NativeList、液态玻璃按钮、原生 Select 等在 iOS/Android 自动走平台原生控件。"),
-                            ),
-                    ),
-            ),
-        ),
-    )
-}
+    let single = signal(vec![SharedString::from("a")]);
+    let multi = signal(vec![SharedString::from("m1"), SharedString::from("m3")]);
 
-pub(super) fn alert() -> impl IntoElement {
     view()
         .gap_4()
         .child(
-            ui::alert()
-                .child(ui::icon().name(IconName::Info))
-                .child(ui::alert_title().child("提示信息"))
-                .child(ui::alert_description().child("当前已启用 nsh-longbridge 统一视觉规范。")),
+            section_desc("单选折叠（默认展开第一项）", "一次仅展开一项，打开新项自动收起旧项。").child(
+                ui::card_content().child(
+                    ui::accordion()
+                        .value(move || single.get())
+                        .on_change(move |v: &Vec<SharedString>| single.set(v.clone()))
+                        .child(
+                            ui::accordion_item()
+                                .value("a")
+                                .child(ui::accordion_trigger().child("设计体系来自哪里？"))
+                                .child(ui::accordion_panel().child(
+                                    "基础样式与动效完全复用 nsh-longbridge，三层 Design Tokens 统一驱动。",
+                                )),
+                        )
+                        .child(
+                            ui::accordion_item()
+                                .value("b")
+                                .child(ui::accordion_trigger().child("移动端原生组件如何接入？"))
+                                .child(ui::accordion_panel().child(
+                                    "NativeList、液态玻璃按钮、原生 Select 等在 iOS/Android 自动走平台原生控件。",
+                                )),
+                        )
+                        .child(
+                            ui::accordion_item()
+                                .value("c")
+                                .disabled(true)
+                                .child(ui::accordion_trigger().child("禁用条目（不可展开）"))
+                                .child(ui::accordion_panel().child("禁用状态的内容。")),
+                        ),
+                ),
+            ),
         )
         .child(
-            ui::alert()
-                .variant(AlertVariant::Destructive)
-                .child(ui::icon().name(IconName::TriangleAlert))
-                .child(ui::alert_title().child("同步失败"))
-                .child(ui::alert_description().child("请检查网络连接后重试。")),
+            section_desc("多项展开", "启用 multiple(true) 可同时展开多项，彼此状态互不干扰。").child(
+                ui::card_content().child(
+                    ui::accordion()
+                        .multiple(true)
+                        .value(move || multi.get())
+                        .on_change(move |v: &Vec<SharedString>| multi.set(v.clone()))
+                        .child(
+                            ui::accordion_item()
+                                .value("m1")
+                                .child(ui::accordion_trigger().child("同时展开第一项"))
+                                .child(
+                                    ui::accordion_panel()
+                                        .child("多项模式下点按其他条目不会收起已展开项。"),
+                                ),
+                        )
+                        .child(
+                            ui::accordion_item()
+                                .value("m2")
+                                .child(ui::accordion_trigger().child("独立切换第二项"))
+                                .child(
+                                    ui::accordion_panel().child("每项状态互不干扰，支持键盘导航。"),
+                                ),
+                        )
+                        .child(
+                            ui::accordion_item()
+                                .value("m3")
+                                .child(ui::accordion_trigger().child("默认同时展开第三项"))
+                                .child(
+                                    ui::accordion_panel().child("初始值包含 m1 与 m3 两项。"),
+                                ),
+                        ),
+                ),
+            ),
+        )
+}
+
+pub(super) fn alert() -> impl IntoElement {
+    let refreshed = signal(false);
+    let retried = signal(false);
+    let visible = signal(true);
+
+    view()
+        .gap_4()
+        .child(
+            section("基础与错误变体").child(
+                ui::card_content()
+                    .gap_3()
+                    .child(
+                        ui::alert()
+                            .child(ui::icon().name(IconName::Info))
+                            .child(ui::alert_title().child("提示信息"))
+                            .child(
+                                ui::alert_description()
+                                    .child("当前已启用 nsh-longbridge 统一视觉规范。"),
+                            ),
+                    )
+                    .child(
+                        ui::alert()
+                            .variant(AlertVariant::Destructive)
+                            .child(ui::icon().name(IconName::TriangleAlert))
+                            .child(ui::alert_title().child("同步失败"))
+                            .child(ui::alert_description().child("请检查网络连接后重试。")),
+                    ),
+            ),
+        )
+        .child(
+            section_desc(
+                "附带交互操作与可关闭提示",
+                "支持右侧操作按钮与独立状态更新。",
+            )
+            .child(
+                ui::card_content()
+                    .gap_3()
+                    .child(
+                        ui::alert()
+                            .child(ui::icon().name(IconName::Activity))
+                            .child(ui::alert_title().child(text(move || {
+                                if refreshed.get() {
+                                    "内容已刷新"
+                                } else {
+                                    "有新内容"
+                                }
+                            })))
+                            .child(
+                                ui::alert_description().child("操作按钮可通过 alert_action 传入。"),
+                            )
+                            .child(
+                                ui::alert_action().child(
+                                    ui::button()
+                                        .size(Size::Sm)
+                                        .on_press(move |_: &_| refreshed.set(true))
+                                        .child(text(move || {
+                                            if refreshed.get() {
+                                                "已刷新"
+                                            } else {
+                                                "刷新"
+                                            }
+                                        })),
+                                ),
+                            ),
+                    )
+                    .child(dynamic(move || {
+                        if retried.get() {
+                            ui::alert()
+                                .child(ui::icon().name(IconName::CircleCheck))
+                                .child(ui::alert_title().child("重试成功"))
+                                .child(ui::alert_description().child("连接已恢复正常。"))
+                                .child(
+                                    ui::alert_action().child(
+                                        ui::button()
+                                            .variant(ButtonVariant::Outline)
+                                            .size(Size::Sm)
+                                            .on_press(move |_: &_| retried.set(false))
+                                            .child("重试"),
+                                    ),
+                                )
+                                .into_element()
+                        } else {
+                            ui::alert()
+                                .variant(AlertVariant::Destructive)
+                                .child(ui::icon().name(IconName::OctagonX))
+                                .child(ui::alert_title().child("加载失败"))
+                                .child(ui::alert_description().child("点按右侧按钮切换状态。"))
+                                .child(
+                                    ui::alert_action().child(
+                                        ui::button()
+                                            .size(Size::Sm)
+                                            .on_press(move |_: &_| retried.set(true))
+                                            .child("重试"),
+                                    ),
+                                )
+                                .into_element()
+                        }
+                    }))
+                    .child(dynamic(move || {
+                        if visible.get() {
+                            ui::alert()
+                                .child(ui::icon().name(IconName::Check))
+                                .child(ui::alert_title().child("这条提示可以关闭"))
+                                .child(
+                                    ui::alert_action().child(
+                                        ui::button()
+                                            .variant(ButtonVariant::Ghost)
+                                            .size(Size::Sm)
+                                            .on_press(move |_: &_| visible.set(false))
+                                            .child("关闭"),
+                                    ),
+                                )
+                                .into_element()
+                        } else {
+                            ui::button()
+                                .variant(ButtonVariant::Outline)
+                                .size(Size::Sm)
+                                .on_press(move |_: &_| visible.set(true))
+                                .child("重新显示提示")
+                                .into_element()
+                        }
+                    }))
+                    .child(
+                        ui::alert()
+                            .child(ui::spinner().size(Size::Sm))
+                            .child(ui::alert_title().child("正在后台索引"))
+                            .child(
+                                ui::alert_description()
+                                    .child("可将 Spinner 作为前置指示器传入 Alert。"),
+                            ),
+                    ),
+            ),
         )
 }
 
 pub(super) fn avatar() -> impl IntoElement {
-    view().gap_4().child(
-        section("Avatar 头像与分组").child(
-            ui::card_content()
-                .gap_3()
-                .child(
+    view()
+        .gap_4()
+        .child(
+            section("四档尺寸与在线角标").child(
+                ui::card_content().child(
                     row()
-                        .child(ui::avatar().name("Ada Lovelace").child(ui::avatar_badge()))
+                        .gap_4()
+                        .child(ui::avatar().size(Size::Xs).name("XS"))
+                        .child(ui::avatar().size(Size::Sm).name("Alice"))
+                        .child(
+                            ui::avatar()
+                                .size(Size::Md)
+                                .name("Ada Lovelace")
+                                .child(ui::avatar_badge()),
+                        )
                         .child(ui::avatar().size(Size::Lg).name("Linus Torvalds")),
-                )
-                .child(
+                ),
+            ),
+        )
+        .child(
+            section_desc("重叠头像组", "支持任意头像与末尾剩余计数徽章。").child(
+                ui::card_content().child(
                     ui::avatar_group()
                         .child(ui::avatar().name("Alice"))
                         .child(ui::avatar().name("Bob"))
                         .child(ui::avatar().name("Charlie"))
-                        .child(ui::avatar_group_count().child("+3")),
+                        .child(ui::avatar().name("Diana"))
+                        .child(ui::avatar_group_count().child("+5")),
                 ),
-        ),
-    )
+            ),
+        )
 }
 
 pub(super) fn badge() -> impl IntoElement {
-    view().gap_4().child(
-        section("Badge 状态标签").child(
-            ui::card_content().child(
-                row()
-                    .child(ui::badge().child("Default"))
+    let unread = signal(5u32);
+
+    view()
+        .gap_4()
+        .child(
+            section("四种语义变体").child(
+                ui::card_content().child(
+                    row()
+                        .child(ui::badge().child("Default"))
+                        .child(
+                            ui::badge()
+                                .variant(BadgeVariant::Secondary)
+                                .child("Secondary"),
+                        )
+                        .child(ui::badge().variant(BadgeVariant::Outline).child("Outline"))
+                        .child(
+                            ui::badge()
+                                .variant(BadgeVariant::Destructive)
+                                .child("Destructive"),
+                        ),
+                ),
+            ),
+        )
+        .child(
+            section("附带图标与动态计数").child(
+                ui::card_content()
+                    .gap_3()
                     .child(
-                        ui::badge()
-                            .variant(BadgeVariant::Secondary)
-                            .child("Secondary"),
+                        row()
+                            .child(
+                                ui::badge()
+                                    .variant(BadgeVariant::Secondary)
+                                    .child(ui::icon().name(IconName::CircleCheck).size(Size::Xs))
+                                    .child("已验证"),
+                            )
+                            .child(
+                                ui::badge()
+                                    .variant(BadgeVariant::Outline)
+                                    .child(text(move || format!("通知 {}", unread.get()))),
+                            )
+                            .child(
+                                ui::badge()
+                                    .variant(BadgeVariant::Destructive)
+                                    .child(text(move || unread.get().to_string())),
+                            ),
                     )
-                    .child(ui::badge().variant(BadgeVariant::Outline).child("Outline"))
                     .child(
-                        ui::badge()
-                            .variant(BadgeVariant::Destructive)
-                            .child("Destructive"),
+                        row()
+                            .child(
+                                ui::button()
+                                    .variant(ButtonVariant::Outline)
+                                    .size(Size::Sm)
+                                    .on_press(move |_: &_| unread.update(|n| *n += 1))
+                                    .child("通知 +1"),
+                            )
+                            .child(
+                                ui::button()
+                                    .variant(ButtonVariant::Ghost)
+                                    .size(Size::Sm)
+                                    .on_press(move |_: &_| unread.set(0))
+                                    .child("清零"),
+                            ),
                     ),
             ),
-        ),
-    )
+        )
 }
 
 pub(super) fn breadcrumb() -> impl IntoElement {
@@ -123,6 +343,8 @@ pub(super) fn breadcrumb() -> impl IntoElement {
                                         .child("首页"),
                                 ),
                             )
+                            .child(ui::breadcrumb_separator())
+                            .child(ui::breadcrumb_item().child(ui::breadcrumb_ellipsis()))
                             .child(ui::breadcrumb_separator())
                             .child(
                                 ui::breadcrumb_item().child(
@@ -147,41 +369,91 @@ pub(super) fn breadcrumb() -> impl IntoElement {
 
 pub(super) fn card() -> impl IntoElement {
     let status = signal("未执行");
-    view().gap_4().child(
-        ui::card()
-            .child(
-                ui::card_header()
-                    .child(ui::card_title().child("工作区同步"))
-                    .child(
-                        ui::card_description()
-                            .child("通过 nsh-longbridge 卡片组件组织结构化信息。"),
-                    )
-                    .child(
-                        ui::card_action().child(
-                            ui::button()
-                                .variant(ButtonVariant::Link)
-                                .on_press(move |_: &_| status.set("查看详情"))
-                                .child("详情"),
+    let picked = signal("尚未选择");
+
+    view()
+        .gap_4()
+        .child(
+            ui::card()
+                .child(
+                    ui::card_header()
+                        .child(ui::card_title().child("工作区同步"))
+                        .child(
+                            ui::card_description()
+                                .child("通过 header、action、content 与 footer 组织完整卡片。"),
+                        )
+                        .child(
+                            ui::card_action().child(
+                                ui::button()
+                                    .variant(ButtonVariant::Link)
+                                    .on_press(move |_: &_| status.set("查看详情"))
+                                    .child("详情"),
+                            ),
                         ),
-                    ),
-            )
-            .child(ui::card_content().child(text(move || format!("当前状态：{}", status.get()))))
-            .child(
-                ui::card_footer()
-                    .gap_2()
-                    .child(
-                        ui::button()
-                            .variant(ButtonVariant::Outline)
-                            .on_press(move |_: &_| status.set("已取消"))
-                            .child("取消"),
-                    )
-                    .child(
-                        ui::button()
-                            .on_press(move |_: &_| status.set("已同步"))
-                            .child("立即同步"),
-                    ),
-            ),
-    )
+                )
+                .child(
+                    ui::card_content().child(text(move || format!("当前状态：{}", status.get()))),
+                )
+                .child(
+                    ui::card_footer()
+                        .gap_2()
+                        .child(
+                            ui::button()
+                                .variant(ButtonVariant::Outline)
+                                .on_press(move |_: &_| status.set("已取消"))
+                                .child("取消"),
+                        )
+                        .child(
+                            ui::button()
+                                .on_press(move |_: &_| status.set("已同步"))
+                                .child("立即同步"),
+                        ),
+                ),
+        )
+        .child(
+            view()
+                .flex_row()
+                .gap_3()
+                .child(
+                    ui::card()
+                        .flex_1()
+                        .child(
+                            ui::card_header()
+                                .child(ui::card_title().child("并排卡片 A"))
+                                .child(
+                                    ui::card_description().child("两张卡片平分宽度，自动换行。"),
+                                ),
+                        )
+                        .child(
+                            ui::card_footer().child(
+                                ui::button()
+                                    .variant(ButtonVariant::Secondary)
+                                    .size(Size::Sm)
+                                    .on_press(move |_: &_| picked.set("选择了卡片 A"))
+                                    .child("选择 A"),
+                            ),
+                        ),
+                )
+                .child(
+                    ui::card()
+                        .flex_1()
+                        .child(
+                            ui::card_header()
+                                .child(ui::card_title().child("并排卡片 B"))
+                                .child(ui::card_description().child("在深浅模式下保持清晰层级。")),
+                        )
+                        .child(
+                            ui::card_footer().child(
+                                ui::button()
+                                    .variant(ButtonVariant::Secondary)
+                                    .size(Size::Sm)
+                                    .on_press(move |_: &_| picked.set("选择了卡片 B"))
+                                    .child("选择 B"),
+                            ),
+                        ),
+                ),
+        )
+        .child(note(move || format!("并排卡片状态：{}", picked.get())))
 }
 
 pub(super) fn description_list() -> impl IntoElement {
@@ -219,75 +491,124 @@ pub(super) fn description_list() -> impl IntoElement {
 pub(super) fn empty() -> impl IntoElement {
     let created = signal(0u32);
     view().gap_4().child(
-        ui::empty()
-            .child(
-                ui::empty_header()
+        ui::card().child(
+            ui::card_content().child(
+                ui::empty()
                     .child(
-                        ui::empty_media()
-                            .variant(EmptyMediaVariant::Icon)
-                            .child(ui::icon().name(IconName::Archive)),
+                        ui::empty_header()
+                            .child(
+                                ui::empty_media()
+                                    .variant(EmptyMediaVariant::Icon)
+                                    .child(ui::icon().name(IconName::Archive)),
+                            )
+                            .child(ui::empty_title().child("暂无笔记"))
+                            .child(
+                                ui::empty_description().child("点击下方按钮创建你的第一篇文档。"),
+                            ),
                     )
-                    .child(ui::empty_title().child("暂无笔记"))
-                    .child(ui::empty_description().child("点击下方按钮创建你的第一篇文档。")),
-            )
-            .child(
-                ui::empty_content().child(
-                    ui::button()
-                        .icon(IconName::Plus)
-                        .on_press(move |_: &_| created.update(|n| *n += 1))
-                        .child(text(move || {
-                            if created.get() == 0 {
-                                "新建笔记".into()
-                            } else {
-                                format!("已创建 {} 次", created.get())
-                            }
-                        })),
-                ),
+                    .child(
+                        ui::empty_content().child(
+                            ui::button()
+                                .icon(IconName::Plus)
+                                .on_press(move |_: &_| created.update(|n| *n += 1))
+                                .child(text(move || {
+                                    if created.get() == 0 {
+                                        "新建笔记".into()
+                                    } else {
+                                        format!("已创建 {} 次", created.get())
+                                    }
+                                })),
+                        ),
+                    ),
             ),
+        ),
     )
 }
 
 pub(super) fn filter_chip() -> impl IntoElement {
     let status = signal(Some(SharedString::from("进行中")));
+    let priority = signal(Some(SharedString::from("高")));
+
     view().gap_4().child(
-        section("FilterChip 筛选胶囊").child(
-            ui::card_content().child(
-                row()
-                    .child(
-                        ui::popover()
-                            .trigger(
-                                ui::filter_chip()
-                                    .label("状态")
-                                    .value_text(move || status.get())
-                                    .on_clear(move || status.set(None)),
-                            )
-                            .child(
-                                view()
-                                    .gap_1()
-                                    .child(
-                                        ui::button()
-                                            .variant(ButtonVariant::Ghost)
-                                            .size(Size::Sm)
-                                            .on_press(move |_: &_| {
-                                                status.set(Some("进行中".into()))
-                                            })
-                                            .child("进行中"),
-                                    )
-                                    .child(
-                                        ui::button()
-                                            .variant(ButtonVariant::Ghost)
-                                            .size(Size::Sm)
-                                            .on_press(move |_: &_| {
-                                                status.set(Some("已完成".into()))
-                                            })
-                                            .child("已完成"),
-                                    ),
-                            ),
+        section_desc(
+            "FilterChip 筛选胶囊",
+            "点击弹出选项面板，点右侧 × 快速清空当前条件。",
+        )
+        .child(
+            ui::card_content()
+                .gap_3()
+                .child(
+                    row()
+                        .child(
+                            ui::popover()
+                                .trigger(
+                                    ui::filter_chip()
+                                        .label("状态")
+                                        .value_text(move || status.get())
+                                        .on_clear(move || status.set(None)),
+                                )
+                                .child(
+                                    view()
+                                        .gap_1()
+                                        .child(
+                                            ui::button()
+                                                .variant(ButtonVariant::Ghost)
+                                                .size(Size::Sm)
+                                                .on_press(move |_: &_| {
+                                                    status.set(Some("进行中".into()))
+                                                })
+                                                .child("进行中"),
+                                        )
+                                        .child(
+                                            ui::button()
+                                                .variant(ButtonVariant::Ghost)
+                                                .size(Size::Sm)
+                                                .on_press(move |_: &_| {
+                                                    status.set(Some("已完成".into()))
+                                                })
+                                                .child("已完成"),
+                                        ),
+                                ),
+                        )
+                        .child(
+                            ui::popover()
+                                .trigger(
+                                    ui::filter_chip()
+                                        .label("优先级")
+                                        .value_text(move || priority.get())
+                                        .on_clear(move || priority.set(None)),
+                                )
+                                .child(
+                                    view()
+                                        .gap_1()
+                                        .child(
+                                            ui::button()
+                                                .variant(ButtonVariant::Ghost)
+                                                .size(Size::Sm)
+                                                .on_press(move |_: &_| {
+                                                    priority.set(Some("高".into()))
+                                                })
+                                                .child("高"),
+                                        )
+                                        .child(
+                                            ui::button()
+                                                .variant(ButtonVariant::Ghost)
+                                                .size(Size::Sm)
+                                                .on_press(move |_: &_| {
+                                                    priority.set(Some("普通".into()))
+                                                })
+                                                .child("普通"),
+                                        ),
+                                ),
+                        ),
+                )
+                .child(text(move || {
+                    format!(
+                        "筛选：状态={} · 优先级={}",
+                        status.get().as_deref().unwrap_or("全部"),
+                        priority.get().as_deref().unwrap_or("全部")
                     )
-                    .child(text(move || {
-                        format!("筛选：{}", status.get().as_deref().unwrap_or("全部"))
-                    })),
-            ),
+                })),
         ),
     )
 }
@@ -337,6 +658,11 @@ pub(super) fn item() -> impl IntoElement {
                                     .child(
                                         ui::item_description().child("每 15 分钟自动增量同步。"),
                                     ),
+                            )
+                            .child(
+                                ui::item_actions().child(
+                                    ui::badge().variant(BadgeVariant::Secondary).child("自动"),
+                                ),
                             ),
                     ),
             ),
@@ -352,6 +678,7 @@ pub(super) fn kbd() -> impl IntoElement {
                     .gap_3()
                     .child(ui::kbd().child(key_label("mod+k")))
                     .child(ui::kbd().child(key_label("mod+shift+p")))
+                    .child(ui::kbd().child(key_label("mod+s")))
                     .child(
                         ui::kbd_group()
                             .child(ui::kbd().child("Esc"))
@@ -395,6 +722,8 @@ pub(super) fn separator() -> impl IntoElement {
                         .h(px(20.))
                         .gap_3()
                         .child(text("左侧"))
+                        .child(ui::separator().orientation(Axis::Vertical))
+                        .child(text("中间"))
                         .child(ui::separator().orientation(Axis::Vertical))
                         .child(text("右侧")),
                 ),
@@ -456,38 +785,72 @@ pub(super) fn stepper() -> impl IntoElement {
 }
 
 pub(super) fn tabs() -> impl IntoElement {
-    let current = signal(SharedString::from("overview"));
-    view().gap_4().child(
-        section("Tabs 标签页").child(
-            ui::card_content().child(
-                ui::tabs()
-                    .value(move || Some(current.get()))
-                    .on_change(move |v: &SharedString| current.set(v.clone()))
-                    .child(
-                        ui::tabs_list()
-                            .variant(TabsVariant::Line)
-                            .child(ui::tabs_trigger().value("overview").child("概览"))
-                            .child(ui::tabs_trigger().value("settings").child("设置"))
-                            .child(
-                                ui::tabs_trigger()
-                                    .value("locked")
-                                    .disabled(true)
-                                    .child("禁用"),
-                            ),
-                    )
-                    .child(
-                        ui::tabs_content()
-                            .value("overview")
-                            .child(note("项目整体状态与最近活动。")),
-                    )
-                    .child(
-                        ui::tabs_content()
-                            .value("settings")
-                            .child(note("管理项目偏好与成员权限。")),
-                    ),
+    let pill = signal(SharedString::from("overview"));
+    let line = signal(SharedString::from("activity"));
+
+    view()
+        .gap_4()
+        .child(
+            section("胶囊样式（Default）").child(
+                ui::card_content().child(
+                    ui::tabs()
+                        .value(move || Some(pill.get()))
+                        .on_change(move |v: &SharedString| pill.set(v.clone()))
+                        .child(
+                            ui::tabs_list()
+                                .child(ui::tabs_trigger().value("overview").child("概览"))
+                                .child(ui::tabs_trigger().value("activity").child("动态"))
+                                .child(ui::tabs_trigger().value("settings").child("设置")),
+                        )
+                        .child(
+                            ui::tabs_content()
+                                .value("overview")
+                                .child(note("项目整体状态与最近活动。")),
+                        )
+                        .child(
+                            ui::tabs_content()
+                                .value("activity")
+                                .child(note("团队的最新操作记录会显示在这里。")),
+                        )
+                        .child(
+                            ui::tabs_content()
+                                .value("settings")
+                                .child(note("管理项目偏好与成员权限。")),
+                        ),
+                ),
             ),
-        ),
-    )
+        )
+        .child(
+            section("下划线样式（Line）与禁用项").child(
+                ui::card_content().child(
+                    ui::tabs()
+                        .value(move || Some(line.get()))
+                        .on_change(move |v: &SharedString| line.set(v.clone()))
+                        .child(
+                            ui::tabs_list()
+                                .variant(TabsVariant::Line)
+                                .child(ui::tabs_trigger().value("overview").child("概览"))
+                                .child(ui::tabs_trigger().value("activity").child("动态"))
+                                .child(
+                                    ui::tabs_trigger()
+                                        .value("locked")
+                                        .disabled(true)
+                                        .child("禁用"),
+                                ),
+                        )
+                        .child(
+                            ui::tabs_content()
+                                .value("overview")
+                                .child(note("下划线风格适合内容分区导航。")),
+                        )
+                        .child(
+                            ui::tabs_content()
+                                .value("activity")
+                                .child(note("带底部滑动指示条与禁用选项卡跳过。")),
+                        ),
+                ),
+            ),
+        )
 }
 
 pub(super) fn tree() -> impl IntoElement {
@@ -505,7 +868,8 @@ pub(super) fn tree() -> impl IntoElement {
                                 .child(TreeItem::new("src/lib.rs", "lib.rs"))
                                 .child(
                                     TreeItem::new("src/ui", "ui")
-                                        .child(TreeItem::new("src/ui/lists.rs", "lists.rs")),
+                                        .child(TreeItem::new("src/ui/lists.rs", "lists.rs"))
+                                        .child(TreeItem::new("src/ui/choices.rs", "choices.rs")),
                                 ),
                             TreeItem::new("Cargo.toml", "Cargo.toml"),
                         ])
@@ -534,16 +898,19 @@ pub(super) fn data_table() -> impl IntoElement {
         c
     };
 
-    let rows = DataTableRows::new(3)
-        .texts("name", ["nsh-components", "nsh-longbridge", "nsh-core"])
-        .texts("version", ["0.1.0", "0.1.0", "0.10.1"])
-        .texts("status", ["就绪", "已接入", "最新"]);
+    let rows = DataTableRows::new(4)
+        .texts(
+            "name",
+            ["nsh-components", "nsh-longbridge", "nsh-core", "nsh-base"],
+        )
+        .texts("version", ["0.1.0", "0.1.0", "0.10.1", "0.10.1"])
+        .texts("status", ["就绪", "已接入", "最新", "最新"]);
 
     view().gap_4().child(
         section("DataTable 虚拟化数据表格").child(
             ui::card_content().child(
                 ui::data_table()
-                    .h(px(200.))
+                    .h(px(220.))
                     .size(Size::Sm)
                     .accessibility_label("包清单")
                     .columns(vec![
@@ -596,6 +963,7 @@ pub(super) fn resizable_panel_group() -> impl IntoElement {
     let sidebar = signal(px(160.));
     view()
         .flex_1()
+        .bg(page_bg)
         .p_4()
         .gap_3()
         .child(note("拖动中间分割线可调整侧栏与主区宽度。"))
@@ -604,6 +972,7 @@ pub(super) fn resizable_panel_group() -> impl IntoElement {
                 .flex_1()
                 .min_h(px(280.))
                 .rounded(px(12.))
+                .bg(|| theme().card)
                 .border_1()
                 .border_color(|| theme().border)
                 .handle_thumb(true)

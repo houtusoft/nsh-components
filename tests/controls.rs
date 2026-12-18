@@ -39,8 +39,12 @@ fn button_actions() {
 #[test]
 fn volume_presets() {
     let mut a = render::<Sliders>();
-    for (key, value) in [("静音", 0), ("恢复", 50), ("最大", 100)] {
-        a.press(&format!("text:{key}")).unwrap();
+    for (selector, value) in [
+        ("text:静音", 0),
+        ("text:恢复", 50),
+        ("text:最大 >> nth=0", 100),
+    ] {
+        a.press(selector).unwrap();
         assert_eq!(
             a.screen()
                 .count(&format!("text:音量 {value} · 结束值 {value}"))

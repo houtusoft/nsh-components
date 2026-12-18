@@ -109,7 +109,7 @@ pub(super) const GROUPS: &[Group] = &[
             ("hover-card", "HoverCard", "rectangle.badge.person.crop"),
             ("popover", "Popover", "bubble.middle.bottom"),
             ("progress", "Progress", "chart.bar.xaxis"),
-            ("sheet", "Sheet", "dock.bottom.rectangle"),
+            ("sheet", "Sheet", "dock.rectangle"),
             ("shimmer", "Shimmer", "wand.and.stars"),
             ("skeleton", "Skeleton", "rectangle.dashed"),
             ("spinner", "Spinner", "progress.indicator"),

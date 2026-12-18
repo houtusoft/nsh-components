@@ -58,10 +58,42 @@ fn desktop_header_round_trip() {
     cfg.environment.idiom = Idiom::Desktop;
     let mut app = Headless::start(cfg).unwrap();
     app.first_render().unwrap();
+
+    // 调试首页对标 rn-ui-kit 结构
+    app.wait_for("text:调试分区").unwrap();
+    app.wait_for("text:组件示例").unwrap();
+    app.wait_for("text:组件总览").unwrap();
+    app.wait_for("text:关于").unwrap();
+    app.wait_for("text:主题切换").unwrap();
+
+    // 进入「组件示例」并往返多个组件详情页
+    app.press("text:组件示例").unwrap();
+    app.wait_for("text:NativeList").unwrap();
     for title in ["NativeList", "Button", "Checkbox"] {
         app.press(&format!("text:{title}")).unwrap();
         app.wait_for("text:返回").unwrap();
         app.press("text:返回").unwrap();
-        app.wait_for("text:组件示例").unwrap();
+        app.wait_for("text:NativeList").unwrap();
     }
+    // 返回调试首页
+    app.press("text:返回").unwrap();
+    app.wait_for("text:调试分区").unwrap();
+
+    // 进入其他调试分区与主题切换
+    for (entry, expected) in [
+        ("组件总览", "Button 操作按钮"),
+        ("关于", "运行环境"),
+        ("主题切换", "主题模式"),
+    ] {
+        app.press(&format!("text:{entry}")).unwrap();
+        app.wait_for(&format!("text:{expected}")).unwrap();
+        app.press("text:返回").unwrap();
+        app.wait_for("text:调试分区").unwrap();
+    }
+
+    // 面板模式：以 NativeSheet 打开调试首页并关闭
+    app.press("text:以 NativeSheet 打开调试首页").unwrap();
+    app.wait_for("text:关闭").unwrap();
+    app.press("text:关闭").unwrap();
+    app.wait_for("text:以 NativeSheet 打开调试首页").unwrap();
 }

@@ -1,13 +1,8 @@
-//! 可嵌入的组件目录与示例页。
-//! 首页使用 NSH 原生 `nav_stack` / `nav_page` 与 `ui::native_list` 渲染分组目录，
-//! 在 iOS 上直接获得原生大标题导航栏与 UIKit 列表导航高亮转场；
-//! 同时提供 `gallery::page(key)` 供宿主单页嵌入。
-
-use crate::{
-    theme::{self, theme},
-    ui::{self, ListAction, ListModel, ListRow, ListSection},
-};
-use nsh_core::prelude::*;
+//! 可嵌入的完整组件示例画廊（62 个组件，对标 `rn-ui-kit` 调试首页结构）。
+//!
+//! 启用 `gallery` feature 后，通过 `gallery::home()` 挂载带原生 `nav_stack`、`NativeList`
+//! 调试首页、独立「组件示例 / 组件总览 / 关于 / 主题切换」与原生 `NativeSheet` 嵌套模式的完整画廊，
+//! 或通过 `gallery::page("button")` 单独嵌入任意组件示例页。
 
 mod catalog;
 mod controls;
@@ -15,63 +10,165 @@ mod display;
 mod forms;
 mod native;
 mod overlays;
+mod sections;
 
 pub use catalog::CATALOG;
 
-/// 辅助卡片区块（使用 `nsh-longbridge::Card` 统一所有示例页视觉）。
-pub(super) fn section(title: &'static str) -> ui::CardElement {
-    ui::card().child(ui::card_header().child(ui::card_title().child(title)))
+use crate::{
+    theme::{self, theme},
+    ui::{self, ListAction, ListModel, ListRow, ListSection},
+};
+use nsh_core::{
+    element::{color, safe_area},
+    prelude::*,
+};
+
+/// 对标 iOS `systemGroupedBackground` 的画布底色：浅色模式下为柔和浅灰以衬托白色卡片，深色模式下为纯黑。
+pub(super) fn page_bg() -> Hsla {
+    color(AdaptiveColor::new(rgb(0xf2f2f7), rgb(0x000000)))
 }
 
-/// 辅助横向自动换行行容器。
+/// 辅助函数：构建统一样式的示例卡片分区（仅标题）。
+pub(super) fn section(title: &str) -> ui::CardElement {
+    ui::card().child(ui::card_header().child(ui::card_title().child(title.to_owned())))
+}
+
+/// 辅助函数：构建带说明副标题的示例卡片分区（对标 `rn-ui-kit` 的 `ExampleSection`）。
+pub(super) fn section_desc(title: &str, desc: &str) -> ui::CardElement {
+    ui::card().child(
+        ui::card_header()
+            .child(ui::card_title().child(title.to_owned()))
+            .child(ui::card_description().child(desc.to_owned())),
+    )
+}
+
+/// 辅助函数：横向换行容器。
 pub(super) fn row() -> View {
-    view().flex_row().flex_wrap().items_center().gap_2()
+    view().flex_row().flex_wrap().items_center().gap_3()
 }
 
-/// 辅助说明文案。
-pub(super) fn note(text_content: &'static str) -> Text {
-    text(text_content)
+/// 辅助函数：次要说明文字（支持静态文本与响应式闭包）。
+pub(super) fn note(content: impl IntoReactive<SharedString>) -> Text {
+    text(content)
         .text_size(px(13.))
         .text_color(|| theme().muted_foreground)
 }
 
-/// 按稳定 key 渲染单个组件示例页（自带滚动容器，全屏类页面除外）。
-pub fn page(key: &str) -> AnyElement {
-    let body = catalog::render(key);
-    let content = if matches!(
-        key,
-        "native-list" | "glass-effect" | "resizable-panel-group"
-    ) {
-        body
-    } else {
-        scroll()
-            .flex_1()
-            .child(view().p_4().gap_4().child(body))
-            .into_element()
-    };
-    view()
+/// 统一的详情页滚动容器：
+/// `scroll()` 从 `y = 0` 贴顶铺满，使 iOS `nav_page().header_transparent(true).header_background_on_scroll(true)`
+/// 能够自动绑定 `contentScrollView`，并在滚动时原生切换为系统半透明/液态玻璃导航栏；
+/// 顶部/底部通过 `safe_area()` 留白，确保静止时内容不被导航栏或 Home Indicator 遮挡。
+pub(super) fn detail_scroll(
+    subtitle: impl Into<SharedString>,
+    content: impl IntoElement,
+) -> AnyElement {
+    let subtitle = subtitle.into();
+    scroll()
         .flex_1()
-        .bg(|| theme().background)
-        .text_color(|| theme().foreground)
-        .child(content)
+        .bg(page_bg)
+        .child(
+            view()
+                .pt(move || safe_area().top + px(12.))
+                .pb(move || safe_area().bottom + px(32.))
+                .pl(move || safe_area().left + px(16.))
+                .pr(move || safe_area().right + px(16.))
+                .gap_4()
+                .child(note(subtitle))
+                .child(content),
+        )
         .into_element()
 }
 
-fn build_home_model(active_preset: usize) -> ListModel {
-    let preset_labels: Vec<&str> = theme::PRESETS.iter().map(|(name, _)| *name).collect();
-    let current_preset = theme::PRESETS
-        .get(active_preset)
-        .map(|(name, _)| *name)
-        .unwrap_or("ocean");
-    let mut model = ListModel::default().section(
-        ListSection::new("theme", "主题强调色")
-            .footer("切换 9 套预设主色，实时联动 nsh-longbridge 与移动端原生控件。")
-            .row(
-                ListRow::new("accent-preset", "强调色预设")
+/// 这些页面本身内部全屏管理滚动或分栏，外层不额外包 `scroll()`，也不开启透明导航栏重叠。
+fn is_fill_page(key: &str) -> bool {
+    matches!(key, "native-list" | "resizable-panel-group")
+}
+
+/// 返回单个组件示例页面，可直接嵌入宿主视图或二级导航中。
+pub fn page(key: &str) -> AnyElement {
+    if key == "native-list" {
+        return native::native_list().into_element();
+    }
+    if key == "glass-effect" {
+        return native::glass_effect().into_element();
+    }
+    if key == "resizable-panel-group" {
+        return display::resizable_panel_group().into_element();
+    }
+    if key == "about" {
+        return sections::about_page().into_element();
+    }
+    if key == "components" {
+        return sections::overview_page().into_element();
+    }
+
+    let body = catalog::render(key);
+    let subtitle = catalog::find_title(key)
+        .map(|title| format!("{title} 示例"))
+        .unwrap_or_else(|| format!("{key} 示例"));
+    detail_scroll(subtitle, body)
+}
+
+#[derive(Clone, Copy)]
+struct SharedThemeState {
+    accent_mode: Signal<String>,
+    custom_hex: Signal<u32>,
+    appearance_mode: Signal<String>,
+    base_tokens: Signal<std::sync::Arc<theme::Tokens>>,
+}
+
+fn build_debug_home_model(open_in_sheet: bool, in_sheet: bool) -> ListModel {
+    let mut model = ListModel::default()
+        .section(
+            ListSection::new("debug-sections", "调试分区")
+                .row(
+                    ListRow::new("component-examples", "组件示例")
+                        .subtitle("按组件浏览独立、可交互的使用示例。")
+                        .symbol("square.grid.2x2")
+                        .navigation(),
+                )
+                .row(
+                    ListRow::new("components", "组件总览")
+                        .subtitle("完整展示核心组件与交互行为。")
+                        .symbol("rectangle.3.group")
+                        .navigation(),
+                )
+                .row(
+                    ListRow::new("about", "关于")
+                        .subtitle("查看 nsh-components 版本及当前运行环境。")
+                        .symbol("info.circle")
+                        .navigation(),
+                ),
+        )
+        .section(
+            ListSection::new("demo", "Demo").row(
+                ListRow::new("theme", "主题切换")
+                    .subtitle("切换示例应用的主题色与明暗模式。")
                     .symbol("paintpalette")
-                    .picker(&preset_labels, current_preset),
+                    .navigation(),
             ),
-    );
+        )
+        .section(
+            ListSection::new("sheet-behavior", "分区行为").row(
+                ListRow::new("open-in-sheet", "分区嵌套 NativeSheet")
+                    .symbol("rectangle.stack")
+                    .switch(open_in_sheet),
+            ),
+        );
+
+    if !in_sheet {
+        model = model.section(
+            ListSection::new("panel-mode", "面板模式").row(
+                ListRow::new("open-panel-sheet", "以 NativeSheet 打开调试首页")
+                    .symbol("macwindow.on.rectangle"),
+            ),
+        );
+    }
+    model
+}
+
+fn build_catalog_model() -> ListModel {
+    let mut model = ListModel::default();
     for group in catalog::GROUPS {
         let mut section = ListSection::new(group.id, group.title);
         for &(key, title, symbol) in group.items {
@@ -82,112 +179,367 @@ fn build_home_model(active_preset: usize) -> ListModel {
     model
 }
 
-/// 完整的组件库示例首页：原生 `nav_stack` 导航 + `NativeList` 分组目录 + 全局 `Toaster`。
-pub fn home() -> impl IntoElement {
-    let base_tokens = signal(theme::tokens());
-    let preset_index = signal(1usize); // ocean
-    let model = signal(build_home_model(1));
+fn desktop_nav_header(
+    title: impl Into<SharedString>,
+    on_back: Option<impl Fn() + 'static>,
+    trailing: Option<AnyElement>,
+) -> View {
+    let mut bar = view()
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .px_3()
+        .py_2()
+        .border_b_1()
+        .border_color(|| theme().border)
+        .bg(|| theme().background);
 
-    let on_list_action = move |id: &str, action: ListAction| match (id, action) {
-        ("accent-preset", ListAction::Choose(name)) => {
-            if let Some(idx) = theme::PRESETS.iter().position(|(n, _)| *n == name) {
-                preset_index.set(idx);
-                let seed = theme::PRESETS[idx].1;
-                let base = base_tokens.get_untracked();
-                theme::set_tokens(theme::from_seed(seed).over(&base));
-                model.update(|m| {
-                    if let Some(r) = m.row_mut("accent-preset") {
-                        r.value = name;
-                    }
-                });
+    let mut left = view().flex_row().items_center().gap_2();
+    if let Some(back) = on_back {
+        left = left.child(
+            ui::button()
+                .variant(ui::ButtonVariant::Ghost)
+                .size(ui::Size::Sm)
+                .icon(ui::IconName::ChevronLeft)
+                .on_press(move |_: &_| back())
+                .child("返回"),
+        );
+    }
+    left = left.child(
+        text(title.into())
+            .text_size(px(16.))
+            .font_weight(FontWeight::SEMIBOLD),
+    );
+    bar = bar.child(left);
+    if let Some(right) = trailing {
+        bar = bar.child(right);
+    }
+    bar
+}
+
+fn component_examples_stack(
+    in_sheet: bool,
+    on_close_sheet: Option<std::rc::Rc<dyn Fn()>>,
+) -> AnyElement {
+    let catalog_model = signal(build_catalog_model());
+    let opened_example = signal(None::<String>);
+
+    let on_catalog_action = move |id: &str, action: ListAction| {
+        if action == ListAction::Open && catalog::find_title(id).is_some() {
+            catalog_model.update(|m| m.opened = Some(id.to_owned()));
+            opened_example.set(Some(id.to_owned()));
+        }
+    };
+    let close_example = move || {
+        catalog_model.update(|m| m.opened = None);
+        opened_example.set(None);
+    };
+
+    let mut list_page = nsh_base::nav_page()
+        .key("sheet-component-examples")
+        .title("组件示例")
+        .header_large_title(!in_sheet)
+        .header(desktop_nav_header(
+            "组件示例",
+            None::<fn()>,
+            on_close_sheet.clone().map(|close| {
+                ui::button()
+                    .variant(ui::ButtonVariant::Ghost)
+                    .size(ui::Size::Sm)
+                    .on_press(move |_: &_| close())
+                    .child("关闭")
+                    .into_element()
+            }),
+        ))
+        .child(view().flex_1().bg(page_bg).child(ui::native_list(
+            catalog_model,
+            false,
+            on_catalog_action,
+        )));
+
+    if let Some(close) = on_close_sheet {
+        list_page = list_page.header_right(
+            ui::button()
+                .variant(ui::ButtonVariant::Ghost)
+                .size(ui::Size::Sm)
+                .on_press(move |_: &_| close())
+                .child("关闭"),
+        );
+    }
+
+    nsh_base::nav_stack()
+        .flex_1()
+        .child(list_page)
+        .child(when(
+            move || opened_example.get().is_some(),
+            move || {
+                let key = opened_example.get().unwrap_or_default();
+                let title = catalog::find_title(&key).unwrap_or("组件详情");
+                let transparent = !is_fill_page(&key);
+                nsh_base::nav_page()
+                    .key(key.clone())
+                    .title(title)
+                    .header_transparent(transparent)
+                    .header_background_on_scroll(transparent)
+                    .on_dismiss(close_example)
+                    .header(desktop_nav_header(title, Some(close_example), None))
+                    .child(page(&key))
+            },
+        ))
+        .into_element()
+}
+
+fn debug_panel_stack(
+    theme_state: SharedThemeState,
+    in_sheet: bool,
+    on_close_panel: Option<std::rc::Rc<dyn Fn()>>,
+) -> AnyElement {
+    let home_title = format!("nsh-components - {}", env!("CARGO_PKG_VERSION"));
+    let open_sections_in_sheet = signal(false);
+    let home_model = signal(build_debug_home_model(false, in_sheet));
+    let active_section = signal(None::<String>);
+    let sheet_section = signal(None::<String>);
+    let panel_sheet_open = signal(false);
+
+    // 「组件示例」页自身的目录与选中的三级组件页
+    let catalog_model = signal(build_catalog_model());
+    let active_example = signal(None::<String>);
+
+    let close_section = move || {
+        home_model.update(|m| m.opened = None);
+        catalog_model.update(|m| m.opened = None);
+        active_example.set(None);
+        active_section.set(None);
+    };
+    let close_example = move || {
+        catalog_model.update(|m| m.opened = None);
+        active_example.set(None);
+    };
+
+    let on_home_action = move |id: &str, action: ListAction| match (id, action) {
+        ("open-in-sheet", ListAction::Switch(enabled)) => {
+            open_sections_in_sheet.set(enabled);
+            home_model.update(|m| {
+                if let Some(row) = m.row_mut("open-in-sheet") {
+                    row.kind = ui::ListKind::Switch(enabled);
+                }
+            });
+            if !enabled {
+                sheet_section.set(None);
             }
         }
-        (key, ListAction::Open) if catalog::find_title(key).is_some() => {
-            model.update(|m| m.opened = Some(key.to_owned()));
+        ("open-panel-sheet", ListAction::Press) => {
+            panel_sheet_open.set(true);
+        }
+        (key @ ("component-examples" | "components" | "about" | "theme"), ListAction::Open) => {
+            if open_sections_in_sheet.get_untracked() {
+                sheet_section.set(Some(key.to_owned()));
+            } else {
+                home_model.update(|m| m.opened = Some(key.to_owned()));
+                active_section.set(Some(key.to_owned()));
+            }
         }
         _ => {}
     };
 
-    let close_detail = move || {
-        model.update(|m| m.opened = None);
+    let on_catalog_action = move |id: &str, action: ListAction| {
+        if action == ListAction::Open && catalog::find_title(id).is_some() {
+            catalog_model.update(|m| m.opened = Some(id.to_owned()));
+            active_example.set(Some(id.to_owned()));
+        }
+    };
+
+    let mut root_page = nsh_base::nav_page()
+        .key(if in_sheet { "sheet-home" } else { "home" })
+        .title(home_title.clone())
+        .header_large_title(!in_sheet)
+        .header(desktop_nav_header(
+            home_title,
+            None::<fn()>,
+            if let Some(close) = on_close_panel.clone() {
+                Some(
+                    ui::button()
+                        .variant(ui::ButtonVariant::Ghost)
+                        .size(ui::Size::Sm)
+                        .on_press(move |_: &_| close())
+                        .child("关闭")
+                        .into_element(),
+                )
+            } else {
+                Some(
+                    ui::badge()
+                        .variant(ui::BadgeVariant::Secondary)
+                        .child(format!("{} 项", CATALOG.len()))
+                        .into_element(),
+                )
+            },
+        ))
+        .child(view().flex_1().bg(page_bg).child(ui::native_list(
+            home_model,
+            false,
+            on_home_action,
+        )));
+
+    if let Some(close) = on_close_panel {
+        root_page = root_page.header_right(
+            ui::button()
+                .variant(ui::ButtonVariant::Ghost)
+                .size(ui::Size::Sm)
+                .on_press(move |_: &_| close())
+                .child("关闭"),
+        );
+    }
+
+    let section_title = |key: &str| match key {
+        "component-examples" => "组件示例",
+        "components" => "组件总览",
+        "about" => "关于",
+        "theme" => "主题切换",
+        _ => "详情",
+    };
+
+    let render_section = move |key: &str| -> AnyElement {
+        match key {
+            "component-examples" => view()
+                .flex_1()
+                .bg(page_bg)
+                .child(ui::native_list(catalog_model, false, on_catalog_action))
+                .into_element(),
+            "components" => sections::overview_page().into_element(),
+            "about" => sections::about_page().into_element(),
+            "theme" => sections::theme_page(
+                theme_state.accent_mode,
+                theme_state.custom_hex,
+                theme_state.appearance_mode,
+                theme_state.base_tokens,
+            )
+            .into_element(),
+            _ => page(key),
+        }
     };
 
     view()
         .flex_1()
-        .bg(|| theme().background)
+        .bg(page_bg)
         .text_color(|| theme().foreground)
         .child(
             nsh_base::nav_stack()
                 .flex_1()
-                .child(
-                    nsh_base::nav_page()
-                        .key("home")
-                        .title("组件示例")
-                        .header_large_title(true)
-                        .header(
-                            view()
-                                .flex_row()
-                                .items_center()
-                                .justify_between()
-                                .px_4()
-                                .py_3()
-                                .border_b_1()
-                                .border_color(|| theme().border)
-                                .bg(|| theme().background)
-                                .child(
-                                    text("组件示例")
-                                        .text_size(px(18.))
-                                        .font_weight(FontWeight::SEMIBOLD),
-                                )
-                                .child(
-                                    ui::badge()
-                                        .variant(ui::BadgeVariant::Secondary)
-                                        .child(format!("{} 项", CATALOG.len())),
-                                ),
-                        )
-                        .child(view().flex_1().child(ui::native_list(
-                            model,
-                            false,
-                            on_list_action,
-                        ))),
-                )
+                .child(root_page)
                 .child(when(
-                    move || model.get().opened.is_some(),
+                    move || active_section.get().is_some(),
                     move || {
-                        let key = model.get().opened.unwrap_or_default();
-                        let title = catalog::find_title(&key).unwrap_or("组件详情");
-                        let key_for_page = key.clone();
+                        let key = active_section.get().unwrap_or_default();
+                        let title = section_title(&key);
+                        let is_catalog = key == "component-examples";
+                        let scroll_transparent = key == "components";
                         nsh_base::nav_page()
-                            .key(key)
+                            .key(key.clone())
                             .title(title)
-                            .on_dismiss(close_detail)
-                            .header(
-                                view()
-                                    .flex_row()
-                                    .items_center()
-                                    .gap_2()
-                                    .px_3()
-                                    .py_2()
-                                    .border_b_1()
-                                    .border_color(|| theme().border)
-                                    .bg(|| theme().background)
-                                    .child(
-                                        ui::button()
-                                            .variant(ui::ButtonVariant::Ghost)
-                                            .size(ui::Size::Sm)
-                                            .icon(ui::IconName::ChevronLeft)
-                                            .on_press(move |_: &_| close_detail())
-                                            .child("返回"),
-                                    )
-                                    .child(
-                                        text(title)
-                                            .text_size(px(16.))
-                                            .font_weight(FontWeight::SEMIBOLD),
-                                    ),
-                            )
-                            .child(page(&key_for_page))
+                            .header_large_title(is_catalog && !in_sheet)
+                            .header_transparent(scroll_transparent)
+                            .header_background_on_scroll(scroll_transparent)
+                            .on_dismiss(close_section)
+                            .header(desktop_nav_header(title, Some(close_section), None))
+                            .child(render_section(&key))
+                    },
+                ))
+                .child(when(
+                    move || active_example.get().is_some(),
+                    move || {
+                        let key = active_example.get().unwrap_or_default();
+                        let title = catalog::find_title(&key).unwrap_or("组件详情");
+                        let transparent = !is_fill_page(&key);
+                        nsh_base::nav_page()
+                            .key(key.clone())
+                            .title(title)
+                            .header_transparent(transparent)
+                            .header_background_on_scroll(transparent)
+                            .on_dismiss(close_example)
+                            .header(desktop_nav_header(title, Some(close_example), None))
+                            .child(page(&key))
                     },
                 )),
         )
+        // 分区嵌套 NativeSheet
+        .child(when(
+            move || sheet_section.get().is_some(),
+            move || {
+                let key = sheet_section.get().unwrap_or_default();
+                let title = section_title(&key);
+                let dismiss = move || sheet_section.set(None);
+                let close_rc: std::rc::Rc<dyn Fn()> = std::rc::Rc::new(dismiss);
+                let body: AnyElement = if key == "component-examples" {
+                    component_examples_stack(true, Some(close_rc))
+                } else {
+                    let scroll_transparent = key == "components";
+                    nsh_base::nav_stack()
+                        .flex_1()
+                        .child(
+                            nsh_base::nav_page()
+                                .key(format!("sheet-{key}"))
+                                .title(title)
+                                .header_transparent(scroll_transparent)
+                                .header_background_on_scroll(scroll_transparent)
+                                .header_right(
+                                    ui::button()
+                                        .variant(ui::ButtonVariant::Ghost)
+                                        .size(ui::Size::Sm)
+                                        .on_press(move |_: &_| dismiss())
+                                        .child("关闭"),
+                                )
+                                .header(desktop_nav_header(
+                                    title,
+                                    None::<fn()>,
+                                    Some(
+                                        ui::button()
+                                            .variant(ui::ButtonVariant::Ghost)
+                                            .size(ui::Size::Sm)
+                                            .on_press(move |_: &_| dismiss())
+                                            .child("关闭")
+                                            .into_element(),
+                                    ),
+                                ))
+                                .child(render_section(&key)),
+                        )
+                        .into_element()
+                };
+                ui::native_sheet(false)
+                    .detents(vec![SheetDetent::Medium, SheetDetent::Large])
+                    .on_close(dismiss)
+                    .on_cancel(dismiss)
+                    .child(body)
+            },
+        ))
+        // 面板模式：以 NativeSheet 打开完整调试首页（对标图8）
+        .child(when(
+            move || !in_sheet && panel_sheet_open.get(),
+            move || {
+                let dismiss = move || panel_sheet_open.set(false);
+                let close_rc: std::rc::Rc<dyn Fn()> = std::rc::Rc::new(dismiss);
+                ui::native_sheet(false)
+                    .detents(vec![SheetDetent::Large])
+                    .on_close(dismiss)
+                    .on_cancel(dismiss)
+                    .child(debug_panel_stack(theme_state, true, Some(close_rc)))
+            },
+        ))
+        .into_element()
+}
+
+/// 完整的组件库示例首页：对标 `rn-ui-kit` 调试首页 + 原生 `nav_stack` + `NativeList` + 全局 `Toaster`。
+pub fn home() -> impl IntoElement {
+    let theme_state = SharedThemeState {
+        accent_mode: signal("ocean".to_string()),
+        custom_hex: signal(0x7c3aed_u32),
+        appearance_mode: signal("跟随系统".to_string()),
+        base_tokens: signal(theme::tokens()),
+    };
+
+    view()
+        .flex_1()
+        .bg(page_bg)
+        .text_color(|| theme().foreground)
+        .child(debug_panel_stack(theme_state, false, None))
         .child(ui::toaster())
 }

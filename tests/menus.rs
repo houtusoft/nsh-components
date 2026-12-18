@@ -49,14 +49,17 @@ fn CommandPage() -> impl IntoElement {
 #[test]
 fn dropdown_menu_select_and_checkbox() {
     let mut app = mount::<DropPage>();
-    app.wait_for("最近动作：尚未选择 · 状态栏：显示").unwrap();
+    app.wait_for("最近动作：尚未选择 · 状态栏：显示 · 对齐：left")
+        .unwrap();
     app.press("打开菜单").unwrap();
     app.press("显示状态栏").unwrap();
-    app.wait_for("最近动作：尚未选择 · 状态栏：隐藏").unwrap();
+    app.wait_for("最近动作：尚未选择 · 状态栏：隐藏 · 对齐：left")
+        .unwrap();
     app.press_key("escape").unwrap();
     app.press("打开菜单").unwrap();
     app.press("新建文件").unwrap();
-    app.wait_for("最近动作：新建文件 · 状态栏：隐藏").unwrap();
+    app.wait_for("最近动作：新建文件 · 状态栏：隐藏 · 对齐：left")
+        .unwrap();
 }
 
 #[test]
@@ -76,10 +79,10 @@ fn context_selection_and_cancel() {
     app.right_click("id:touch").unwrap();
     app.wait_for("重命名").unwrap();
     app.press_key("escape").unwrap();
-    app.wait_for("最近动作：尚未选择").unwrap();
+    app.wait_for("最近动作：尚未选择 · 详细信息：显示").unwrap();
     app.right_click("id:touch").unwrap();
     app.press("移动到归档").unwrap();
-    app.wait_for("最近动作：归档").unwrap();
+    app.wait_for("最近动作：归档 · 详细信息：显示").unwrap();
 }
 
 #[test]
