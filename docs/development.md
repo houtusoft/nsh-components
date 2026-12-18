@@ -2,7 +2,7 @@
 
 ## 准备与启动
 
-库开发需要支持 Edition 2024 的 Rust 工具链。示例以 [NSH CLI 0.9.0](https://github.com/longbridge/nsh) 和 [nsh_build 0.1.0](https://github.com/luoluoqixi/nsh_build) 为基线。移动端使用 Rust nightly。只构建库时无需安装移动端 SDK、JS 工具链或检出其他业务仓库。
+库开发需要支持 Edition 2024 的 Rust 工具链。示例以 [NSH CLI 0.10.1](https://github.com/longbridge/nsh) 和 [nsh_build 0.1.0](https://github.com/luoluoqixi/nsh_build) 为基线。移动端使用 Rust nightly。只构建库时无需安装移动端 SDK、JS 工具链或检出其他业务仓库。
 
 以下命令从仓库根目录执行。唯一示例应用位于 `examples/gallery`，移动端使用自有 Xcode 和 Gradle 工程，桌面使用官方 NSH CLI。
 
@@ -59,9 +59,9 @@ nsh_build --project-root examples/gallery build android --no-install
 (cd examples/gallery && nsh run --target ios)
 ```
 
-第一条生成应用描述和资源，不能证明最终链接或界面交互正确。第二条在桌面运行，也可使用 `nsh_build --project-root examples/gallery dev`。第三条在 NSH 0.9.0 使用 iOS 模拟器。官方 CLI 使用自己的构建流程，验证自有工程时请走 nsh_build 或 IDE。切换构建方式前等待上一轮结束，避免同时生成同一应用的描述文件。
+第一条生成应用描述和资源，不能证明最终链接或界面交互正确。第二条在桌面运行，也可使用 `nsh_build --project-root examples/gallery dev`。第三条在 NSH 0.10.1 使用 iOS 模拟器。官方 CLI 使用自己的构建流程，验证自有工程时请走 nsh_build 或 IDE。切换构建方式前等待上一轮结束，避免同时生成同一应用的描述文件。
 
-启动后检查窗口出现「组件示例」，按钮第一次点击显示 1，后续每次增加 1，切换系统明暗外观后文字仍可读。
+启动后检查窗口出现「组件示例」，进入 Switch 后点击 SM，检查 MD 和 LG 同步切换，返回后可再次进入，切换系统明暗外观后文字仍可读。
 
 ## 日常验证
 

@@ -1,14 +1,24 @@
 # nsh-components
 
-面向 [NSH](https://github.com/longbridge/nsh) 的跨平台 Rust 组件库。目标是让同一份 Rust 页面在 iOS 使用合适的 UIKit 控件，在 Android 和桌面上保持一致的组件语义，并让应用随时可以直接调用 NSH 原有 API。
+面向 [NSH](https://github.com/longbridge/nsh)（0.10.1）的跨平台 Rust 组件库，定位为 [nsh-longbridge](https://github.com/longbridge/nsh-longbridge) 的薄封装与移动端原生扩展层：
 
-**当前阶段为可构建的工程骨架。** 已提供 NSH 原始 API 入口、主题访问、少量透传构造函数，以及一个展示主题绑定和点击计数的可嵌入首页。完整样式、原生控件、主色生成和 50 个参考示例仍在规划中。可选 TSX API 安排在 Rust 组件及跨平台测试稳定之后。
+- **样式与动效底座**：完整接入 `nsh-longbridge` 的全部 56 个标准组件（`Button`、`Dialog`、`Sheet`、`Select`、`DataTable`、`Command`、`Tree`、`Toaster`、`ResizablePanelGroup`、`Stepper` 等），沿用其语义令牌、交互动效与设计规范，不重复造轮子。
+- **核心原生与扩展能力**：在 `nsh-longbridge` 之外提供 6 项专属组件/预设，以及移动端原生控件扩展：
+  - `NativeList`：iOS `UITableViewController` 分组列表（支持导航高亮联动、编辑多选、上下文菜单、Switch/Picker/Input 与 **ColorPicker 颜色行**），Android/桌面使用遵循 `nsh-longbridge` 风格的分段分组实现。
+  - `NativeDialog`：直接暴露 NSH 底层 `nsh_base::alert_dialog()`（iOS `UIAlertController` / Android `AlertDialog` 与 ActionSheet）。
+  - `GlassEffect`：封装 iOS 26 液态玻璃（`UIGlassEffect`）能力检测与低版本卡片降级。
+  - `ColorPicker`：基于 `nsh_base::color_picker` 与 `nsh-longbridge` 主题令牌构建，支持与 `NativeList` 颜色行无缝联动。
+  - `Link`：基于 `nsh_base::link()` 的轻量主题超链接。
+  - `SearchField`：基于 `nsh-longbridge::InputGroup` 的搜索框预设函数。
+  - 移动端原生扩展：`system_button`（含 iOS 26 Glass / ProminentGlass）、`system_switch`、`system_slider`、`native_select`（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，桌面自动回退 `nsh-longbridge::Select`）、`native_sheet`（iOS `PageSheet`/`FormSheet`），以及预留用于后续对标 Burnt 的原生 Toast 接口（`native_toast_banner`）。
+
+启用 `gallery` 后，通过 `gallery::home()` 挂载基于 NSH 原生 `nav_stack` + `NativeList` 构建的 62 项组件目录，或用 `gallery::page("native-list")` 单独嵌入单页。主题支持 9 个预设和自定义 RGB 主色，使用 `theme::from_seed(0x2563eb).over(&base)` 保留宿主其他令牌。各平台验证情况见[进度与验收](docs/status.md)。TSX 接口留待 Rust API 稳定后统一设计。
 
 ## 运行示例
 
 [Gallery 示例应用](examples/gallery/src/lib.rs) 使用自有 Xcode 和 Gradle 工程，通过相对路径依赖主库，启用 `gallery` 和 `full`。可嵌入的[示例页面](src/gallery/mod.rs) 随主库发布，应用及原生工程只保留在仓库内。
 
-准备 Rust nightly、NSH CLI 0.9.0、支持模板 3 和 native 协议 2 的 [nsh_build](https://github.com/luoluoqixi/nsh_build) 及平台 SDK。在仓库根目录检查环境，再选择目标平台运行。
+准备 Rust nightly、NSH CLI 0.10.1、支持模板 3 和 native 协议 2 的 [nsh_build](https://github.com/luoluoqixi/nsh_build) 及平台 SDK。在仓库根目录检查环境，再选择目标平台运行：
 
 ```sh
 nsh_build --project-root examples/gallery doctor
@@ -20,20 +30,23 @@ nsh_build --project-root examples/gallery dev android
 
 ## 在 Rust 应用中使用
 
-假设应用根目录与本仓库目录相邻，且应用的 Cargo.toml 位于应用根目录，在现有 NSH 应用的依赖表中添加一行，路径以该清单为基准。
+假设应用根目录与本仓库目录相邻，在现有 NSH 应用的 `Cargo.toml` 依赖表中添加：
 
 ```toml
 [dependencies]
 nsh-components = { path = "../nsh-components" }
 ```
 
-通过 `nsh_components::base` 和 `nsh_components::core` 访问当前构建启用的上游 API。`ui` 目前导出 `button`、`text`、`view`，`theme` 沿用 NSH 的主题设置。组件在 NSH 界面上下文中读取宿主主题，无需额外 Provider。
+通过 `nsh_components::longbridge`、`nsh_components::base` 和 `nsh_components::core` 访问上游 API；通过 `nsh_components::ui` 统一使用全部 `nsh-longbridge` 组件以及本库提供的原生/扩展能力；`theme` 沿用 NSH 的全局/作用域主题设置，无需强制 Provider。
 
 ```rust
 use nsh_components::{core::prelude::*, theme::theme, ui};
 
 pub fn greeting() -> impl IntoElement {
-    ui::text("你好，NSH").text_color(move || theme().primary)
+    view()
+        .gap_3()
+        .child(text("你好，NSH").text_color(move || theme().primary))
+        .child(ui::button().child("开始使用"))
 }
 ```
 
@@ -41,10 +54,10 @@ pub fn greeting() -> impl IntoElement {
 
 | Cargo feature | 作用 |
 | --- | --- |
-| 默认 | 保留基础 API，关闭示例模块 |
-| `gallery` | 编译可嵌入的示例内容 |
-| `full` | 开启下列 7 项上游能力，独立于 gallery |
-| `editor`、`rich-editor`、`term`、`plot`、`highlight`、`emoji-picker`、`math` | 按需转发至 nsh-base |
+| 默认 | 导出全部 `nsh-longbridge` 组件与移动端原生扩展，关闭示例模块 |
+| `gallery` | 编译可嵌入的 62 项组件示例目录与页面 |
+| `full` | 开启下列 7 项上游能力，独立于 `gallery` |
+| `editor`、`rich-editor`、`term`、`plot`、`highlight`、`emoji-picker`、`math` | 按需转发至 `nsh-base` |
 
 只发布一个库包。可选示例源码随库分发，默认不编译。独立应用和协作工具不进入库包。
 

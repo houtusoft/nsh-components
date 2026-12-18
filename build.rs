@@ -1,0 +1,21 @@
+use std::path::Path;
+fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("ios") {
+        return;
+    }
+    let root = Path::new(file!()).parent().unwrap();
+    for (name, path) in [
+        ("nsh_table", "src/ui/lists/table.m"),
+        ("nsh_select", "src/ui/selection/Select.m"),
+    ] {
+        let source = root.join(path);
+        println!("cargo:rerun-if-changed={}", source.display());
+        if source.exists() {
+            cc::Build::new()
+                .file(source)
+                .flag("-fobjc-arc")
+                .compile(name);
+        }
+    }
+    println!("cargo:rustc-link-lib=framework=UIKit");
+}

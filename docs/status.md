@@ -1,16 +1,35 @@
 # 进度与验收
 
-当前为工程骨架。安装和运行方式见[开发指南](development.md)，组件行为与平台分工见[完整设计](superpowers/specs/2026-12-17-nsh-components-design.md)。下表按已验证的能力记录，更新时区分公开接口、编译、实际运行和交互。
+## 2026-12-19 升级 NSH 0.10.1 并重构为 `nsh-longbridge` 薄封装
 
-| 范围 | 当前可用 | 仍需验证或开发 |
-| --- | --- | --- |
-| 发布与依赖 | 单库默认关闭 gallery 和 full，Gallery 应用通过 path 引用并启用两项 | 发布前复验 Git 引用、解包消费和原生源文件是否随包交付 |
-| 上游 API | base、core 可访问已启用的上游 API，full 汇总 7 个功能，ui 透传 button、text、view | 逐族盘点 NSH 全部可视组件，补默认样式、保留 Builder 与示例 |
-| 主题 | 沿用 NSH 主题和响应式读取，嵌入无需 Provider | 9 个预设、自定义主色、明暗生成、对比度、恢复宿主主题和系统控件同步 |
-| 示例 | gallery::home() 提供主题绑定及计数，独立应用负责窗口 | 50 个参考入口与 NSH 扩展目录、按 key 打开单页、普通导航和 Sheet 内嵌入 |
-| 原生接入 | Gallery 维护两端原生工程，NSH CLI 能发现主包的空注册入口 | 原生 Switch 事件、Objective-C 工厂及释放、JNI 回调、现有 NSH 能力复用 |
-| 组件 | 交互目标和各平台回退规则已写入设计 | 首先验证 NativeList 转场，随后补齐 Button、Slider、Select、ContextMenu、Sheet、Toast、Dialog 等 |
-| TSX 与业务 | 以纯 Rust 为主，库不依赖业务仓库 | Rust API 和跨平台回归稳定后统一增加可选 TSX，LonaNote 继续只用 Rust |
+- **底座升级与薄封装重构**：依赖升级至 `nsh-core`/`nsh-base`/`nsh-platform-*` 0.10.1（本机 CLI `nsh 0.10.1 (b799cb0)`），引入 `nsh-longbridge`（锁定 `e5a0b3eb`）作为标准样式与动效底座，通过 `nsh_components::longbridge` 与 `nsh_components::ui` 完整重导出全部 56 个标准组件（包含原有 50 项未覆盖的 `DataTable`、`Command`、`Tree`、`Calendar`、`DatePicker`、`Combobox`、`FileUpload`、`NumberInput`、`TimeField`、`DescriptionList`、`Empty`、`FilterChip`、`HoverCard`、`Kbd`、`Pagination`、`SelectionBar`、`Shimmer`、`Stepper`、`Table`、`ButtonGroup` 等）。
+- **精简并增强自有原生与扩展能力**：
+  - 删除已由 `nsh-longbridge` 或 NSH 0.10 原生覆盖的重复实现（`close-button`、`tag-group`、`text`、`surface`、`pressable-feedback`、`scroll-shadow`、`input-otp`、`menubar`），净精简代码超过 4,400 行。
+  - 保留并精炼 6 项专属能力：`NativeList`（新增 `ListKind::Color` / `ListRow::color` / `ListAction::Color` 与 `ColorPicker` 联动，iOS `table.m` 新增色点与 Hex 右侧配件，修复输入框硬编码宽度）、`NativeDialog`、`GlassEffect`、`ColorPicker`（改用 `nsh-longbridge` 令牌并移除 144-View 色环 hack）、`Link`、`SearchField`（`InputGroup` 预设函数）。
+  - 保留移动端原生扩展：`system_button`（含 iOS 26 `Glass` / `ProminentGlass`）、`system_switch`、`system_slider`、`native_select`（修复 `Select.m` `UITableViewCell` 复用，桌面端自动回退 `nsh-longbridge::Select`）、`native_sheet`（iOS `PageSheet`/`FormSheet`），并保留原生 Toast 扩展口子（`ui::native_toast_banner` / `nsh-components/toast`）供后续对标 Burnt，自绘 Toast 完全改用 `nsh-longbridge::Toaster`。
+- **Gallery 重构（62 项）**：首页由手写 `scroll()` 升级为原生 `nsh_base::nav_stack()` + `nav_page()`（`header_large_title(true)`，桌面端附带 `.header(...)`）+ `ui::native_list()` 分组目录，底部挂载全局 `ui::toaster()`。
+- **本轮验证结果**：
+  - 工作区配置与格式：`python3 examples/check.py`（2 项通过）、`cargo fmt --all --check` 通过、`nsh_build --project-root examples/gallery doctor` 通过（识别 NSH 0.10.1 与两端模板 3 / 协议 2）。
+  - 单元与 Headless 集成测试：默认特性 10 项测试全部通过；开启 `gallery` 共 47 项测试全部通过（覆盖 62 项路由、桌面 `nav_stack` 进出、主题对比度、`NativeList` 推入/拒绝/编辑/`ColorPicker` 行联动、表单/弹层/菜单/原生弹窗请求等）。
+  - 编译与静态分析：`--features full`、`nsh-components-example`、全工作区严格 `clippy --all-targets --all-features -- -D warnings`、iOS 模拟器目标（`aarch64-apple-ios-sim`）与 Android 目标（`aarch64-linux-android`）均零告警通过。
+- **未覆盖范围**：本轮未在 iOS 模拟器/真机、Android 真机及桌面真实窗口中启动运行态 UI，未执行签名与设备安装（`examples/gallery/platform/` 的受管脚本仍保持初始化时的 NSH 0.9.0 基准，待 `nsh_build` 后续按需升级同步）。
+
+---
+
+[首批计划](superpowers/plans/2026-12-17-wave1.md)对应 50 个 key。首版实现与示例已接入，页面可达、交互和视觉对标分别验收。
+
+## 组件分组
+
+[controls](controls.md) · [lists](lists.md) · [inputs](inputs.md) · [choices](choices.md) · [display](display.md) · [layout](layout.md) · [feedback](feedback.md) · [menus](menus.md) · [dialogs](dialogs.md) · [selection](selection.md)
+
+## 首版集成
+
+- iOS 通过 WDA 触摸依次打开 50 页并检查返回入口，另点按 NativeList 的导航行进入详情，点击返回列表后重新出现导航行。WDA 从左边缘横滑到 64 点后仍在详情页，再滑至 399 点后回到列表。另用模拟器录屏以每秒 8 帧抽查，导航行由白变灰，返回转场中逐渐恢复白色。
+
+- 开启 gallery 的 61 项测试通过。全工作区 Clippy 严格检查通过。三种桌面环境采用 Headless，仍需真实窗口检查。
+- iOS 模拟器和 Android arm64 Debug 构建、安装、启动成功。Android 真机锁屏，未确认交互。iOS 26.4.1 使用 WDA 16.15.3，设备 4ECC28CC-9EF9-4A24-8C0F-E2660D2EE168，应用 com.luoluoqixi.nshcomponents.example.nshdebug。
+- 主色采用 OKLab 混色，测试检查明暗文字对比度及保留宿主扩展令牌。原生色彩、触感、侧滑取消后的选中颜色、读屏和输入法仍需逐项核对。
+- NativeList 部分示例以菜单替代选色与滚轮，缺少下拉刷新等场景。玻璃组合未实现融合，按压涟漪从中心开始。具体差异见各组文档。
 
 ## 2026-12-17 统一示例入口
 

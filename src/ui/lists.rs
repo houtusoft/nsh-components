@@ -1,0 +1,580 @@
+//! 受控分组列表（`NativeList`）。行 ID 在列表内全局唯一，分组 ID 在同级唯一。
+//! iOS 默认使用 UIKit `UITableViewController`（含原生导航高亮转场）；
+//! Android、桌面端及 `basic = true` 使用遵循 `nsh-longbridge` 视觉风格的共享分组列表。
+
+use crate::{theme::theme, ui};
+use nsh_core::prelude::*;
+use std::collections::BTreeSet;
+
+#[cfg(target_os = "ios")]
+mod ios;
+#[cfg(target_os = "ios")]
+pub(crate) use ios::register_ios;
+
+/// 列表行动作事件。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ListAction {
+    Press,
+    Open,
+    Select(bool),
+    Switch(bool),
+    Choose(String),
+    Color(u32),
+    Menu(String),
+    Input(String),
+}
+
+/// 列表行类型。
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub enum ListKind {
+    #[default]
+    Action,
+    Navigation,
+    Switch(bool),
+    Picker(Vec<String>),
+    Color(u32),
+    Input(bool),
+}
+
+/// 单行模型。
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct ListRow {
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+    pub value: String,
+    pub symbol: String,
+    pub kind: ListKind,
+    pub disabled: bool,
+    pub selectable: bool,
+    pub checked: bool,
+    pub menu: Option<Vec<String>>,
+}
+
+fn labels(items: &[&str]) -> Vec<String> {
+    items.iter().map(|s| (*s).to_string()).collect()
+}
+
+macro_rules! menu_builder {
+    () => {
+        pub fn menu(mut self, items: &[&str]) -> Self {
+            self.menu = Some(labels(items));
+            self
+        }
+    };
+}
+
+impl ListRow {
+    pub fn new(id: impl Into<String>, title: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+            selectable: true,
+            ..Self::default()
+        }
+    }
+
+    pub fn navigation(mut self) -> Self {
+        self.kind = ListKind::Navigation;
+        self
+    }
+
+    pub fn switch(mut self, v: bool) -> Self {
+        self.kind = ListKind::Switch(v);
+        self
+    }
+
+    pub fn input(mut self, v: &str, multiline: bool) -> Self {
+        self.kind = ListKind::Input(multiline);
+        self.value = v.into();
+        self.selectable = false;
+        self
+    }
+
+    pub fn picker(mut self, items: &[&str], value: &str) -> Self {
+        self.kind = ListKind::Picker(labels(items));
+        self.value = value.into();
+        self
+    }
+
+    /// 颜色选择行：以 24 位 RGB 展示当前颜色并结合 `ColorPicker` 选色。
+    pub fn color(mut self, hex: u32) -> Self {
+        let rgb24 = hex & 0xffffff;
+        self.kind = ListKind::Color(rgb24);
+        self.value = format!("#{rgb24:06x}");
+        self
+    }
+
+    pub fn value(mut self, s: impl Into<String>) -> Self {
+        self.value = s.into();
+        self
+    }
+
+    pub fn subtitle(mut self, s: &str) -> Self {
+        self.subtitle = s.into();
+        self
+    }
+
+    pub fn symbol(mut self, s: &str) -> Self {
+        self.symbol = s.into();
+        self
+    }
+
+    pub fn disabled(mut self, v: bool) -> Self {
+        self.disabled = v;
+        self
+    }
+
+    pub fn selectable(mut self, v: bool) -> Self {
+        self.selectable = v;
+        self
+    }
+
+    menu_builder!();
+}
+
+/// 分组模型。
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct ListSection {
+    pub id: String,
+    pub title: String,
+    pub footer: String,
+    pub rows: Vec<ListRow>,
+    pub menu: Option<Vec<String>>,
+}
+
+impl ListSection {
+    pub fn new(id: &str, title: &str) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+            ..Self::default()
+        }
+    }
+
+    pub fn row(mut self, r: ListRow) -> Self {
+        self.rows.push(r);
+        self
+    }
+
+    pub fn footer(mut self, s: &str) -> Self {
+        self.footer = s.into();
+        self
+    }
+
+    menu_builder!();
+}
+
+/// 完整列表受控模型。
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct ListModel {
+    pub sections: Vec<ListSection>,
+    pub menu: Option<Vec<String>>,
+    pub selected: BTreeSet<String>,
+    pub editing: bool,
+    pub disabled: bool,
+    /// 宿主接受导航请求后设置，返回或拒绝时清空。
+    pub opened: Option<String>,
+    pub plain: bool,
+    pub square_selection: bool,
+}
+
+impl ListModel {
+    menu_builder!();
+
+    pub fn section(mut self, s: ListSection) -> Self {
+        self.sections.push(s);
+        self
+    }
+
+    pub fn row_mut(&mut self, id: &str) -> Option<&mut ListRow> {
+        self.sections
+            .iter_mut()
+            .flat_map(|s| &mut s.rows)
+            .find(|r| r.id == id)
+    }
+
+    fn find(&self, id: &str) -> Option<(&ListSection, &ListRow)> {
+        self.sections
+            .iter()
+            .find_map(|s| s.rows.iter().find(|r| r.id == id).map(|r| (s, r)))
+    }
+
+    fn actions<'a>(&'a self, s: &'a ListSection, r: &'a ListRow) -> &'a [String] {
+        r.menu
+            .as_ref()
+            .or(s.menu.as_ref())
+            .or(self.menu.as_ref())
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+    }
+
+    pub fn press(&self, id: &str) -> Option<ListAction> {
+        let (_, r) = self.find(id)?;
+        if self.disabled || r.disabled {
+            return None;
+        }
+        if self.editing {
+            return r
+                .selectable
+                .then(|| ListAction::Select(!self.selected.contains(id)));
+        }
+        match r.kind {
+            ListKind::Action => Some(ListAction::Press),
+            ListKind::Navigation => self.opened.is_none().then_some(ListAction::Open),
+            ListKind::Switch(v) => Some(ListAction::Switch(!v)),
+            _ => None,
+        }
+    }
+
+    pub fn accepts(&self, id: &str, a: &ListAction) -> bool {
+        let Some((s, r)) = self.find(id) else {
+            return false;
+        };
+        if self.disabled || r.disabled {
+            return false;
+        }
+        match a {
+            ListAction::Menu(v) => !self.editing && self.actions(s, r).contains(v),
+            ListAction::Choose(v) => {
+                !self.editing && matches!(&r.kind, ListKind::Picker(items) if items.contains(v))
+            }
+            ListAction::Color(_) => !self.editing && matches!(r.kind, ListKind::Color(_)),
+            ListAction::Input(_) => !self.editing && matches!(r.kind, ListKind::Input(_)),
+            _ => self.press(id).as_ref() == Some(a),
+        }
+    }
+
+    fn validate(&self) {
+        let mut sections = BTreeSet::new();
+        let mut rows = BTreeSet::new();
+        for s in &self.sections {
+            assert!(sections.insert(&s.id), "重复分组 ID {}", s.id);
+            for r in &s.rows {
+                assert!(rows.insert(&r.id), "重复行 ID {}", r.id);
+            }
+        }
+    }
+}
+
+/// iOS 默认使用 UIKit `UITableViewController`。`basic` 为 `true` 或非 iOS 平台使用遵循 `nsh-longbridge` 风格的共享分组布局。
+pub fn native_list(
+    model: Signal<ListModel>,
+    basic: bool,
+    on: impl Fn(&str, ListAction) + Copy + 'static,
+) -> AnyElement {
+    let send = move |id: &str, a: ListAction| {
+        if model.get().accepts(id, &a) {
+            on(id, a);
+        }
+    };
+    #[cfg(target_os = "ios")]
+    if !basic {
+        return ios::table(model, send);
+    }
+    let _ = basic;
+    // 输入与取色时避免整树重建导致丢失焦点或关闭弹窗。
+    let structure = computed(move || {
+        let mut m = model.get();
+        m.validate();
+        for r in m.sections.iter_mut().flat_map(|s| &mut s.rows) {
+            if matches!(r.kind, ListKind::Input(_)) {
+                r.value.clear();
+            } else if let ListKind::Color(_) = r.kind {
+                r.kind = ListKind::Color(0);
+                r.value.clear();
+            }
+        }
+        m
+    });
+    scroll()
+        .flex_1()
+        .child(dynamic(move || {
+            let m = structure.get();
+            let mut body = view().gap_4().p_3();
+            for s in &m.sections {
+                let mut card = view()
+                    .bg(|| theme().card)
+                    .text_color(|| theme().card_foreground)
+                    .border_1()
+                    .border_color(|| theme().border)
+                    .when(!m.plain, |v| v.rounded(px(12.)).overflow_hidden());
+                let total = s.rows.len();
+                for (row_idx, r) in s.rows.iter().enumerate() {
+                    let disabled = m.disabled || r.disabled;
+                    let mut label = view()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .gap(px(2.))
+                        .child(text(r.title.clone()).text_size(px(14.)));
+                    if !r.subtitle.is_empty() {
+                        label = label.child(
+                            text(r.subtitle.clone())
+                                .text_color(|| theme().muted_foreground)
+                                .text_size(px(12.)),
+                        );
+                    }
+                    let mut row = view()
+                        .flex_row()
+                        .items_center()
+                        .gap_3()
+                        .px_3()
+                        .py_2()
+                        .min_h(px(44.))
+                        .when(row_idx + 1 < total, |v| {
+                            v.border_b_1().border_color(|| theme().border)
+                        })
+                        .when(disabled, |v| v.opacity(0.45_f32));
+                    if m.editing && r.selectable {
+                        let selected = m.selected.contains(&r.id);
+                        let box_view = view()
+                            .size(px(20.))
+                            .items_center()
+                            .justify_center()
+                            .border_1()
+                            .when(m.square_selection, |v| v.rounded(px(5.)))
+                            .when(!m.square_selection, |v| v.rounded_full())
+                            .border_color(move || {
+                                if selected {
+                                    theme().primary
+                                } else {
+                                    theme().input
+                                }
+                            })
+                            .bg(move || {
+                                if selected {
+                                    theme().primary
+                                } else {
+                                    AdaptiveColor::TRANSPARENT
+                                }
+                            })
+                            .when(selected, |v| {
+                                v.child(
+                                    ui::icon()
+                                        .name(ui::IconName::Check)
+                                        .size(ui::Size::Xs)
+                                        .text_color(|| theme().primary_foreground),
+                                )
+                            });
+                        row = row.child(box_view);
+                    }
+                    row = row.child(label);
+                    let id = r.id.clone();
+                    if !m.editing {
+                        match &r.kind {
+                            ListKind::Input(multi) => {
+                                let key = id.clone();
+                                if *multi {
+                                    row = row.child(
+                                        ui::textarea()
+                                            .flex_1()
+                                            .disabled(disabled)
+                                            .value(move || {
+                                                Some(SharedString::from(
+                                                    model
+                                                        .get()
+                                                        .find(&key)
+                                                        .map(|(_, r)| r.value.clone())
+                                                        .unwrap_or_default(),
+                                                ))
+                                            })
+                                            .on_change(move |v: &String| {
+                                                send(&id, ListAction::Input(v.clone()));
+                                            }),
+                                    );
+                                } else {
+                                    row = row.child(
+                                        ui::input()
+                                            .flex_1()
+                                            .size(ui::Size::Sm)
+                                            .disabled(disabled)
+                                            .value(move || {
+                                                Some(SharedString::from(
+                                                    model
+                                                        .get()
+                                                        .find(&key)
+                                                        .map(|(_, r)| r.value.clone())
+                                                        .unwrap_or_default(),
+                                                ))
+                                            })
+                                            .on_change(move |v: &String| {
+                                                send(&id, ListAction::Input(v.clone()));
+                                            }),
+                                    );
+                                }
+                            }
+                            ListKind::Switch(v) => {
+                                row = row.child(
+                                    ui::switch()
+                                        .checked(*v)
+                                        .disabled(disabled)
+                                        .accessibility_label(r.title.clone())
+                                        .on_change(move |v: &bool| {
+                                            send(&id, ListAction::Switch(*v));
+                                        }),
+                                );
+                            }
+                            ListKind::Picker(items) => {
+                                let mut menu = ui::dropdown_menu().trigger(
+                                    ui::button()
+                                        .variant(ui::ButtonVariant::Ghost)
+                                        .size(ui::Size::Sm)
+                                        .icon_end(ui::IconName::ChevronsUpDown)
+                                        .disabled(disabled)
+                                        .child(r.value.clone()),
+                                );
+                                for item in items {
+                                    let key = id.clone();
+                                    let value = item.clone();
+                                    menu = menu.child(
+                                        ui::dropdown_menu_item()
+                                            .on_select(move || {
+                                                send(&key, ListAction::Choose(value.clone()));
+                                            })
+                                            .child(item.clone()),
+                                    );
+                                }
+                                row = row.child(menu);
+                            }
+                            ListKind::Color(_) => {
+                                let key_bg = id.clone();
+                                let key_text = id.clone();
+                                let key_panel = id.clone();
+                                let key_write = id.clone();
+                                let title = r.title.clone();
+                                let read_hex = move |key: &str| {
+                                    model
+                                        .get()
+                                        .find(key)
+                                        .and_then(|(_, r)| match r.kind {
+                                            ListKind::Color(hex) => Some(hex),
+                                            _ => None,
+                                        })
+                                        .unwrap_or(0x3b82f6)
+                                };
+                                let trigger = ui::button()
+                                    .variant(ui::ButtonVariant::Outline)
+                                    .size(ui::Size::Sm)
+                                    .disabled(disabled)
+                                    .child(
+                                        view()
+                                            .flex_row()
+                                            .items_center()
+                                            .gap_2()
+                                            .child(
+                                                view()
+                                                    .size(px(14.))
+                                                    .rounded_full()
+                                                    .border_1()
+                                                    .border_color(|| theme().border)
+                                                    .bg(move || {
+                                                        AdaptiveColor::from(rgb(read_hex(&key_bg)))
+                                                    }),
+                                            )
+                                            .child(text(move || {
+                                                format!("#{:06x}", read_hex(&key_text))
+                                            })),
+                                    );
+                                row = row.child(
+                                    ui::popover().trigger(trigger).child(
+                                        view()
+                                            .w(px(260.))
+                                            .gap_2()
+                                            .child(
+                                                ui::popover_header()
+                                                    .child(ui::popover_title().child(title)),
+                                            )
+                                            .child(ui::color_picker_panel(
+                                                move || ui::hex_to_hsla(read_hex(&key_panel)),
+                                                move |hsla| {
+                                                    send(
+                                                        &key_write,
+                                                        ListAction::Color(ui::hsla_to_hex(hsla)),
+                                                    );
+                                                },
+                                            )),
+                                    ),
+                                );
+                            }
+                            _ => {
+                                if !r.value.is_empty() {
+                                    row = row.child(
+                                        text(r.value.clone())
+                                            .text_size(px(13.))
+                                            .text_color(|| theme().muted_foreground),
+                                    );
+                                }
+                                if r.checked {
+                                    row = row.child(
+                                        ui::icon()
+                                            .name(ui::IconName::Check)
+                                            .size(ui::Size::Sm)
+                                            .text_color(|| theme().primary),
+                                    );
+                                } else if r.kind == ListKind::Navigation {
+                                    row = row.child(
+                                        ui::icon()
+                                            .name(ui::IconName::ChevronRight)
+                                            .size(ui::Size::Sm)
+                                            .text_color(|| theme().muted_foreground),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                    let mut content = if let Some(a) = m
+                        .press(&r.id)
+                        .filter(|_| m.editing || !matches!(r.kind, ListKind::Switch(_)))
+                    {
+                        let key = r.id.clone();
+                        nsh_base::button()
+                            .hover(|v| v.bg(|| theme().accent))
+                            .active(|v| v.opacity(0.7_f32))
+                            .focus_visible(|v| v.border_2().border_color(|| theme().ring))
+                            .on_press(move || send(&key, a.clone()))
+                            .child(row)
+                            .into_element()
+                    } else {
+                        row.into_element()
+                    };
+                    let actions = m.actions(s, r);
+                    if !m.editing && !disabled && !actions.is_empty() {
+                        let mut menu = ui::context_menu().trigger(content);
+                        for action in actions {
+                            let value = action.clone();
+                            let key = r.id.clone();
+                            menu = menu.child(
+                                ui::dropdown_menu_item()
+                                    .on_select(move || {
+                                        send(&key, ListAction::Menu(value.clone()));
+                                    })
+                                    .child(action.clone()),
+                            );
+                        }
+                        content = menu.into_element();
+                    }
+                    card = card.child(content);
+                }
+                if !s.title.is_empty() {
+                    body = body.child(
+                        text(s.title.clone())
+                            .px_1()
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(|| theme().muted_foreground),
+                    );
+                }
+                body = body.child(card);
+                if !s.footer.is_empty() {
+                    body = body.child(
+                        text(s.footer.clone())
+                            .px_1()
+                            .text_size(px(12.))
+                            .text_color(|| theme().muted_foreground),
+                    );
+                }
+            }
+            body
+        }))
+        .into_element()
+}

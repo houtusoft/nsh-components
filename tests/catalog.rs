@@ -1,0 +1,67 @@
+#![cfg(feature = "gallery")]
+use nsh_components::{core::prelude::*, gallery};
+use nsh_core::platform::{Idiom, Os};
+use nsh_engine::EngineConfig;
+use nsh_testing::Headless;
+
+#[component]
+fn Browser() -> impl IntoElement {
+    gallery::home()
+}
+
+#[test]
+fn distinct_routes() {
+    let keys = gallery::CATALOG
+        .iter()
+        .map(|e| e.0)
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(keys.len(), 62);
+    assert_eq!(gallery::CATALOG.len(), 62);
+    for required in [
+        "native-list",
+        "native-dialog",
+        "glass-effect",
+        "color-picker",
+        "link",
+        "search-field",
+        "button",
+        "data-table",
+        "command",
+        "tree",
+        "resizable-panel-group",
+        "toaster",
+    ] {
+        assert!(keys.contains(required), "missing catalog route: {required}");
+    }
+    for removed in [
+        "close-button",
+        "tag-group",
+        "text",
+        "surface",
+        "pressable-feedback",
+        "scroll-shadow",
+        "input-otp",
+        "menubar",
+    ] {
+        assert!(
+            !keys.contains(removed),
+            "deleted route still present: {removed}"
+        );
+    }
+}
+
+#[test]
+fn desktop_header_round_trip() {
+    let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<Browser>());
+    cfg.viewport = nsh_core::Size::new(px(420.), px(2400.));
+    cfg.environment.os = Os::MacOs;
+    cfg.environment.idiom = Idiom::Desktop;
+    let mut app = Headless::start(cfg).unwrap();
+    app.first_render().unwrap();
+    for title in ["NativeList", "Button", "Checkbox"] {
+        app.press(&format!("text:{title}")).unwrap();
+        app.wait_for("text:返回").unwrap();
+        app.press("text:返回").unwrap();
+        app.wait_for("text:组件示例").unwrap();
+    }
+}

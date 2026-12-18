@@ -1,0 +1,40 @@
+# 弹窗、面板与提示
+
+在已挂载的 NSH 视图中使用 `nsh_components::ui`。五个示例入口分别为 `dialog`、`alert-dialog`、`native-dialog`、`sheet`、`toast`。启用 gallery 后可以直接调用 `gallery::page(key)`。
+
+## 弹窗
+
+`ui::dialog()` 保留 NSH Dialog 的焦点管理、键盘和取消事件，默认淡入。用 `when` 控制挂载，给它设置可访问名称和关闭回调。内容、遮罩和操作区由调用方提供。编辑页展示输入、保存、菜单和嵌套弹层。危险操作示例用共享弹窗展示可定制的确认区。
+
+`ui::alert_dialog()` 和 `ui::native_dialog()` 返回相同的 NSH 系统选项。调用 `.show()` 后等待答复，按 action ID 处理，系统取消可能返回空值。iOS 使用 UIAlertController，Android 使用 AlertDialog，桌面由 NSH 平台后端呈现。Android 普通确认框最多三个操作。不要在这些系统弹窗中嵌入任意视图。
+
+## Sheet
+
+`ui::sheet()` 使用共享面板，默认显示抓手、允许下滑关闭，保留上游的 detents、footer 和事件。受控调用方应在用户切换档位或关闭时更新状态。示例含 40%、60%、100% 三档，40%、65%、90% 百分比档位，嵌套面板，NavStack，按内容实测高度调整的自动档位，以及输入框和固定或随内容滚动的操作区。自动档位最高取窗口高度的 85%，长内容继续滚动。
+
+iOS 另有 `ui::native_sheet(false)` 和 `ui::native_sheet(true)`，分别使用 PageSheet 和 FormSheet。iOS 15 的自定义高度由系统映射到可用档位。Android 和桌面只提供共享版。示例使用 PageSheet，iOS 导航页有系统关闭按钮。
+
+## Toast
+
+每个窗口或弹层独立创建一个句柄，并在同一作用域挂载一个绘制层。所有 ID 只在返回它的队列内使用。
+
+```rust
+use nsh_components::{core::prelude::*, ui};
+fn example() -> impl IntoElement {
+    let messages = ui::toast_handle();
+    view().child(ui::button().child(text("刷新")).on_press(move || {
+        let id = messages.show(ui::toast("正在刷新").loading());
+        set_timeout(std::time::Duration::from_secs(1), move || {
+            messages.replace(id, ui::toast("刷新完成").kind(ui::ToastKind::Success));
+        });
+    })).child(ui::toast_host(messages))
+}
+```
+
+普通提示默认保留三秒，`.loading()` 持续显示到程序按 ID 调用 `dismiss`、`replace` 或 `clear`。加载也可指定 `.duration(Some(...))`。关闭后再替换会返回 false。共享版基于 ToastManager，按 ID 与版本维护计时器。自定义内容通过 `.custom(|handle, id| ...)` 构建，始终使用共享视图。桌面默认共享，移动端可用 `.native(false)` 切换到共享版。
+
+iOS 通过 UIKit 的 UIView、UILabel 和 UIActivityIndicatorView 显示顶部提示或居中加载层。Android 短消息使用系统 Toast，实际时长、排队和文本截断由系统控制；持续加载使用 LinearLayout、ProgressBar 和 TextView。原生加载层不接收触摸。使用 NSH CLI 自动注册，手写宿主需调用库的组件注册入口。
+
+## 验证
+
+运行 `cargo test --features gallery --test dialogs`。无界面测试验证公开类型、取消和保存、危险操作、原生请求与答复、嵌套取消、自定义和异步提示、栈内长短列表、自动档位和底栏切换。交叉编译不能确认原生显示效果、焦点恢复、键盘遮挡、系统手势交接或窗口切换。请分别记录实际设备和桌面后端结果。

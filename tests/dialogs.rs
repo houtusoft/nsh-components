@@ -1,0 +1,132 @@
+use nsh_components::{base, longbridge, ui};
+
+#[test]
+fn builders_keep_upstream_and_native_types() {
+    let _: fn() -> longbridge::DialogElement = ui::dialog;
+    let _: fn() -> longbridge::SheetElement = ui::sheet;
+    let _: fn() -> longbridge::ToasterElement = ui::toaster;
+    let opts = ui::native_dialog()
+        .title("处理当前草稿")
+        .cancel("cancel", "取消")
+        .action("archive", "归档")
+        .destructive("delete", "删除");
+    assert_eq!(opts.actions.len(), 3);
+    assert_eq!(opts.actions[2].role, base::AlertDialogRole::Destructive);
+    let native_toast = ui::NativeToastOptions::new("已保存")
+        .subtitle("稍后同步")
+        .kind(ui::NativeToastKind::Success);
+    assert_eq!(native_toast.title, "已保存");
+    assert_eq!(native_toast.subtitle, "稍后同步");
+}
+
+#[cfg(feature = "gallery")]
+mod gallery_tests {
+    use nsh_components::{gallery, ui};
+    use nsh_core::{
+        Size,
+        platform::{Idiom, Os},
+        prelude::*,
+    };
+    use nsh_engine::EngineConfig;
+    use nsh_testing::Headless;
+
+    fn mount<C: nsh_core::element::Component>() -> Headless
+    where
+        C::Props: Default,
+    {
+        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<C>());
+        cfg.environment.os = Os::MacOs;
+        cfg.environment.idiom = Idiom::Desktop;
+        cfg.viewport = Size::new(px(800.), px(1200.));
+        let mut app = Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        app
+    }
+
+    #[component]
+    fn Edit() -> impl IntoElement {
+        gallery::page("dialog")
+    }
+
+    #[component]
+    fn Confirm() -> impl IntoElement {
+        gallery::page("alert-dialog")
+    }
+
+    #[component]
+    fn ToastPage() -> impl IntoElement {
+        view()
+            .flex_1()
+            .child(gallery::page("toaster"))
+            .child(ui::toaster())
+    }
+
+    #[component]
+    fn Sheets() -> impl IntoElement {
+        gallery::page("sheet")
+    }
+
+    #[component]
+    fn NativePage() -> impl IntoElement {
+        gallery::page("native-dialog")
+    }
+
+    #[test]
+    fn cancel_then_save() {
+        let mut app = mount::<Edit>();
+        app.press("编辑名称").unwrap();
+        app.press("取消").unwrap();
+        app.wait_for("已保存名称：尚未保存").unwrap();
+        app.press("编辑名称").unwrap();
+        app.press("保存").unwrap();
+        app.wait_for("已保存名称：组件实验室").unwrap();
+    }
+
+    #[test]
+    fn delete() {
+        let mut app = mount::<Confirm>();
+        app.press("打开 AlertDialog").unwrap();
+        app.press("删除").unwrap();
+        app.wait_for("最近结果：确认删除").unwrap();
+    }
+
+    #[test]
+    fn toast_layer_and_native_stub() {
+        let mut app = mount::<ToastPage>();
+        app.press("成功提示").unwrap();
+        app.wait_for("已保存到工作区").unwrap();
+        app.press("加载后完成").unwrap();
+        app.wait_for("索引已刷新").unwrap();
+        app.press("关闭全部").unwrap();
+        app.wait_for_gone("索引已刷新", std::time::Duration::from_secs(2))
+            .unwrap();
+        app.press("显示原生 Toast 占位视图").unwrap();
+        app.wait_for("原生 Toast 占位\n后续对标 Burnt").unwrap();
+    }
+
+    #[test]
+    fn sheet_and_native_sheet() {
+        let mut app = mount::<Sheets>();
+        app.press("底部 Sheet").unwrap();
+        app.wait_for("筛选条件").unwrap();
+        app.press("完成").unwrap();
+        app.wait_for_gone("筛选条件", std::time::Duration::from_secs(2))
+            .unwrap();
+        app.press("打开 iOS 原生 Sheet").unwrap();
+        app.wait_for("原生 PageSheet 内容").unwrap();
+        app.press("关闭").unwrap();
+        app.wait_for_gone("原生 PageSheet 内容", std::time::Duration::from_secs(2))
+            .unwrap();
+    }
+
+    #[test]
+    fn native_request() {
+        let mut app = mount::<NativePage>();
+        app.answer_dialogs_myself();
+        app.press("打开原生弹窗").unwrap();
+        assert_eq!(app.screen().dialogs().len(), 1);
+        app.answer_dialog(nsh_testing::DialogAnswer::Press("归档".into()))
+            .unwrap();
+        app.wait_for("最近结果：归档").unwrap();
+    }
+}

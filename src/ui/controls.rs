@@ -1,0 +1,182 @@
+//! 移动端系统原生控件封装（Switch、Slider、Button / iOS 26 液态玻璃按钮）。
+//! 通用跨平台按钮、开关、滑块请直接使用 `ui::button`、`ui::switch`、`ui::slider`（来自 `nsh-longbridge`）。
+
+use crate::theme::theme;
+use nsh_core::prelude::*;
+
+#[cfg(target_os = "ios")]
+mod ios;
+#[cfg(target_os = "ios")]
+pub(crate) use ios::register_ios;
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(target_os = "android")]
+pub(crate) use android::register_android;
+
+/// 移动端系统按钮外观。`Glass` / `ProminentGlass` 在 iOS 26+ 使用 UIKit 液态玻璃配置，低版本自动回退标准系统按钮。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SystemButtonStyle {
+    #[default]
+    Standard,
+    Glass,
+    ProminentGlass,
+}
+
+#[cfg(any(target_os = "ios", target_os = "android"))]
+fn control(kind: &str, label: &str, disabled: bool) -> nsh_core::element::NativeView {
+    use nsh_core::JsonValue;
+    native(&format!("nsh-components/{kind}"))
+        .prop("label", JsonValue::from(label))
+        .prop("disabled", JsonValue::from(disabled))
+        .prop("color", || {
+            JsonValue::from(nsh_core::Color::from(nsh_core::element::color(theme().primary)).0)
+        })
+}
+
+/// 移动端原生开关（iOS `UISwitch` / Android `Switch`），桌面端回退为 `nsh-longbridge` 的 `switch()`。
+/// 由宿主保存受控布尔值，开关与标签共用同一变更回调。
+pub fn system_switch(
+    label: &'static str,
+    checked: impl Fn() -> bool + Copy + 'static,
+    disabled: bool,
+    change: impl Fn(bool) + Copy + 'static,
+) -> impl IntoElement {
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    {
+        let _ = theme;
+        nsh_longbridge::switch()
+            .accessibility_label(label)
+            .checked(checked)
+            .disabled(disabled)
+            .on_change(move |b: &bool| change(*b))
+            .child(text(label))
+    }
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    {
+        use nsh_core::JsonValue;
+        let revision = signal(0u32);
+        view()
+            .flex_row()
+            .items_center()
+            .gap_2()
+            .child(
+                control("switch", label, disabled)
+                    .w(px(54.))
+                    .h(px(32.))
+                    .prop("value", move || {
+                        JsonValue::Array(vec![checked().into(), revision.get().into()])
+                    })
+                    .on_native_event(move |e: &nsh_core::element::NativeEvent| {
+                        if !disabled && let Some(b) = e.data.as_bool() {
+                            revision.update(|n| *n = n.wrapping_add(1));
+                            change(b)
+                        }
+                    }),
+            )
+            .child(
+                view()
+                    .disabled(disabled)
+                    .py_3()
+                    .on_press(move || change(!checked()))
+                    .child(text(label)),
+            )
+    }
+}
+
+/// 移动端原生单值横向滑块（iOS `UISlider` / Android `SeekBar`，范围 0..=100，步长 0 表示连续）。
+/// 桌面端回退为 `nsh-longbridge` 的 `slider()`。
+pub fn system_slider(
+    label: &'static str,
+    value: impl Fn() -> f64 + Copy + 'static,
+    step: f64,
+    disabled: bool,
+    change: impl Fn(f64) + 'static,
+) -> impl IntoElement {
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    {
+        nsh_longbridge::slider()
+            .accessibility_label(label)
+            .value(move || Some(nsh_longbridge::SliderValue::Single(value())))
+            .disabled(disabled)
+            .step(step)
+            .on_change(move |v: &nsh_longbridge::SliderValue| change(v.end()))
+    }
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    {
+        let revision = signal(0u32);
+        control("slider", label, disabled)
+            .w_full()
+            .h(px(44.))
+            .prop("value", move || {
+                nsh_core::JsonValue::Array(vec![
+                    value().clamp(0., 100.).into(),
+                    revision.get().into(),
+                ])
+            })
+            .on_native_event(move |e: &nsh_core::element::NativeEvent| {
+                if !disabled && let Some(v) = e.data.as_f64() {
+                    revision.update(|n| *n = n.wrapping_add(1));
+                    let next = if step > 0. && v < 100. {
+                        (v / step).round() * step
+                    } else {
+                        v
+                    };
+                    let next = next.clamp(0., 100.);
+                    if next != value() {
+                        change(next)
+                    }
+                }
+            })
+    }
+}
+
+/// 移动端原生按钮（iOS `UIButton` / 液态玻璃按钮，Android `Button`），桌面端回退 `nsh-longbridge` 的 `button()`。
+pub fn system_button(
+    label: &'static str,
+    style: SystemButtonStyle,
+    disabled: bool,
+    press: impl Fn() + 'static,
+) -> impl IntoElement {
+    system_button_with_size(label, style, disabled, (150., 48.), None, press)
+}
+
+/// 指定宽高与可选 SF Symbol（仅 iOS）的系统原生按钮。
+pub fn system_button_with_size(
+    label: &'static str,
+    style: SystemButtonStyle,
+    disabled: bool,
+    size: (f32, f32),
+    symbol: Option<&'static str>,
+    press: impl Fn() + 'static,
+) -> impl IntoElement {
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    {
+        let _ = symbol;
+        let variant = match style {
+            SystemButtonStyle::Glass => nsh_longbridge::ButtonVariant::Outline,
+            SystemButtonStyle::Standard | SystemButtonStyle::ProminentGlass => {
+                nsh_longbridge::ButtonVariant::Default
+            }
+        };
+        nsh_longbridge::button()
+            .variant(variant)
+            .w(px(size.0))
+            .h(px(size.1))
+            .disabled(disabled)
+            .on_press(move |_: &_| press())
+            .child(label)
+    }
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    {
+        control("button", label, disabled)
+            .w(px(size.0))
+            .h(px(size.1))
+            .prop("style", nsh_core::JsonValue::from(style as u32))
+            .prop("symbol", nsh_core::JsonValue::from(symbol))
+            .on_native_event(move |_: &nsh_core::element::NativeEvent| {
+                if !disabled {
+                    press()
+                }
+            })
+    }
+}
