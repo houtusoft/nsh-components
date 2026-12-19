@@ -67,8 +67,10 @@ fn desktop_header_round_trip() {
     app.wait_for("text:关于").unwrap();
     app.wait_for("text:主题切换").unwrap();
 
-    // 进入「组件示例」并往返多个组件详情页
+    // 进入「组件示例」并确认两组标题与往返多个组件详情页
     app.press("text:组件示例").unwrap();
+    app.wait_for("text:原生扩展与自定义组件").unwrap();
+    app.wait_for("text:NSH 官方组件").unwrap();
     app.wait_for("text:NativeList").unwrap();
     for title in ["NativeList", "Button", "Checkbox"] {
         app.press(&format!("text:{title}")).unwrap();
@@ -82,7 +84,7 @@ fn desktop_header_round_trip() {
 
     // 进入其他调试分区与主题切换
     for (entry, expected) in [
-        ("组件总览", "原生与核心扩展"),
+        ("组件总览", "原生扩展与自定义组件"),
         ("关于", "运行环境"),
         ("主题切换", "主题模式"),
     ] {

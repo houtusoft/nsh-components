@@ -1,4 +1,8 @@
 //! 组件目录单一数据源：完整覆盖 `nsh-longbridge` 全部 56 组件 + 本库 7 项专属组件（共 63 项）。
+//!
+//! 列表分为两组，每组内部严格按组件名称字母升序排列：
+//! 1. **原生扩展与自定义组件（12 项）**：当前仓库新增或提供移动端原生/定制扩展能力的组件。
+//! 2. **NSH 官方组件（51 项）**：完全无改动、直接透传 `nsh-longbridge` 的官方组件。
 
 use super::*;
 
@@ -10,85 +14,77 @@ pub(super) struct Group {
 
 pub(super) const GROUPS: &[Group] = &[
     Group {
-        id: "native",
-        title: "原生与核心扩展",
+        id: "extended",
+        title: "原生扩展与自定义组件",
         items: &[
-            ("native-list", "NativeList", "list.bullet.rectangle"),
+            ("button", "Button", "capsule"),
+            ("color-picker", "ColorPicker", "paintpalette"),
+            ("glass-effect", "GlassEffect", "sparkles"),
+            ("link", "Link", "link"),
             ("native-dialog", "NativeDialog", "exclamationmark.bubble"),
+            ("native-list", "NativeList", "list.bullet.rectangle"),
             (
                 "native-sheet",
                 "NativeSheet",
                 "rectangle.bottomhalf.inset.filled",
             ),
-            ("glass-effect", "GlassEffect", "sparkles"),
-            ("color-picker", "ColorPicker", "paintpalette"),
-            ("link", "Link", "link"),
             ("search-field", "SearchField", "magnifyingglass"),
-        ],
-    },
-    Group {
-        id: "controls",
-        title: "基础操作与控件",
-        items: &[
-            ("button", "Button", "capsule"),
-            ("button-group", "ButtonGroup", "rectangle.split.3x1"),
-            ("switch", "Switch", "switch.2"),
+            ("select", "Select", "chevron.up.chevron.down"),
             ("slider", "Slider", "slider.horizontal.3"),
-            ("checkbox", "Checkbox", "checkmark.square"),
-            ("radio-group", "RadioGroup", "largecircle.fill.circle"),
-            ("toggle", "Toggle", "bold"),
-            ("toggle-group", "ToggleGroup", "text.alignleft"),
-            ("icon", "Icon", "star"),
+            ("switch", "Switch", "switch.2"),
+            ("toaster", "Toaster", "bell.badge"),
         ],
     },
     Group {
-        id: "forms",
-        title: "表单、输入与选择",
+        id: "official",
+        title: "NSH 官方组件",
         items: &[
+            ("accordion", "Accordion", "rectangle.expand.vertical"),
+            ("alert", "Alert", "info.circle"),
+            ("alert-dialog", "AlertDialog", "exclamationmark.triangle"),
+            ("avatar", "Avatar", "person.crop.circle"),
+            ("badge", "Badge", "app.badge"),
+            ("breadcrumb", "Breadcrumb", "chevron.right.2"),
+            ("button-group", "ButtonGroup", "rectangle.split.3x1"),
+            ("calendar", "Calendar", "calendar"),
+            ("card", "Card", "rectangle.on.rectangle"),
+            ("checkbox", "Checkbox", "checkmark.square"),
+            ("combobox", "Combobox", "magnifyingglass.circle"),
+            ("command", "Command", "command"),
+            (
+                "context-menu",
+                "ContextMenu",
+                "contextualmenu.and.cursorarrow",
+            ),
+            ("data-table", "DataTable", "tablecells"),
+            ("date-picker", "DatePicker", "calendar.badge.clock"),
+            ("description-list", "DescriptionList", "list.dash"),
+            ("dialog", "Dialog", "macwindow"),
+            ("dropdown-menu", "DropdownMenu", "filemenu.and.selection"),
+            ("empty", "Empty", "tray"),
+            ("field", "Field", "list.bullet.indent"),
+            ("file-upload", "FileUpload", "arrow.up.doc"),
+            (
+                "filter-chip",
+                "FilterChip",
+                "line.3.horizontal.decrease.circle",
+            ),
+            ("hover-card", "HoverCard", "rectangle.badge.person.crop"),
+            ("icon", "Icon", "star"),
             ("input", "Input", "character.cursor.ibeam"),
             (
                 "input-group",
                 "InputGroup",
                 "rectangle.and.pencil.and.ellipsis",
             ),
-            ("textarea", "Textarea", "text.alignleft"),
-            ("field", "Field", "list.bullet.indent"),
-            ("label", "Label", "tag"),
-            ("number-input", "NumberInput", "plusminus"),
-            ("time-field", "TimeField", "clock"),
-            ("file-upload", "FileUpload", "arrow.up.doc"),
-            ("select", "Select", "chevron.up.chevron.down"),
-            ("combobox", "Combobox", "magnifyingglass.circle"),
-            ("calendar", "Calendar", "calendar"),
-            ("date-picker", "DatePicker", "calendar.badge.clock"),
-        ],
-    },
-    Group {
-        id: "display",
-        title: "展示、导航与数据",
-        items: &[
-            ("accordion", "Accordion", "rectangle.expand.vertical"),
-            ("alert", "Alert", "info.circle"),
-            ("avatar", "Avatar", "person.crop.circle"),
-            ("badge", "Badge", "app.badge"),
-            ("breadcrumb", "Breadcrumb", "chevron.right.2"),
-            ("card", "Card", "rectangle.on.rectangle"),
-            ("description-list", "DescriptionList", "list.dash"),
-            ("empty", "Empty", "tray"),
-            (
-                "filter-chip",
-                "FilterChip",
-                "line.3.horizontal.decrease.circle",
-            ),
             ("item", "Item", "rectangle.grid.1x2"),
             ("kbd", "Kbd", "keyboard"),
+            ("label", "Label", "tag"),
+            ("number-input", "NumberInput", "plusminus"),
             ("pagination", "Pagination", "ellipsis.rectangle"),
-            ("separator", "Separator", "minus"),
-            ("stepper", "Stepper", "123.rectangle"),
-            ("tabs", "Tabs", "square.split.2x1"),
-            ("tree", "Tree", "folder"),
-            ("data-table", "DataTable", "tablecells"),
-            ("table", "Table", "list.number"),
+            ("popover", "Popover", "bubble.middle.bottom"),
+            ("progress", "Progress", "chart.bar.xaxis"),
+            ("radio-group", "RadioGroup", "largecircle.fill.circle"),
             (
                 "resizable-panel-group",
                 "ResizablePanelGroup",
@@ -96,104 +92,91 @@ pub(super) const GROUPS: &[Group] = &[
             ),
             ("scroll-area", "ScrollArea", "scroll"),
             ("selection-bar", "SelectionBar", "checkmark.circle"),
-        ],
-    },
-    Group {
-        id: "overlays",
-        title: "浮层、菜单与反馈",
-        items: &[
-            ("alert-dialog", "AlertDialog", "exclamationmark.triangle"),
-            ("command", "Command", "command"),
-            (
-                "context-menu",
-                "ContextMenu",
-                "contextualmenu.and.cursorarrow",
-            ),
-            ("dialog", "Dialog", "macwindow"),
-            ("dropdown-menu", "DropdownMenu", "filemenu.and.selection"),
-            ("hover-card", "HoverCard", "rectangle.badge.person.crop"),
-            ("popover", "Popover", "bubble.middle.bottom"),
-            ("progress", "Progress", "chart.bar.xaxis"),
+            ("separator", "Separator", "minus"),
             ("sheet", "Sheet", "dock.rectangle"),
             ("shimmer", "Shimmer", "wand.and.stars"),
             ("skeleton", "Skeleton", "rectangle.dashed"),
             ("spinner", "Spinner", "progress.indicator"),
-            ("toaster", "Toaster", "bell.badge"),
+            ("stepper", "Stepper", "123.rectangle"),
+            ("table", "Table", "list.number"),
+            ("tabs", "Tabs", "square.split.2x1"),
+            ("textarea", "Textarea", "text.alignleft"),
+            ("time-field", "TimeField", "clock"),
+            ("toggle", "Toggle", "bold"),
+            ("toggle-group", "ToggleGroup", "text.alignleft"),
             ("tooltip", "Tooltip", "questionmark.circle"),
+            ("tree", "Tree", "folder"),
         ],
     },
 ];
 
-/// 扁平化目录清单（供测试与外部宿主枚举稳定 key）。
+/// 扁平化目录清单（供测试与外部宿主枚举稳定 key，与 `GROUPS` 顺序保持一致）。
 pub const CATALOG: &[(&str, &str)] = &[
-    // 原生与核心扩展 (7)
-    ("native-list", "NativeList"),
-    ("native-dialog", "NativeDialog"),
-    ("native-sheet", "NativeSheet"),
-    ("glass-effect", "GlassEffect"),
-    ("color-picker", "ColorPicker"),
-    ("link", "Link"),
-    ("search-field", "SearchField"),
-    // 基础操作与控件 (9)
+    // 原生扩展与自定义组件 (12)
     ("button", "Button"),
-    ("button-group", "ButtonGroup"),
-    ("switch", "Switch"),
-    ("slider", "Slider"),
-    ("checkbox", "Checkbox"),
-    ("radio-group", "RadioGroup"),
-    ("toggle", "Toggle"),
-    ("toggle-group", "ToggleGroup"),
-    ("icon", "Icon"),
-    // 表单、输入与选择 (12)
-    ("input", "Input"),
-    ("input-group", "InputGroup"),
-    ("textarea", "Textarea"),
-    ("field", "Field"),
-    ("label", "Label"),
-    ("number-input", "NumberInput"),
-    ("time-field", "TimeField"),
-    ("file-upload", "FileUpload"),
+    ("color-picker", "ColorPicker"),
+    ("glass-effect", "GlassEffect"),
+    ("link", "Link"),
+    ("native-dialog", "NativeDialog"),
+    ("native-list", "NativeList"),
+    ("native-sheet", "NativeSheet"),
+    ("search-field", "SearchField"),
     ("select", "Select"),
-    ("combobox", "Combobox"),
-    ("calendar", "Calendar"),
-    ("date-picker", "DatePicker"),
-    // 展示、导航与数据 (21)
+    ("slider", "Slider"),
+    ("switch", "Switch"),
+    ("toaster", "Toaster"),
+    // NSH 官方组件 (51)
     ("accordion", "Accordion"),
     ("alert", "Alert"),
+    ("alert-dialog", "AlertDialog"),
     ("avatar", "Avatar"),
     ("badge", "Badge"),
     ("breadcrumb", "Breadcrumb"),
+    ("button-group", "ButtonGroup"),
+    ("calendar", "Calendar"),
     ("card", "Card"),
+    ("checkbox", "Checkbox"),
+    ("combobox", "Combobox"),
+    ("command", "Command"),
+    ("context-menu", "ContextMenu"),
+    ("data-table", "DataTable"),
+    ("date-picker", "DatePicker"),
     ("description-list", "DescriptionList"),
+    ("dialog", "Dialog"),
+    ("dropdown-menu", "DropdownMenu"),
     ("empty", "Empty"),
+    ("field", "Field"),
+    ("file-upload", "FileUpload"),
     ("filter-chip", "FilterChip"),
+    ("hover-card", "HoverCard"),
+    ("icon", "Icon"),
+    ("input", "Input"),
+    ("input-group", "InputGroup"),
     ("item", "Item"),
     ("kbd", "Kbd"),
+    ("label", "Label"),
+    ("number-input", "NumberInput"),
     ("pagination", "Pagination"),
-    ("separator", "Separator"),
-    ("stepper", "Stepper"),
-    ("tabs", "Tabs"),
-    ("tree", "Tree"),
-    ("data-table", "DataTable"),
-    ("table", "Table"),
+    ("popover", "Popover"),
+    ("progress", "Progress"),
+    ("radio-group", "RadioGroup"),
     ("resizable-panel-group", "ResizablePanelGroup"),
     ("scroll-area", "ScrollArea"),
     ("selection-bar", "SelectionBar"),
-    // 浮层、菜单与反馈 (14)
-    ("alert-dialog", "AlertDialog"),
-    ("command", "Command"),
-    ("context-menu", "ContextMenu"),
-    ("dialog", "Dialog"),
-    ("dropdown-menu", "DropdownMenu"),
-    ("hover-card", "HoverCard"),
-    ("popover", "Popover"),
-    ("progress", "Progress"),
+    ("separator", "Separator"),
     ("sheet", "Sheet"),
     ("shimmer", "Shimmer"),
     ("skeleton", "Skeleton"),
     ("spinner", "Spinner"),
-    ("toaster", "Toaster"),
+    ("stepper", "Stepper"),
+    ("table", "Table"),
+    ("tabs", "Tabs"),
+    ("textarea", "Textarea"),
+    ("time-field", "TimeField"),
+    ("toggle", "Toggle"),
+    ("toggle-group", "ToggleGroup"),
     ("tooltip", "Tooltip"),
+    ("tree", "Tree"),
 ];
 
 pub(super) fn find_title(key: &str) -> Option<&'static str> {
@@ -277,5 +260,41 @@ pub(super) fn render(key: &str) -> AnyElement {
                     .child(ui::empty_description().child(format!("未知组件 key：{key}"))),
             )
             .into_element(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn groups_are_two_sorted_sections_matching_catalog() {
+        assert_eq!(GROUPS.len(), 2);
+        assert_eq!(GROUPS[0].id, "extended");
+        assert_eq!(GROUPS[1].id, "official");
+        assert_eq!(GROUPS[0].items.len(), 12);
+        assert_eq!(GROUPS[1].items.len(), 51);
+
+        let mut flattened = Vec::new();
+        for group in GROUPS {
+            let titles: Vec<String> = group
+                .items
+                .iter()
+                .map(|&(_, t, _)| t.to_ascii_lowercase())
+                .collect();
+            for pair in titles.windows(2) {
+                assert!(
+                    pair[0] < pair[1],
+                    "group `{}` is not strictly sorted: `{}` >= `{}`",
+                    group.id,
+                    pair[0],
+                    pair[1]
+                );
+            }
+            for &(key, title, _) in group.items {
+                flattened.push((key, title));
+            }
+        }
+        assert_eq!(flattened.as_slice(), CATALOG);
     }
 }
