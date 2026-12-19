@@ -1,4 +1,4 @@
-//! 组件目录单一数据源：完整覆盖 `nsh-longbridge` 全部 56 组件 + 本库 6 项专属组件（共 62 项）。
+//! 组件目录单一数据源：完整覆盖 `nsh-longbridge` 全部 56 组件 + 本库 7 项专属组件（共 63 项）。
 
 use super::*;
 
@@ -15,6 +15,11 @@ pub(super) const GROUPS: &[Group] = &[
         items: &[
             ("native-list", "NativeList", "list.bullet.rectangle"),
             ("native-dialog", "NativeDialog", "exclamationmark.bubble"),
+            (
+                "native-sheet",
+                "NativeSheet",
+                "rectangle.bottomhalf.inset.filled",
+            ),
             ("glass-effect", "GlassEffect", "sparkles"),
             ("color-picker", "ColorPicker", "paintpalette"),
             ("link", "Link", "link"),
@@ -121,9 +126,10 @@ pub(super) const GROUPS: &[Group] = &[
 
 /// 扁平化目录清单（供测试与外部宿主枚举稳定 key）。
 pub const CATALOG: &[(&str, &str)] = &[
-    // 原生与核心扩展 (6)
+    // 原生与核心扩展 (7)
     ("native-list", "NativeList"),
     ("native-dialog", "NativeDialog"),
+    ("native-sheet", "NativeSheet"),
     ("glass-effect", "GlassEffect"),
     ("color-picker", "ColorPicker"),
     ("link", "Link"),
@@ -199,6 +205,7 @@ pub(super) fn render(key: &str) -> AnyElement {
         // 原生与核心扩展
         "native-list" => native::native_list().into_element(),
         "native-dialog" => native::native_dialog().into_element(),
+        "native-sheet" => native::native_sheet().into_element(),
         "glass-effect" => native::glass_effect().into_element(),
         "color-picker" => native::color_picker().into_element(),
         "link" => native::link().into_element(),

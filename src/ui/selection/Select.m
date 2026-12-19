@@ -106,7 +106,8 @@ void nsh_select_update(NSHCSelect *button, NSString *json) {
     if ([state[@"system"] boolValue]) {
         UIButtonConfiguration *config = UIButtonConfiguration.tintedButtonConfiguration;
         config.title = state[@"title"];
-        config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down"];
+        UIImageSymbolConfiguration *sym = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightMedium scale:UIImageSymbolScaleSmall];
+        config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:sym];
         config.imagePlacement = NSDirectionalRectEdgeTrailing;
         config.imagePadding = 6;
         button.configuration = config;

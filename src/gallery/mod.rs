@@ -1,4 +1,4 @@
-//! 可嵌入的完整组件示例画廊（62 个组件，对标 `rn-ui-kit` 调试首页结构）。
+//! 可嵌入的完整组件示例画廊（63 个组件，对标 `rn-ui-kit` 调试首页结构）。
 //!
 //! 启用 `gallery` feature 后，通过 `gallery::home()` 挂载带原生 `nav_stack`、`NativeList`
 //! 调试首页、独立「组件示例 / 组件总览 / 关于 / 主题切换」与原生 `NativeSheet` 嵌套模式的完整画廊，
@@ -19,7 +19,7 @@ use crate::{
     ui::{self, ListAction, ListModel, ListRow, ListSection},
 };
 use nsh_core::{
-    element::{color, safe_area},
+    element::{color, header::HeaderItem},
     prelude::*,
 };
 
@@ -54,33 +54,56 @@ pub(super) fn note(content: impl IntoReactive<SharedString>) -> Text {
         .text_color(|| theme().muted_foreground)
 }
 
-/// 统一的详情页滚动容器：
-/// `scroll()` 从 `y = 0` 贴顶铺满，使 iOS `nav_page().header_transparent(true).header_background_on_scroll(true)`
-/// 能够自动绑定 `contentScrollView`，并在滚动时原生切换为系统半透明/液态玻璃导航栏；
-/// 顶部/底部通过 `safe_area()` 留白，确保静止时内容不被导航栏或 Home Indicator 遮挡。
+#[derive(Debug, Clone, PartialEq, Props)]
+struct DetailScrollFrameProps {
+    subtitle: Prop<SharedString>,
+    children: Prop<Children>,
+}
+
+/// 通过 `scroll().content_inset(cx.insets())` 将安全区与导航栏高度作为 `UIScrollView.contentInset`
+/// 交给 UIKit（而不是内层 `view().pt(...)`）：
+/// 静止时 `contentOffset.y == -adjustedContentInset.top`，UIKit 判定处于顶部滚动边缘，
+/// 导航栏保持 100% 透明且内容零重叠；向上滚动后内容滑入导航栏下方，系统自动切换为半透明/液态玻璃背景。
+#[component]
+fn DetailScrollFrame(props: DetailScrollFrameProps, cx: Scope<NoEvent>) -> impl IntoElement {
+    scroll()
+        .flex_1()
+        .bg(page_bg)
+        .content_inset(move || {
+            let insets = cx.insets();
+            EdgeInsets {
+                top: insets.top,
+                right: px(0.),
+                bottom: insets.bottom,
+                left: px(0.),
+            }
+        })
+        .child(
+            view()
+                .pt(px(12.))
+                .pb(px(32.))
+                .pl(move || cx.insets().left + px(16.))
+                .pr(move || cx.insets().right + px(16.))
+                .gap_4()
+                .child(note(move || props.subtitle.get()))
+                .child(props.children),
+        )
+}
+
+/// 统一的详情页滚动容器。
 pub(super) fn detail_scroll(
     subtitle: impl Into<SharedString>,
     content: impl IntoElement,
 ) -> AnyElement {
-    let subtitle = subtitle.into();
-    scroll()
+    detail_scroll_frame()
         .flex_1()
-        .bg(page_bg)
-        .child(
-            view()
-                .pt(move || safe_area().top + px(12.))
-                .pb(move || safe_area().bottom + px(32.))
-                .pl(move || safe_area().left + px(16.))
-                .pr(move || safe_area().right + px(16.))
-                .gap_4()
-                .child(note(subtitle))
-                .child(content),
-        )
+        .subtitle(subtitle.into())
+        .child(content)
         .into_element()
 }
 
 /// 这些页面本身内部全屏管理滚动或分栏，外层不额外包 `scroll()`，也不开启透明导航栏重叠。
-fn is_fill_page(key: &str) -> bool {
+pub(super) fn is_fill_page(key: &str) -> bool {
     matches!(key, "native-list" | "resizable-panel-group")
 }
 
@@ -179,7 +202,7 @@ fn build_catalog_model() -> ListModel {
     model
 }
 
-fn desktop_nav_header(
+pub(super) fn desktop_nav_header(
     title: impl Into<SharedString>,
     on_back: Option<impl Fn() + 'static>,
     trailing: Option<AnyElement>,
@@ -239,6 +262,8 @@ fn component_examples_stack(
         .key("sheet-component-examples")
         .title("组件示例")
         .header_large_title(!in_sheet)
+        .header_transparent(true)
+        .header_background_on_scroll(true)
         .header(desktop_nav_header(
             "组件示例",
             None::<fn()>,
@@ -258,13 +283,16 @@ fn component_examples_stack(
         )));
 
     if let Some(close) = on_close_sheet {
-        list_page = list_page.header_right(
-            ui::button()
-                .variant(ui::ButtonVariant::Ghost)
-                .size(ui::Size::Sm)
-                .on_press(move |_: &_| close())
-                .child("关闭"),
-        );
+        let close_ios = close.clone();
+        list_page = list_page
+            .header_right_items(vec![HeaderItem::new("关闭").on_press(move || close_ios())])
+            .header_right(
+                ui::button()
+                    .variant(ui::ButtonVariant::Ghost)
+                    .size(ui::Size::Sm)
+                    .on_press(move |_: &_| close())
+                    .child("关闭"),
+            );
     }
 
     nsh_base::nav_stack()
@@ -353,6 +381,8 @@ fn debug_panel_stack(
         .key(if in_sheet { "sheet-home" } else { "home" })
         .title(home_title.clone())
         .header_large_title(!in_sheet)
+        .header_transparent(true)
+        .header_background_on_scroll(true)
         .header(desktop_nav_header(
             home_title,
             None::<fn()>,
@@ -381,13 +411,16 @@ fn debug_panel_stack(
         )));
 
     if let Some(close) = on_close_panel {
-        root_page = root_page.header_right(
-            ui::button()
-                .variant(ui::ButtonVariant::Ghost)
-                .size(ui::Size::Sm)
-                .on_press(move |_: &_| close())
-                .child("关闭"),
-        );
+        let close_ios = close.clone();
+        root_page = root_page
+            .header_right_items(vec![HeaderItem::new("关闭").on_press(move || close_ios())])
+            .header_right(
+                ui::button()
+                    .variant(ui::ButtonVariant::Ghost)
+                    .size(ui::Size::Sm)
+                    .on_press(move |_: &_| close())
+                    .child("关闭"),
+            );
     }
 
     let section_title = |key: &str| match key {
@@ -431,14 +464,13 @@ fn debug_panel_stack(
                     move || {
                         let key = active_section.get().unwrap_or_default();
                         let title = section_title(&key);
-                        let is_catalog = key == "component-examples";
-                        let scroll_transparent = key == "components";
+                        let is_large = key == "component-examples" && !in_sheet;
                         nsh_base::nav_page()
                             .key(key.clone())
                             .title(title)
-                            .header_large_title(is_catalog && !in_sheet)
-                            .header_transparent(scroll_transparent)
-                            .header_background_on_scroll(scroll_transparent)
+                            .header_large_title(is_large)
+                            .header_transparent(true)
+                            .header_background_on_scroll(true)
                             .on_dismiss(close_section)
                             .header(desktop_nav_header(title, Some(close_section), None))
                             .child(render_section(&key))
@@ -472,15 +504,15 @@ fn debug_panel_stack(
                 let body: AnyElement = if key == "component-examples" {
                     component_examples_stack(true, Some(close_rc))
                 } else {
-                    let scroll_transparent = key == "components";
                     nsh_base::nav_stack()
                         .flex_1()
                         .child(
                             nsh_base::nav_page()
                                 .key(format!("sheet-{key}"))
                                 .title(title)
-                                .header_transparent(scroll_transparent)
-                                .header_background_on_scroll(scroll_transparent)
+                                .header_transparent(true)
+                                .header_background_on_scroll(true)
+                                .header_right_items(vec![HeaderItem::new("关闭").on_press(dismiss)])
                                 .header_right(
                                     ui::button()
                                         .variant(ui::ButtonVariant::Ghost)
@@ -504,23 +536,31 @@ fn debug_panel_stack(
                         )
                         .into_element()
                 };
-                ui::native_sheet(false)
-                    .detents(vec![SheetDetent::Medium, SheetDetent::Large])
-                    .on_close(dismiss)
-                    .on_cancel(dismiss)
+                ui::native_sheet()
+                    .open(true)
+                    .detents(vec![
+                        SheetDetent::Medium,
+                        SheetDetent::Fraction(Percentage(0.85)),
+                    ])
+                    .on_open_change(move |open: &bool| {
+                        if !*open {
+                            dismiss();
+                        }
+                    })
                     .child(body)
             },
         ))
-        // 面板模式：以 NativeSheet 打开完整调试首页（对标图8）
+        // 面板模式：以 NativeSheet 打开完整调试首页（限制为 85% 高度，避免 iOS 26 满高变色）
         .child(when(
-            move || !in_sheet && panel_sheet_open.get(),
+            move || !in_sheet,
             move || {
                 let dismiss = move || panel_sheet_open.set(false);
                 let close_rc: std::rc::Rc<dyn Fn()> = std::rc::Rc::new(dismiss);
-                ui::native_sheet(false)
-                    .detents(vec![SheetDetent::Large])
-                    .on_close(dismiss)
-                    .on_cancel(dismiss)
+                ui::native_sheet()
+                    .open(panel_sheet_open)
+                    .grabber(false)
+                    .detents(vec![SheetDetent::Fraction(Percentage(0.85))])
+                    .on_open_change(move |open: &bool| panel_sheet_open.set(*open))
                     .child(debug_panel_stack(theme_state, true, Some(close_rc)))
             },
         ))

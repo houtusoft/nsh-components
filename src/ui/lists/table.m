@@ -67,6 +67,17 @@ typedef void (*NSHListEmit)(void *, const uint8_t *, size_t);
     content.secondaryText = r[@"subtitle"];
     content.textProperties.numberOfLines = 0;
     content.secondaryTextProperties.numberOfLines = 0;
+    content.secondaryTextProperties.color = UIColor.secondaryLabelColor;
+    content.secondaryTextProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    content.textToSecondaryTextVerticalPadding = 3.0;
+    if (@available(iOS 26.0, *)) {
+        // iOS 26+ 系统默认行高与边距已放宽，直接沿用系统规格。
+    } else {
+        NSDirectionalEdgeInsets margins = content.directionalLayoutMargins;
+        margins.top = MAX(margins.top, 11.0);
+        margins.bottom = MAX(margins.bottom, 11.0);
+        content.directionalLayoutMargins = margins;
+    }
     if ([r[@"symbol"] length]) content.image = [UIImage systemImageNamed:r[@"symbol"]];
     __weak typeof(self) weak = self;
     if ([kind isEqual:@"select"]) {
@@ -85,12 +96,21 @@ typedef void (*NSHListEmit)(void *, const uint8_t *, size_t);
         }] forControlEvents:UIControlEventValueChanged];
         cell.accessoryView = toggle;
     } else if ([kind isEqual:@"choose"]) {
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-        [button setTitle:[r[@"value"] stringByAppendingString:@" ﹀"] forState:UIControlStateNormal];
+        UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
+        config.title = r[@"value"];
+        config.baseForegroundColor = UIColor.secondaryLabelColor;
+        config.contentInsets = NSDirectionalEdgeInsetsMake(0, 8, 0, 0);
+        UIImageSymbolConfiguration *sym = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightMedium scale:UIImageSymbolScaleSmall];
+        config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:sym];
+        config.imagePlacement = NSDirectionalRectEdgeTrailing;
+        config.imagePadding = 5;
+        config.titleLineBreakMode = NSLineBreakByTruncatingTail;
+        UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:nil];
         button.menu = [self menu:r[@"options"] key:key kind:kind];
         button.showsMenuAsPrimaryAction = YES;
-        [button sizeToFit];
-        button.bounds = CGRectMake(0,0,MIN(button.bounds.size.width,self.tableView.bounds.size.width*0.5),44);
+        CGFloat maxW = self.tableView.bounds.size.width > 0 ? self.tableView.bounds.size.width * 0.5 : 180;
+        CGSize fit = [button sizeThatFits:CGSizeMake(maxW, 44)];
+        button.bounds = CGRectMake(0, 0, MIN(fit.width, maxW), 44);
         cell.accessoryView = button;
     } else if ([kind isEqual:@"color"]) {
         unsigned hex = [r[@"swatch"] unsignedIntValue];
@@ -165,8 +185,37 @@ typedef void (*NSHListEmit)(void *, const uint8_t *, size_t);
     if (old && ![old isEqual:target]) [self.tableView deselectRowAtIndexPath:old animated:YES];
     if (target) [self.tableView selectRowAtIndexPath:target animated:NO scrollPosition:UITableViewScrollPositionNone];
 }
+- (void)syncScrollInsets {
+    UITableView *table = self.tableView;
+    UIEdgeInsets target = UIEdgeInsetsZero;
+    if (table.contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentNever) {
+        UIEdgeInsets safe = self.view.safeAreaInsets;
+        target = UIEdgeInsetsMake(safe.top, 0, safe.bottom, 0);
+    }
+    UIEdgeInsets current = table.contentInset;
+    if (fabs(current.top - target.top) < 0.5 && fabs(current.bottom - target.bottom) < 0.5) {
+        return;
+    }
+    BOOL atTop = table.contentOffset.y <= -table.adjustedContentInset.top + 0.5;
+    table.contentInset = target;
+    table.verticalScrollIndicatorInsets = target;
+    if (atTop) {
+        CGPoint offset = table.contentOffset;
+        offset.y = -table.adjustedContentInset.top;
+        table.contentOffset = offset;
+    }
+}
+- (void)viewSafeAreaInsetsDidChange {
+    [super viewSafeAreaInsetsDidChange];
+    [self syncScrollInsets];
+}
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    [self syncScrollInsets];
+}
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
+    [self syncScrollInsets];
     if (!self.opened) return;
     self.returning = YES;
     __weak typeof(self) weak = self;
@@ -241,7 +290,39 @@ typedef void (*NSHListEmit)(void *, const uint8_t *, size_t);
 @property(nonatomic,assign) BOOL plain;
 @end
 @implementation NSHListHost
+- (UIViewController *)navigationContentController {
+    UIViewController *vc = self.controller.parentViewController;
+    while (vc && vc.parentViewController
+           && ![vc.parentViewController isKindOfClass:UINavigationController.class]
+           && ![vc.parentViewController isKindOfClass:UITabBarController.class]) {
+        vc = vc.parentViewController;
+    }
+    return (vc && vc.navigationController) ? vc : nil;
+}
+- (void)syncNavigationContentScrollView {
+    if (@available(iOS 15.0, *)) {
+        UIViewController *page = [self navigationContentController];
+        if (!page || !page.isViewLoaded) return;
+        CGRect frameInPage = [self convertRect:self.bounds toView:page.view];
+        BOOL atTop = CGRectGetHeight(frameInPage) > 0 && CGRectGetMinY(frameInPage) <= 0.5;
+        UITableView *table = self.controller.tableView;
+        if (atTop) {
+            if ([page contentScrollViewForEdge:NSDirectionalRectEdgeTop] != table) {
+                [page setContentScrollView:table forEdge:NSDirectionalRectEdgeTop];
+                [page.navigationController.navigationBar setNeedsLayout];
+            }
+        } else if ([page contentScrollViewForEdge:NSDirectionalRectEdgeTop] == table) {
+            [page setContentScrollView:nil forEdge:NSDirectionalRectEdgeTop];
+        }
+    }
+}
 - (void)unlink {
+    if (@available(iOS 15.0, *)) {
+        UIViewController *page = [self navigationContentController];
+        if (page && [page contentScrollViewForEdge:NSDirectionalRectEdgeTop] == self.controller.tableView) {
+            [page setContentScrollView:nil forEdge:NSDirectionalRectEdgeTop];
+        }
+    }
     if (self.controller.parentViewController) {
         [self.controller willMoveToParentViewController:nil];
         [self.controller.view removeFromSuperview];
@@ -252,14 +333,17 @@ typedef void (*NSHListEmit)(void *, const uint8_t *, size_t);
     if (!self.window || !self.controller.emit) return;
     UIResponder *owner = self.nextResponder;
     while (owner && ![owner isKindOfClass:UIViewController.class]) owner = owner.nextResponder;
-    if (!owner || owner == self.controller.parentViewController) return;
-    [self unlink];
-    UIViewController *page = (UIViewController *)owner;
-    [page addChildViewController:self.controller];
-    self.controller.view.frame = self.bounds;
-    self.controller.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    [self addSubview:self.controller.view];
-    [self.controller didMoveToParentViewController:page];
+    if (!owner) return;
+    if (owner != self.controller.parentViewController) {
+        [self unlink];
+        UIViewController *page = (UIViewController *)owner;
+        [page addChildViewController:self.controller];
+        self.controller.view.frame = self.bounds;
+        self.controller.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        [self addSubview:self.controller.view];
+        [self.controller didMoveToParentViewController:page];
+    }
+    [self syncNavigationContentScrollView];
 }
 - (void)didMoveToWindow {
     [super didMoveToWindow];
@@ -269,6 +353,7 @@ typedef void (*NSHListEmit)(void *, const uint8_t *, size_t);
     [super layoutSubviews];
     [self attach];
     self.controller.view.frame = self.bounds;
+    [self syncNavigationContentScrollView];
 }
 @end
 

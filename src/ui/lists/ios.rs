@@ -201,10 +201,14 @@ pub(super) fn table(
                         })
                         .unwrap_or(0x3b82f6)
                 };
-                ui::native_sheet(false)
+                ui::native_sheet()
+                    .open(true)
                     .detents(vec![SheetDetent::Medium])
-                    .on_close(move || picking_color.set(None))
-                    .on_cancel(move || picking_color.set(None))
+                    .on_open_change(move |open: &bool| {
+                        if !*open {
+                            picking_color.set(None);
+                        }
+                    })
                     .child(
                         view()
                             .flex_1()

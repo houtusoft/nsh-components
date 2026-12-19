@@ -380,18 +380,20 @@ pub(super) fn dialog() -> impl IntoElement {
                                                         .child("打开子 Sheet"),
                                                 ),
                                         )
-                                        .child(when(child_sheet, move || {
-                                            ui::native_sheet(false)
+                                        .child(
+                                            ui::native_sheet()
+                                                .open(child_sheet)
                                                 .detents(vec![SheetDetent::Medium])
-                                                .on_close(move || child_sheet.set(false))
-                                                .on_cancel(move || child_sheet.set(false))
+                                                .on_open_change(move |open: &bool| {
+                                                    child_sheet.set(*open)
+                                                })
                                                 .child(
                                                     view()
                                                         .flex_1()
                                                         .p_4()
                                                         .gap_3()
                                                         .bg(|| theme().background)
-                                                        .child(text("Dialog 中的子 Sheet"))
+                                                        .child(text("Dialog 中的子 NativeSheet"))
                                                         .child(
                                                             ui::button()
                                                                 .variant(ButtonVariant::Outline)
@@ -400,8 +402,8 @@ pub(super) fn dialog() -> impl IntoElement {
                                                                 })
                                                                 .child("关闭子 Sheet"),
                                                         ),
-                                                )
-                                        })),
+                                                ),
+                                        ),
                                 )
                                 .child(
                                     ui::dialog_footer().child(ui::dialog_close().child("完成")),
@@ -627,15 +629,12 @@ pub(super) fn progress() -> impl IntoElement {
 }
 
 pub(super) fn sheet() -> impl IntoElement {
-    let page_sheet_open = signal(false);
-    let form_sheet_open = signal(false);
-
     view()
         .gap_4()
         .child(
             section_desc(
                 "Sheet（nsh-longbridge 跨平台抽屉）",
-                "支持底部、右侧、左侧方向与下滑手势关闭。",
+                "支持顶部、底部、右侧、左侧四个方向与下滑手势关闭；如需 iOS 原生 UISheetPresentationController 并在非 iOS 自动回退通用 Sheet，请使用 NativeSheet。",
             )
             .child(
                 ui::card_content().child(
@@ -705,77 +704,28 @@ pub(super) fn sheet() -> impl IntoElement {
                                                 .child(ui::sheet_close().child("关闭")),
                                         ),
                                 ),
+                        )
+                        .child(
+                            ui::sheet()
+                                .trigger(
+                                    ui::button()
+                                        .variant(ButtonVariant::Outline)
+                                        .child("顶部 Sheet"),
+                                )
+                                .child(
+                                    ui::sheet_content()
+                                        .side(Placement::Top)
+                                        .child(
+                                            ui::sheet_header()
+                                                .child(ui::sheet_title().child("快捷通知栏")),
+                                        )
+                                        .child(
+                                            ui::sheet_footer()
+                                                .child(ui::sheet_close().child("关闭")),
+                                        ),
+                                ),
                         ),
                 ),
-            ),
-        )
-        .child(
-            section_desc(
-                "NativeSheet（iOS 原生 PageSheet / FormSheet）",
-                "iOS 上使用 UIKit UISheetPresentationController（支持 Medium/Large 档位与抓手）。",
-            )
-            .child(
-                ui::card_content()
-                    .gap_3()
-                    .child(
-                        row()
-                            .child(
-                                ui::button()
-                                    .on_press(move |_: &_| page_sheet_open.set(true))
-                                    .child("打开 iOS 原生 Sheet"),
-                            )
-                            .child(
-                                ui::button()
-                                    .variant(ButtonVariant::Outline)
-                                    .on_press(move |_: &_| form_sheet_open.set(true))
-                                    .child("打开 FormSheet"),
-                            ),
-                    )
-                    .child(when(page_sheet_open, move || {
-                        ui::native_sheet(false)
-                            .detents(vec![SheetDetent::Medium, SheetDetent::Large])
-                            .on_close(move || page_sheet_open.set(false))
-                            .on_cancel(move || page_sheet_open.set(false))
-                            .child(
-                                view()
-                                    .flex_1()
-                                    .p_4()
-                                    .gap_3()
-                                    .bg(|| theme().background)
-                                    .text_color(|| theme().foreground)
-                                    .child(text("原生 PageSheet 内容").text_size(px(18.)))
-                                    .child(note(
-                                        "可上下拖动切换 Medium / Large 档位，或直接下拉关闭。",
-                                    ))
-                                    .child(
-                                        ui::button()
-                                            .variant(ButtonVariant::Outline)
-                                            .on_press(move |_: &_| page_sheet_open.set(false))
-                                            .child("关闭"),
-                                    ),
-                            )
-                    }))
-                    .child(when(form_sheet_open, move || {
-                        ui::native_sheet(true)
-                            .on_close(move || form_sheet_open.set(false))
-                            .on_cancel(move || form_sheet_open.set(false))
-                            .child(
-                                view()
-                                    .flex_1()
-                                    .p_4()
-                                    .gap_3()
-                                    .bg(|| theme().background)
-                                    .text_color(|| theme().foreground)
-                                    .child(text("原生 FormSheet 内容").text_size(px(18.)))
-                                    .child(note("iPad / 大屏自动以居中表单样式展示。"))
-                                    .child(
-                                        ui::button()
-                                            .variant(ButtonVariant::Outline)
-                                            .on_press(move |_: &_| form_sheet_open.set(false))
-                                            .child("关闭"),
-                                    ),
-                            )
-                    })),
             ),
         )
 }

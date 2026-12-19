@@ -6,11 +6,11 @@
 - **精简并增强自有原生与扩展能力**：
   - 删除已由 `nsh-longbridge` 或 NSH 0.10 原生覆盖的重复实现（`close-button`、`tag-group`、`text`、`surface`、`pressable-feedback`、`scroll-shadow`、`input-otp`、`menubar`），净精简代码超过 4,400 行。
   - 保留并精炼 6 项专属能力：`NativeList`（新增 `ListKind::Color` / `ListRow::color` / `ListAction::Color` 与 `ColorPicker` 联动，iOS `table.m` 新增色点与 Hex 右侧配件，修复输入框硬编码宽度）、`NativeDialog`、`GlassEffect`、`ColorPicker`（改用 `nsh-longbridge` 令牌并移除 144-View 色环 hack）、`Link`、`SearchField`（`InputGroup` 预设函数）。
-  - 保留移动端原生扩展：`system_button`（含 iOS 26 `Glass` / `ProminentGlass`）、`system_switch`、`system_slider`、`native_select`（修复 `Select.m` `UITableViewCell` 复用，桌面端自动回退 `nsh-longbridge::Select`）、`native_sheet`（iOS `PageSheet`/`FormSheet`），并保留原生 Toast 扩展口子（`ui::native_toast_banner` / `nsh-components/toast`）供后续对标 Burnt，自绘 Toast 完全改用 `nsh-longbridge::Toaster`。
-- **Gallery 重构（62 项）**：首页由手写 `scroll()` 升级为原生 `nsh_base::nav_stack()` + `nav_page()`（`header_large_title(true)`，桌面端附带 `.header(...)`）+ `ui::native_list()` 分组目录，底部挂载全局 `ui::toaster()`。
+  - 保留移动端原生扩展：`system_button`（含 iOS 26 `Glass` / `ProminentGlass`）、`system_switch`、`system_slider`、`native_select`（修复 `Select.m` `UITableViewCell` 复用，桌面端自动回退 `nsh-longbridge::Select`）、独立 `NativeSheet` / `native_sheet()`（iOS 原生 `PageSheet`/`FormSheet`，非 iOS 平台自动回退通用 `nsh-longbridge::Sheet`），并保留原生 Toast 扩展口子（`ui::native_toast_banner` / `nsh-components/toast`）供后续对标 Burnt，自绘 Toast 完全改用 `nsh-longbridge::Toaster`。
+- **Gallery 重构（63 项）**：对标 `rn-ui-kit` 调试首页结构，提供「组件示例 / 组件总览 / 关于 / 主题切换 / 分区嵌套 NativeSheet / 以 NativeSheet 打开调试首页」，全部使用原生 `nav_stack` + `NativeList` + 顶部滚动边缘透明导航栏 + 全局 `ui::toaster()`。
 - **本轮验证结果**：
   - 工作区配置与格式：`python3 examples/check.py`（2 项通过）、`cargo fmt --all --check` 通过、`nsh_build --project-root examples/gallery doctor` 通过（识别 NSH 0.10.1 与两端模板 3 / 协议 2）。
-  - 单元与 Headless 集成测试：默认特性 10 项测试全部通过；开启 `gallery` 共 47 项测试全部通过（覆盖 62 项路由、桌面 `nav_stack` 进出、主题对比度、`NativeList` 推入/拒绝/编辑/`ColorPicker` 行联动、表单/弹层/菜单/原生弹窗请求等）。
+  - 单元与 Headless 集成测试：默认特性 10 项测试全部通过；开启 `gallery` 共 47 项测试全部通过（覆盖 63 项路由、桌面 `nav_stack` 与 `NativeSheet` 跨平台回退/iOS 原生通道、主题对比度、`NativeList` 推入/拒绝/编辑/`ColorPicker` 行联动、表单/弹层/菜单/原生弹窗请求等）。
   - 编译与静态分析：`--features full`、`nsh-components-example`、全工作区严格 `clippy --all-targets --all-features -- -D warnings`、iOS 模拟器目标（`aarch64-apple-ios-sim`）与 Android 目标（`aarch64-linux-android`）均零告警通过。
 - **未覆盖范围**：本轮未在 iOS 模拟器/真机、Android 真机及桌面真实窗口中启动运行态 UI，未执行签名与设备安装（`examples/gallery/platform/` 的受管脚本仍保持初始化时的 NSH 0.9.0 基准，待 `nsh_build` 后续按需升级同步）。
 

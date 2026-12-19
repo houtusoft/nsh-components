@@ -21,7 +21,7 @@ nsh-components/
 │   │   ├── display.rs         Link 轻量主题超链接
 │   │   ├── feedback.rs        GlassEffect（iOS 26 UIGlassEffect 与降级）
 │   │   └── inputs.rs          SearchField（InputGroup 预设）
-│   └── gallery/               可选的 62 项组件示例（原生 nav_stack + NativeList 首页）
+│   └── gallery/               可选的 63 项组件示例（对标 rn-ui-kit 调试首页，原生 nav_stack + NativeList + NativeSheet）
 ├── tests/                     公开 API、主题、NativeList 与 Headless 交互集成测试
 ├── examples/
 │   ├── check.py               示例配置和目录检查

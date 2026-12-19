@@ -10,9 +10,9 @@
   - `ColorPicker`：基于 `nsh_base::color_picker` 与 `nsh-longbridge` 主题令牌构建，支持与 `NativeList` 颜色行无缝联动。
   - `Link`：基于 `nsh_base::link()` 的轻量主题超链接。
   - `SearchField`：基于 `nsh-longbridge::InputGroup` 的搜索框预设函数。
-  - 移动端原生扩展：`system_button`（含 iOS 26 Glass / ProminentGlass）、`system_switch`、`system_slider`、`native_select`（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，桌面自动回退 `nsh-longbridge::Select`）、`native_sheet`（iOS `PageSheet`/`FormSheet`），以及预留用于后续对标 Burnt 的原生 Toast 接口（`native_toast_banner`）。
+  - 移动端原生扩展：`system_button`（含 iOS 26 Glass / ProminentGlass）、`system_switch`、`system_slider`、`native_select`（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，桌面自动回退 `nsh-longbridge::Select`）、`NativeSheet` / `native_sheet()`（iOS 原生 `PageSheet`/`FormSheet`，非 iOS 自动回退通用 `nsh-longbridge::Sheet`），以及预留用于后续对标 Burnt 的原生 Toast 接口（`native_toast_banner`）。
 
-启用 `gallery` 后，通过 `gallery::home()` 挂载基于 NSH 原生 `nav_stack` + `NativeList` 构建的 62 项组件目录，或用 `gallery::page("native-list")` 单独嵌入单页。主题支持 9 个预设和自定义 RGB 主色，使用 `theme::from_seed(0x2563eb).over(&base)` 保留宿主其他令牌。各平台验证情况见[进度与验收](docs/status.md)。TSX 接口留待 Rust API 稳定后统一设计。
+启用 `gallery` 后，通过 `gallery::home()` 挂载基于 NSH 原生 `nav_stack` + `NativeList` 构建的 63 项组件目录（含调试首页、组件总览、主题切换与关于页），或用 `gallery::page("native-list")` 单独嵌入单页。主题支持 9 个预设和自定义 RGB 主色，使用 `theme::from_seed(0x2563eb).over(&base)` 保留宿主其他令牌。各平台验证情况见[进度与验收](docs/status.md)。TSX 接口留待 Rust API 稳定后统一设计。
 
 ## 运行示例
 
@@ -55,7 +55,7 @@ pub fn greeting() -> impl IntoElement {
 | Cargo feature | 作用 |
 | --- | --- |
 | 默认 | 导出全部 `nsh-longbridge` 组件与移动端原生扩展，关闭示例模块 |
-| `gallery` | 编译可嵌入的 62 项组件示例目录与页面 |
+| `gallery` | 编译可嵌入的 63 项组件示例目录与页面 |
 | `full` | 开启下列 7 项上游能力，独立于 `gallery` |
 | `editor`、`rich-editor`、`term`、`plot`、`highlight`、`emoji-picker`、`math` | 按需转发至 `nsh-base` |
 

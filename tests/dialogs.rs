@@ -67,6 +67,11 @@ mod gallery_tests {
     }
 
     #[component]
+    fn NativeSheets() -> impl IntoElement {
+        gallery::page("native-sheet")
+    }
+
+    #[component]
     fn NativePage() -> impl IntoElement {
         gallery::page("native-dialog")
     }
@@ -112,10 +117,35 @@ mod gallery_tests {
         app.press("完成").unwrap();
         app.wait_for_gone("筛选条件", std::time::Duration::from_secs(2))
             .unwrap();
-        app.press("打开 iOS 原生 Sheet").unwrap();
-        app.wait_for("原生 PageSheet 内容").unwrap();
-        app.press("关闭").unwrap();
-        app.wait_for_gone("原生 PageSheet 内容", std::time::Duration::from_secs(2))
+
+        // 桌面端 / Android（无原生 Sheet）：NativeSheet 自动回退为通用 Sheet
+        for (os, idiom) in [(Os::MacOs, Idiom::Desktop), (Os::Android, Idiom::Phone)] {
+            let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<NativeSheets>());
+            cfg.environment.os = os;
+            cfg.environment.idiom = idiom;
+            cfg.viewport = Size::new(px(520.), px(1200.));
+            let mut app = Headless::start(cfg).unwrap();
+            app.first_render().unwrap();
+            app.wait_for("通用 Sheet 自动回退").unwrap();
+            app.press("打开 NativeSheet").unwrap();
+            app.wait_for("原生 PageSheet 内容").unwrap();
+            app.press("关闭").unwrap();
+            app.wait_for_gone("原生 PageSheet 内容", std::time::Duration::from_secs(2))
+                .unwrap();
+        }
+
+        // iOS：NativeSheet 走系统原生 PageSheet 模态通道
+        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<NativeSheets>());
+        cfg.environment.os = Os::Ios;
+        cfg.environment.idiom = Idiom::Phone;
+        cfg.viewport = Size::new(px(420.), px(1200.));
+        let mut ios = Headless::start(cfg).unwrap();
+        ios.first_render().unwrap();
+        ios.wait_for("iOS 原生 Sheet").unwrap();
+        ios.press("打开 NativeSheet").unwrap();
+        ios.wait_for("原生 PageSheet 内容").unwrap();
+        ios.press("关闭").unwrap();
+        ios.wait_for_gone("原生 PageSheet 内容", std::time::Duration::from_secs(2))
             .unwrap();
     }
 

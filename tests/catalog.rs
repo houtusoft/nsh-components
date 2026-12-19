@@ -15,11 +15,12 @@ fn distinct_routes() {
         .iter()
         .map(|e| e.0)
         .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(keys.len(), 62);
-    assert_eq!(gallery::CATALOG.len(), 62);
+    assert_eq!(keys.len(), 63);
+    assert_eq!(gallery::CATALOG.len(), 63);
     for required in [
         "native-list",
         "native-dialog",
+        "native-sheet",
         "glass-effect",
         "color-picker",
         "link",
@@ -81,7 +82,7 @@ fn desktop_header_round_trip() {
 
     // 进入其他调试分区与主题切换
     for (entry, expected) in [
-        ("组件总览", "Button 操作按钮"),
+        ("组件总览", "原生与核心扩展"),
         ("关于", "运行环境"),
         ("主题切换", "主题模式"),
     ] {
