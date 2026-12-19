@@ -1,6 +1,6 @@
 {
   "name": "nsh-components-example",
-  "id": "com.luoluoqixi.nshcomponents.example",
+  "id": "com.houtusoft.nshcomponents.example",
   "version": "0.1.0",
   "build": 1,
   "rust": ".",

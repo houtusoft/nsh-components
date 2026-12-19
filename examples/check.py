@@ -25,7 +25,7 @@ class ExampleTests(unittest.TestCase):
         self.assertEqual(config["name"], pkg["name"])
         self.assertEqual(config["rust"], ".")
         self.assertEqual(config["root"], "App")
-        self.assertEqual(config["id"], "com.luoluoqixi.nshcomponents.example")
+        self.assertEqual(config["id"], "com.houtusoft.nshcomponents.example")
         deps = [d for d in pkg["dependencies"] if d["name"] == "nsh-components"]
         self.assertEqual(len(deps), 1)
         self.assertEqual(Path(deps[0]["path"]), ROOT)

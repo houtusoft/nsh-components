@@ -18,12 +18,12 @@
 
 [Gallery 示例应用](examples/gallery/src/lib.rs) 使用自有 Xcode 和 Gradle 工程，通过相对路径依赖主库，启用 `gallery` 和 `full`。可嵌入的[示例页面](src/gallery/mod.rs) 随主库发布，应用及原生工程只保留在仓库内。
 
-准备 Rust nightly、NSH CLI 0.10.1、支持模板 3 和 native 协议 2 的 [nsh_build](https://github.com/luoluoqixi/nsh_build) 及平台 SDK。在仓库根目录检查环境，再选择目标平台运行：
+准备 Rust nightly、NSH CLI 0.10.1、支持模板 3 和 native 协议 2 的 [nsh-build](https://github.com/houtusoft/nsh-build) 及平台 SDK。在仓库根目录检查环境，再选择目标平台运行：
 
 ```sh
-nsh_build --project-root examples/gallery doctor
-nsh_build --project-root examples/gallery dev ios
-nsh_build --project-root examples/gallery dev android
+nsh-build --project-root examples/gallery doctor
+nsh-build --project-root examples/gallery dev ios
+nsh-build --project-root examples/gallery dev android
 ```
 
 在列表中选择设备，确认后会编译、安装并启动 Debug 应用。按 `q` 取消。iPhone 真机可在 `examples/gallery/platform/ios/Local.xcconfig` 中设置 `DEVELOPMENT_TEAM = 你的团队ID`，该文件由 Git 忽略。签名与桌面运行方式见[开发指南](docs/development.md)。

@@ -214,7 +214,7 @@
 					"-framework",
 					UserNotifications,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.luoluoqixi.nshcomponents.example.nshdebug;
+				PRODUCT_BUNDLE_IDENTIFIER = com.houtusoft.nshcomponents.example.nshdebug;
 				APP_DISPLAY_NAME = "nsh-components Dev";
 				PRODUCT_NAME = "nsh-components-example";
 				SDKROOT = iphoneos;
@@ -277,7 +277,7 @@
 					"-framework",
 					UserNotifications,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.luoluoqixi.nshcomponents.example;
+				PRODUCT_BUNDLE_IDENTIFIER = com.houtusoft.nshcomponents.example;
 				APP_DISPLAY_NAME = "nsh-components";
 				PRODUCT_NAME = "nsh-components-example";
 				SDKROOT = iphoneos;

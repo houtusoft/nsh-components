@@ -8,7 +8,7 @@ name = "nsh-components"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/luoluoqixi/nsh-components"
+repository = "https://github.com/houtusoft/nsh-components"
 description = "基于 NSH 的跨平台 Rust 组件库和可嵌入示例"
 readme = "README.md"
 include = ["/src/**", "/tests/**", "/LICENSE", "/README.md", "/native/**", "/build.rs"]
@@ -56,4 +56,4 @@ cc = "1"
 
 [patch.crates-io]
 # 规避 iOS 18 真机交互返回大标题导航栏异常（longbridge/nsh#6855），待上游修复发版后移除。
-nsh-platform-ios = { git = "https://github.com/luoluoqixi/nsh.git", branch = "patch/v0.10.1-ios18-nav" }
+nsh-platform-ios = { git = "https://github.com/houtusoft/nsh.git", branch = "patch/v0.10.1-ios18-nav" }

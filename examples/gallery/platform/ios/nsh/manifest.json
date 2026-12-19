@@ -6,9 +6,9 @@
     "ios.entitlements"
   ],
   "managedFiles": {
-    "nsh/build.sh": "e91e0fd26e24d485beb53d5f87c4ce0ced016774b7f0949a88352a114f15d678"
+    "nsh/build.sh": "195bda7392a1a9dc088e1d0a15afc8b13dcc9b67b9feb74e6caa876ba1017e16"
   },
   "nativeProtocol": 2,
-  "nshVersion": "0.9.0",
+  "nshVersion": "0.10.1",
   "templateVersion": 3
 }

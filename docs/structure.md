@@ -25,7 +25,7 @@ nsh-components/
 ├── tests/                     公开 API、主题、NativeList 与 Headless 交互集成测试
 ├── examples/
 │   ├── check.py               示例配置和目录检查
-│   └── gallery/               自有原生工程，使用 nsh_build
+│   └── gallery/               自有原生工程，使用 nsh-build
 │       ├── Cargo.toml         path = "../.."，启用 gallery 和 full
 │       ├── nsh.json           应用标识与 Rust 根组件
 │       ├── src/lib.rs         应用注册、窗口与内容挂载
@@ -56,7 +56,7 @@ Gallery 示例应用或业务应用
 
 `examples/gallery/` 是唯一的 NSH 示例应用，负责创建窗口并挂载主库 `src/gallery/` 提供的 `gallery::home()`。业务应用可独立启用 `gallery`，无需依赖示例应用。
 
-`examples/gallery/platform/` 由 `nsh_build` 初始化，作为示例应用源码维护。应用 ID、签名、权限、部署版本和构建号由原生工程管理。调整应用标识时同时核对 `nsh.json` 和两个工程。两端的 `nsh/manifest.json` 记录模板协议和受管脚本摘要，升级时通过工具校验。保留 Gradle Wrapper 及脚本的执行权限。
+`examples/gallery/platform/` 由 `nsh-build` 初始化，作为示例应用源码维护。应用 ID、签名、权限、部署版本和构建号由原生工程管理。调整应用标识时同时核对 `nsh.json` 和两个工程。两端的 `nsh/manifest.json` 记录模板协议和受管脚本摘要，升级时通过工具校验。保留 Gradle Wrapper 及脚本的执行权限。
 
 示例应用的 `.nsh/`、`target/`、`dist/` 和 Android 的 build 目录都可重新生成。两个原生工程、IDE 配置和示例应用不进入主库发布包。业务宿主只需按自身流程构建。
 

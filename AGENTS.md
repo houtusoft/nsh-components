@@ -14,7 +14,7 @@
 - 根包是唯一可发布库。示例应用使用相对路径，从主包公开 API 访问组件。组件代码不能依赖 examples 下的应用、gallery、LonaNote 或其他本地业务仓库。
 - Rust 优先，使用 NSH Builder、事件和响应式状态。简单样式保留上游类型，复杂组件才增加额外 API。保留 base 和 core 入口。沿用 NSH Tokens，禁止强制主题 Provider 或挂载时重置宿主主题。
 - gallery 默认关闭，示例依赖和资源一并按条件隔离。full 不隐含 gallery。增加新组件时同步维护示例、平台说明和测试。TSX 接口在 Rust 组件和回归测试稳定后统一设计，默认构建保持纯 Rust 使用路径。
-- 唯一示例应用位于 `examples/gallery`，通过主库的 `src/gallery` 展示页面。使用 `nsh_build --project-root examples/gallery`，维护 `examples/gallery/platform` 下的 Xcode 与 Gradle 工程，不重复初始化，不手改受管脚本及其校验清单。仅验证构建时避免向设备安装应用。构建与签名步骤见开发指南。
+- 唯一示例应用位于 `examples/gallery`，通过主库的 `src/gallery` 展示页面。使用 `nsh-build --project-root examples/gallery`，维护 `examples/gallery/platform` 下的 Xcode 与 Gradle 工程，不重复初始化，不手改受管脚本及其校验清单。仅验证构建时避免向设备安装应用。构建与签名步骤见开发指南。
 - 原生适配按编译目标隔离。iOS 优先 objc2，复杂 UIKit 允许由 Cargo 静态编译 Objective-C。Android 优先 JNI。保证主线程、挂载与释放、窗口归属、稳定 ID 和事件生命周期正确。禁止用共享渲染冒充原生效果。新增打包需求优先查官方 package.metadata.nsh。
 - 代码注释、说明文档和审查反馈使用中文，保留技术术语与 API 原名。对外能力、依赖和验证方式有变化时同步更新文档和[进度与验收](docs/status.md)。
 

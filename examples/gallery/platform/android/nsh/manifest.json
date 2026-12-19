@@ -7,9 +7,9 @@
     "android.manifestPlaceholders"
   ],
   "managedFiles": {
-    "nsh/mobile.gradle": "10662e9499aae2f7aa084a011cca388864ddb8c25fdc61667e055ce32f56fbde"
+    "nsh/mobile.gradle": "6619e7c03491356f87acef122f91b1ef88d18bc02ca7eaadcf945e4946674c16"
   },
   "nativeProtocol": 2,
-  "nshVersion": "0.9.0",
+  "nshVersion": "0.10.1",
   "templateVersion": 3
 }
