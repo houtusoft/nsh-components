@@ -32,6 +32,7 @@ nsh_build --project-root examples/gallery dev ios
 - 用方向键选择真机或模拟器，回车确认后构建、安装并启动 Debug 应用，默认跟随日志。按 Esc 或 q 取消。只需启动可追加 `--no-logs`。
 - 真机需要在 Xcode 中完成配对，按系统要求打开开发者模式，准备 Debug 标识 `com.luoluoqixi.nshcomponents.example.nshdebug` 的签名和描述文件。可通过本机环境变量 `NSH_IOS_TEAM` 指定团队，或在已忽略的 `examples/gallery/platform/ios/Local.xcconfig` 中写入 `DEVELOPMENT_TEAM = 你的团队ID`。不要把本地团队信息写入共享工程。
 - 从 Xcode 打开 `examples/gallery/platform/ios/nsh-components-example.xcodeproj`，使用同名 Scheme。真机架构的无签名构建仅验证编译和链接，无法验证安装、启动、手势和系统外观。
+- **临时补丁说明**：为规避 iOS 18 真机交互侧滑返回时大标题导航栏异常（[longbridge/nsh#6855](https://github.com/longbridge/nsh/issues/6855)），根 [Cargo.toml](../Cargo.toml) 通过 `[patch.crates-io]` 将 `nsh-platform-ios` 指向 `https://github.com/luoluoqixi/nsh.git` 的 `patch/v0.10.1-ios18-nav` 分支。由于 Cargo 仅在顶层工作区根 `Cargo.toml` 生效 `[patch.crates-io]`，外部消费应用（如 LonaNote）若在 iOS 18 真机上需要同样修复，需在其根 `Cargo.toml` 复用同一条补丁；待上游修复发版后一并移除。
 
 ### Android
 
