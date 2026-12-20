@@ -63,8 +63,23 @@ fn test_saving() {
 fn test_glass_effect_controls() {
     let mut a = render::<Glass>();
     a.press("text:Clear").unwrap();
+    a.wait_for("text:当前配置：Clear · 可交互 · 无 tint · 24pt")
+        .unwrap();
+    a.press("text:着色").unwrap();
+    a.press("text:海洋蓝").unwrap();
+    a.wait_for("text:当前配置：Clear · 可交互 · 海洋蓝 · 24pt")
+        .unwrap();
+    a.press("text:形状").unwrap();
+    a.press("text:胶囊").unwrap();
+    a.wait_for("text:当前配置：Clear · 可交互 · 海洋蓝 · 胶囊")
+        .unwrap();
     a.press("text:播放").unwrap();
     assert_eq!(a.screen().count("text:暂停").unwrap(), 1);
     a.press("text:收藏").unwrap();
     a.wait_for("text:最近操作：已收藏").unwrap();
+    a.press("text:顶栏").unwrap();
+    a.wait_for("text:顶部控制栏").unwrap();
+    a.press("text:隐藏").unwrap();
+    assert_eq!(a.screen().count("text:顶部控制栏").unwrap(), 0);
+    assert_eq!(a.screen().count("text:悬浮控制栏").unwrap(), 0);
 }
