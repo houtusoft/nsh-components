@@ -129,6 +129,12 @@ pub(super) fn table(
                     "id": s.id,
                     "title": s.title,
                     "footer": s.footer,
+                    "headerMenu": s.header_menu.as_ref().map(|menu| json!({
+                        "title": menu.title,
+                        "items": menu.items,
+                        "selected": menu.selected,
+                        "disabled": m.disabled,
+                    })),
                     "rows": rows,
                 })
             })
@@ -150,6 +156,10 @@ pub(super) fn table(
             "color" => {
                 picking_color.set(Some(id.to_owned()));
                 return;
+            }
+            "headerMenu" => {
+                let Some(value) = v[2].as_str() else { return };
+                send(id, ListAction::HeaderMenu(value.into()));
             }
             "press" => send(id, ListAction::Press),
             "open" => send(id, ListAction::Open),

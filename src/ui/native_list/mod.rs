@@ -11,7 +11,7 @@ mod ios;
 #[cfg(target_os = "ios")]
 pub(crate) use ios::register_ios;
 
-/// 列表行动作事件。
+/// 列表事件。仅 HeaderMenu 回调使用分组 ID，其余事件使用行 ID。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ListAction {
     Press,
@@ -21,6 +21,7 @@ pub enum ListAction {
     Choose(String),
     Color(u32),
     Menu(String),
+    HeaderMenu(String),
     Input(String),
 }
 
@@ -133,12 +134,21 @@ impl ListRow {
     menu_builder!();
 }
 
+/// 分组标题尾部的单选菜单。选中值由调用方更新。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListHeaderMenu {
+    pub title: String,
+    pub items: Vec<String>,
+    pub selected: String,
+}
+
 /// 分组模型。
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ListSection {
     pub id: String,
     pub title: String,
     pub footer: String,
+    pub header_menu: Option<ListHeaderMenu>,
     pub rows: Vec<ListRow>,
     pub menu: Option<Vec<String>>,
 }
@@ -154,6 +164,16 @@ impl ListSection {
 
     pub fn row(mut self, r: ListRow) -> Self {
         self.rows.push(r);
+        self
+    }
+
+    /// 设置标题右侧的菜单，独立于行长按菜单。选项为空时不显示。
+    pub fn header_menu(mut self, title: &str, items: &[&str], selected: &str) -> Self {
+        self.header_menu = (!items.is_empty()).then(|| ListHeaderMenu {
+            title: title.into(),
+            items: labels(items),
+            selected: selected.into(),
+        });
         self
     }
 
@@ -228,6 +248,15 @@ impl ListModel {
     }
 
     pub fn accepts(&self, id: &str, a: &ListAction) -> bool {
+        if let ListAction::HeaderMenu(value) = a {
+            return !self.disabled
+                && self
+                    .sections
+                    .iter()
+                    .find(|s| s.id == id)
+                    .and_then(|s| s.header_menu.as_ref())
+                    .is_some_and(|menu| menu.items.contains(value));
+        }
         let Some((s, r)) = self.find(id) else {
             return false;
         };
@@ -555,14 +584,42 @@ pub fn native_list(
                     }
                     card = card.child(content);
                 }
-                if !s.title.is_empty() {
-                    body = body.child(
-                        text(s.title.clone())
-                            .px_1()
-                            .text_size(px(12.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(|| theme().muted_foreground),
-                    );
+                if !s.title.is_empty() || s.header_menu.is_some() {
+                    let title = text(s.title.clone())
+                        .flex_1()
+                        .min_w(px(0.))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(|| theme().muted_foreground);
+                    let mut header = view().flex_row().items_center().px_1().child(title);
+                    if let Some(menu) = &s.header_menu {
+                        let id = s.id.clone();
+                        let mut group = ui::dropdown_menu_radio_group()
+                            .value(Some(SharedString::from(menu.selected.clone())))
+                            .on_change(move |item: &SharedString| {
+                                send(&id, ListAction::HeaderMenu(item.to_string()));
+                            });
+                        for item in &menu.items {
+                            group = group.child(
+                                ui::dropdown_menu_radio_item()
+                                    .value(item.clone())
+                                    .child(item.clone()),
+                            );
+                        }
+                        header = header.child(
+                            ui::dropdown_menu()
+                                .trigger(
+                                    ui::button()
+                                        .variant(ui::ButtonVariant::Ghost)
+                                        .size(ui::Size::Sm)
+                                        .disabled(m.disabled)
+                                        .icon_end(ui::IconName::ChevronsUpDown)
+                                        .child(menu.title.clone()),
+                                )
+                                .child(group),
+                        );
+                    }
+                    body = body.child(header);
                 }
                 body = body.child(card);
                 if !s.footer.is_empty() {

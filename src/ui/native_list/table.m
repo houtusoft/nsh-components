@@ -6,10 +6,52 @@ typedef void (*NSHListEmit)(void *, const uint8_t *, size_t);
 @end
 @implementation NSHListData
 - (NSString *)tableView:(UITableView *)table titleForHeaderInSection:(NSInteger)section {
-    return self.groups[self.snapshot.sectionIdentifiers[section]][@"title"];
+    NSDictionary *group = self.groups[self.snapshot.sectionIdentifiers[section]];
+    return [group[@"headerMenu"] isKindOfClass:NSDictionary.class] ? nil : group[@"title"];
 }
 - (NSString *)tableView:(UITableView *)table titleForFooterInSection:(NSInteger)section {
     return self.groups[self.snapshot.sectionIdentifiers[section]][@"footer"];
+}
+@end
+
+// 单独的复用标识，普通标题仍由 UITableView 按系统样式渲染。
+@interface NSHListMenuHeader : UITableViewHeaderFooterView
+@property(nonatomic,strong) UILabel *heading;
+@property(nonatomic,strong) UIButton *button;
+@end
+@implementation NSHListMenuHeader
+- (instancetype)initWithReuseIdentifier:(NSString *)identifier {
+    if (!(self = [super initWithReuseIdentifier:identifier])) return nil;
+    _heading = [UILabel new];
+    _heading.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
+    _heading.adjustsFontForContentSizeCategory = YES;
+    _heading.textColor = UIColor.secondaryLabelColor;
+    _heading.accessibilityTraits |= UIAccessibilityTraitHeader;
+    [_heading setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
+    config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:
+        [UIImageSymbolConfiguration configurationWithTextStyle:UIFontTextStyleCaption2]];
+    config.imagePadding = 4;
+    config.imagePlacement = NSDirectionalRectEdgeTrailing;
+    config.contentInsets = NSDirectionalEdgeInsetsZero;
+    config.titleLineBreakMode = NSLineBreakByTruncatingTail;
+    _button = [UIButton buttonWithConfiguration:config primaryAction:nil];
+    _button.showsMenuAsPrimaryAction = YES;
+    _heading.translatesAutoresizingMaskIntoConstraints = _button.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.contentView addSubview:_heading];
+    [self.contentView addSubview:_button];
+    UILayoutGuide *guide = self.contentView.layoutMarginsGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [_heading.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor],
+        [_heading.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor],
+        [_heading.trailingAnchor constraintLessThanOrEqualToAnchor:_button.leadingAnchor constant:-8],
+        [_button.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor],
+        [_button.widthAnchor constraintLessThanOrEqualToAnchor:guide.widthAnchor multiplier:0.6],
+        [_button.topAnchor constraintEqualToAnchor:self.contentView.topAnchor],
+        [_button.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor],
+        [_button.heightAnchor constraintGreaterThanOrEqualToConstant:44],
+    ]];
+    return self;
 }
 @end
 
@@ -23,7 +65,12 @@ typedef void (*NSHListEmit)(void *, const uint8_t *, size_t);
 @end
 @implementation NSHListController
 - (void)send:(NSString *)key kind:(NSString *)kind value:(id)value {
-    if (!self.emit || !key || !self.rows[key] || [self.rows[key][@"disabled"] boolValue]) return;
+    if (!self.emit || !key) return;
+    if ([kind isEqual:@"headerMenu"]) {
+        NSDictionary *menu = self.source.groups[key][@"headerMenu"];
+        if (![menu isKindOfClass:NSDictionary.class] || [menu[@"disabled"] boolValue] ||
+            ![menu[@"items"] containsObject:value]) return;
+    } else if (!self.rows[key] || [self.rows[key][@"disabled"] boolValue]) return;
     NSData *data = [NSJSONSerialization dataWithJSONObject:@[key,kind,value] options:0 error:nil];
     if (data) self.emit(self.context,data.bytes,data.length);
 }
@@ -33,14 +80,35 @@ typedef void (*NSHListEmit)(void *, const uint8_t *, size_t);
 - (UIMenu *)menu:(NSArray *)items key:(NSString *)key kind:(NSString *)kind {
     NSMutableArray *actions = [NSMutableArray array];
     __weak typeof(self) weak = self;
+    NSString *selected = nil;
+    if ([kind isEqual:@"choose"]) selected = self.rows[key][@"value"];
+    if ([kind isEqual:@"headerMenu"]) selected = self.source.groups[key][@"headerMenu"][@"selected"];
     for (NSString *title in items) {
         UIAction *action = [UIAction actionWithTitle:title image:nil identifier:nil handler:^(__unused UIAction *a){
             [weak send:key kind:kind value:title];
         }];
-        if ([kind isEqual:@"choose"] && [title isEqual:self.rows[key][@"value"]]) action.state = UIMenuElementStateOn;
+        if ([title isEqual:selected]) action.state = UIMenuElementStateOn;
         [actions addObject:action];
     }
     return [UIMenu menuWithChildren:actions];
+}
+- (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
+    NSString *key = self.source.snapshot.sectionIdentifiers[section];
+    NSDictionary *group = self.source.groups[key];
+    NSDictionary *menu = group[@"headerMenu"];
+    if (![menu isKindOfClass:NSDictionary.class]) return nil;
+    NSHListMenuHeader *header = (NSHListMenuHeader *)[table dequeueReusableHeaderFooterViewWithIdentifier:@"menuHeader"];
+    if (!header) header = [[NSHListMenuHeader alloc] initWithReuseIdentifier:@"menuHeader"];
+    header.heading.text = group[@"title"];
+    UIButtonConfiguration *config = header.button.configuration;
+    config.attributedTitle = [[NSAttributedString alloc] initWithString:menu[@"title"] attributes:@{
+        NSFontAttributeName: [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline]
+    }];
+    header.button.configuration = config;
+    header.button.enabled = ![menu[@"disabled"] boolValue];
+    header.button.accessibilityValue = menu[@"selected"];
+    header.button.menu = [self menu:menu[@"items"] key:key kind:@"headerMenu"];
+    return header;
 }
 - (UIContextMenuConfiguration *)tableView:(UITableView *)table contextMenuConfigurationForRowAtIndexPath:(NSIndexPath *)path point:(CGPoint)point {
     NSString *key = [self.source itemIdentifierForIndexPath:path];
@@ -243,7 +311,9 @@ typedef void (*NSHListEmit)(void *, const uint8_t *, size_t);
     NSString *key = [self.source itemIdentifierForIndexPath:path];
     NSDictionary *r = self.rows[key];
     if (![r[@"kind"] isEqual:@"open"]) [table deselectRowAtIndexPath:path animated:YES];
-    [self send:key kind:r[@"kind"] value:@(![r[@"checked"] boolValue])];
+    // 逻辑取反的结果是 int，直接装箱会把 JSON 布尔值变成数字。
+    BOOL nextChecked = ![r[@"checked"] boolValue];
+    [self send:key kind:r[@"kind"] value:@(nextChecked)];
 }
 - (void)update:(NSDictionary *)model {
     self.overrideUserInterfaceStyle = [model[@"dark"] boolValue] ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
@@ -258,12 +328,16 @@ typedef void (*NSHListEmit)(void *, const uint8_t *, size_t);
         NSString *section = group[@"id"];
         groups[section] = group;
         [snapshot appendSectionsWithIdentifiers:@[section]];
+        NSDictionary *previous = self.source.groups[section];
+        BOOL refreshHeader = previous && (![previous[@"headerMenu"] isEqual:group[@"headerMenu"]] ||
+                                            ![previous[@"title"] isEqual:group[@"title"]]);
+        if (refreshHeader) [snapshot reloadSectionsWithIdentifiers:@[section]];
         for (NSDictionary *r in group[@"rows"]) {
             NSString *key = r[@"id"];
             rows[key] = r;
             [snapshot appendItemsWithIdentifiers:@[key] intoSectionWithIdentifier:section];
             NSIndexPath *path = [self.source indexPathForItemIdentifier:key];
-            if (!path) continue;
+            if (!path || refreshHeader) continue;
             UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:path];
             UIView *control = cell.accessoryView;
             if (control.isFirstResponder && [r[@"kind"] isEqual:self.rows[key][@"kind"]] && ![r[@"disabled"] boolValue]) {

@@ -4,7 +4,7 @@
 
 - **样式与动效底座**：完整接入 `nsh-longbridge` 的全部 56 个标准组件（`Button`、`Dialog`、`Sheet`、`Select`、`DataTable`、`Command`、`Tree`、`Toaster`、`ResizablePanelGroup`、`Stepper` 等），沿用其语义令牌、交互动效与设计规范，不重复造轮子。
 - **核心原生与扩展能力**：在 `nsh-longbridge` 之外提供 6 项专属组件/预设，以及移动端原生控件扩展：
-  - `NativeList`：iOS `UITableViewController` 分组列表（支持导航高亮联动、编辑多选、上下文菜单、Switch/Picker/Input 与 **ColorPicker 颜色行**），Android/桌面使用遵循 `nsh-longbridge` 风格的分段分组实现。
+  - `NativeList`：iOS `UITableViewController` 分组列表（支持分组标题菜单、导航高亮联动、编辑多选、上下文菜单、Switch/Picker/Input 与 **ColorPicker 颜色行**），Android/桌面使用遵循 `nsh-longbridge` 风格的分段分组实现。
   - `NativeDialog`：直接暴露 NSH 底层 `nsh_base::alert_dialog()`（iOS `UIAlertController` / Android `AlertDialog` 与 ActionSheet）。
   - `GlassEffect`：封装 iOS 26 液态玻璃（`UIGlassEffect`）能力检测与低版本卡片降级。
   - `ColorPicker`：基于 `nsh_base::color_picker` 与 `nsh-longbridge` 主题令牌构建，支持与 `NativeList` 颜色行无缝联动。
@@ -71,6 +71,21 @@ pub fn App() -> impl IntoElement {
     })
 }
 ```
+
+### NativeList 分组标题菜单
+
+`ListSection::header_menu` 在标题右侧显示单选菜单。iOS 原生列表使用 UIKit 的 `UIButton` 和 `UIMenu`，共享列表使用 `DropdownMenu`。分组的 `.menu()` 仍用于行长按菜单，两者可以同时设置。
+
+```rust
+use nsh_components::ui::{ListRow, ListSection};
+
+let workspace = ListSection::new("workspace", "工作区")
+    .header_menu("排序方式", &["默认顺序", "成员优先"], "默认顺序")
+    .row(ListRow::new("nav", "导航").navigation())
+    .row(ListRow::new("members", "成员").navigation());
+```
+
+选择后，`native_list` 的回调收到分组 ID 和 `ListAction::HeaderMenu(选项文本)`。调用方更新该分组的 `header_menu.selected` 和行顺序。行 ID 保持不变，编辑选中状态随行保留。空选项列表隐藏菜单，禁用列表时菜单也会禁用。当前支持单选菜单，尚不支持在原生表头嵌入任意 NSH 视图。
 
 | Cargo feature | 作用 |
 | --- | --- |

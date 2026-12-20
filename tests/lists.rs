@@ -67,6 +67,23 @@ fn menu_overrides_and_stale_events() {
     assert!(!m.accepts("nav", &ListAction::Open));
 }
 
+#[test]
+fn header_menu_uses_section_identity_and_current_options() {
+    let mut m = workspace();
+    m.sections
+        .push(ListSection::new("nav", "与行同名").header_menu("排序", &["默认", "倒序"], "默认"));
+    let sort = ListAction::HeaderMenu("倒序".into());
+    assert!(m.accepts("nav", &sort));
+    assert!(!m.accepts("workspace", &sort));
+    assert!(!m.accepts("nav", &ListAction::Menu("倒序".into())));
+    assert!(!m.accepts("nav", &ListAction::HeaderMenu("未知".into())));
+    m.disabled = true;
+    assert!(!m.accepts("nav", &sort));
+    m.disabled = false;
+    m.sections.pop();
+    assert!(!m.accepts("nav", &sort));
+}
+
 #[cfg(feature = "gallery")]
 mod gallery_test {
     use nsh_components::{core::prelude::*, gallery};
@@ -79,26 +96,53 @@ mod gallery_test {
     }
 
     #[test]
+    fn section_sort_reorders_navigation_rows() {
+        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<ListsPage>());
+        cfg.environment.os = nsh_core::platform::Os::MacOs;
+        cfg.environment.idiom = nsh_core::platform::Idiom::Desktop;
+        cfg.viewport = nsh_core::Size::new(px(390.), px(900.));
+        let mut app = Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        app.press("text:排序方式").unwrap();
+        app.press("text:成员优先").unwrap();
+        let texts = app.screen().texts();
+        let position = |label| texts.iter().position(|&t| t == label).unwrap();
+        assert!(position("成员") < position("导航"));
+        app.press("text:成员").unwrap();
+        app.wait_for("text:工作区成员").unwrap();
+    }
+
+    #[test]
     fn push_return_reject_edit_and_color_row() {
         let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<ListsPage>());
+        cfg.environment.os = nsh_core::platform::Os::MacOs;
+        cfg.environment.idiom = nsh_core::platform::Idiom::Desktop;
         cfg.viewport = nsh_core::Size::new(px(420.), px(1600.));
         let mut app = Headless::start(cfg).unwrap();
         app.first_render().unwrap();
         app.press("text:导航").unwrap();
-        app.wait_for("text:返回列表").unwrap();
-        app.press("text:返回列表").unwrap();
+        app.wait_for("text:工作区详情").unwrap();
+        app.press("text:返回").unwrap();
+        app.press("text:选项").unwrap();
         app.press("text:拒绝导航").unwrap();
         app.press("text:详情").unwrap();
         app.wait_for("text:最近动作：已拒绝导航").unwrap();
-        // ColorPicker row integration
+        // 颜色行与取色面板联动
         app.press("text:#2563eb").unwrap();
         app.wait_for("label:#ef4444").unwrap();
         app.press("label:#ef4444").unwrap();
         app.wait_for("text:最近动作：强调色 · #ef4444").unwrap();
         app.press_key("escape").unwrap();
-        // Edit mode multi-selection
-        app.press("text:编辑模式 (0)").unwrap();
+        // 编辑多选与取消选择
+        app.press("text:编辑").unwrap();
         app.press("text:成员").unwrap();
-        app.wait_for("text:编辑模式 (1)").unwrap();
+        app.wait_for("text:已选 1 项").unwrap();
+        app.press("text:导航").unwrap();
+        app.wait_for("text:已选 2 项").unwrap();
+        app.press("text:成员").unwrap();
+        app.wait_for("text:已选 1 项").unwrap();
+        app.press("text:完成").unwrap();
+        app.press("text:编辑").unwrap();
+        app.wait_for("text:已选 0 项").unwrap();
     }
 }

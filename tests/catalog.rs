@@ -75,6 +75,13 @@ fn desktop_header_round_trip() {
     for title in ["NativeList", "Button", "Checkbox"] {
         app.press(&format!("text:{title}")).unwrap();
         app.wait_for("text:返回").unwrap();
+        if title == "NativeList" {
+            app.press("text:导航").unwrap();
+            app.wait_for("text:工作区详情").unwrap();
+            assert!(!app.screen().shows("返回列表"));
+            app.press("text:返回").unwrap();
+            app.wait_for("text:成员").unwrap();
+        }
         app.press("text:返回").unwrap();
         app.wait_for("text:NativeList").unwrap();
     }

@@ -1,3 +1,4 @@
+use crate::gallery::{desktop_nav_header, page_bg};
 use crate::theme::theme;
 use crate::ui::{self, ListAction, ListModel, ListRow as Row, ListSection as Section};
 use nsh_core::prelude::*;
@@ -29,6 +30,11 @@ fn initial_list_model() -> ListModel {
         )
         .section(
             Section::new("workspace", "工作区")
+                .header_menu(
+                    "排序方式",
+                    &["默认顺序", "成员优先", "详情优先"],
+                    "默认顺序",
+                )
                 .menu(&["工作区菜单"])
                 .footer("导航行在 iOS 上跟随 UIKit 转场淡出或恢复选中高亮。")
                 .row(
@@ -79,17 +85,41 @@ fn initial_list_model() -> ListModel {
 }
 
 pub fn render() -> impl IntoElement {
+    let root = nsh_base::nav_page().key("list").header_visible(false);
+    nsh_base::nav_stack().flex_1().children(screens(root))
+}
+
+pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyElement> {
     let model = signal(initial_list_model());
     let basic = signal(!cfg!(target_os = "ios"));
     let reject = signal(false);
-    let last = signal("尚未点击".to_string());
+    let last = signal(String::new());
 
     let handle = move |id: &str, a: ListAction| {
         model.update(|m| {
-            let Some(title) = m.row_mut(id).map(|r| r.title.clone()) else {
-                return;
-            };
+            let title = m.row_mut(id).map(|r| r.title.clone()).unwrap_or_default();
             match a {
+                ListAction::HeaderMenu(order) => {
+                    let Some(section) = m.sections.iter_mut().find(|s| s.id == id) else {
+                        return;
+                    };
+                    let Some(menu) = &mut section.header_menu else {
+                        return;
+                    };
+                    let priority = match order.as_str() {
+                        "成员优先" => ["members", "nav", "detail"],
+                        "详情优先" => ["detail", "nav", "members"],
+                        _ => ["nav", "detail", "members"],
+                    };
+                    section.rows.sort_by_key(|r| {
+                        priority
+                            .iter()
+                            .position(|&key| key == r.id)
+                            .unwrap_or(priority.len())
+                    });
+                    last.set(format!("工作区 · {order}"));
+                    menu.selected = order;
+                }
                 ListAction::Open => {
                     if reject.get() {
                         last.set("已拒绝导航".into());
@@ -99,6 +129,7 @@ pub fn render() -> impl IntoElement {
                     }
                 }
                 ListAction::Select(v) => {
+                    last.set(format!("{}{title}", if v { "选中" } else { "取消选中" }));
                     if v {
                         m.selected.insert(id.into());
                     } else {
@@ -119,6 +150,7 @@ pub fn render() -> impl IntoElement {
                 }
                 ListAction::Menu(v) => last.set(format!("{title} · {v}")),
                 ListAction::Switch(v) => {
+                    last.set(format!("{title} · {}", if v { "开启" } else { "关闭" }));
                     if let Some(r) = m.row_mut(id) {
                         r.kind = ui::ListKind::Switch(v);
                     }
@@ -133,6 +165,7 @@ pub fn render() -> impl IntoElement {
                     }
                 }
                 ListAction::Input(v) => {
+                    last.set(format!("已更新{title}"));
                     if id == "note" {
                         if let Some(r) = m.row_mut(id) {
                             r.value = v;
@@ -155,128 +188,208 @@ pub fn render() -> impl IntoElement {
         });
     };
 
-    let controls = view()
-        .flex_row()
-        .flex_wrap()
-        .items_center()
-        .gap_3()
-        .px_3()
-        .py_2()
-        .border_b_1()
-        .border_color(|| theme().border)
-        .when(cfg!(target_os = "ios"), |v| {
-            v.child(
-                ui::switch()
-                    .size(ui::Size::Sm)
-                    .checked(move || !basic.get())
-                    .on_change(move |b: &bool| basic.set(!b))
-                    .child("原生 List"),
-            )
-        })
-        .child(
-            ui::switch()
+    let options = ui::dropdown_menu()
+        .trigger(
+            ui::button()
                 .size(ui::Size::Sm)
-                .checked(move || model.get().editing)
-                .on_change(move |b: &bool| {
-                    model.update(|m| {
-                        m.editing = *b;
-                        m.selected.clear();
-                    });
-                })
-                .child(text(move || {
-                    format!("编辑模式 ({})", model.get().selected.len())
-                })),
+                .variant(ui::ButtonVariant::Outline)
+                .icon_end(ui::IconName::ChevronDown)
+                .child("选项"),
         )
         .child(
-            ui::switch()
-                .size(ui::Size::Sm)
-                .checked(move || model.get().disabled)
-                .on_change(move |b: &bool| model.update(|m| m.disabled = *b))
-                .child("禁用"),
-        )
-        .child(
-            ui::switch()
-                .size(ui::Size::Sm)
-                .checked(reject)
-                .on_change(move |b: &bool| reject.set(*b))
-                .child("拒绝导航"),
-        )
-        .child(
-            ui::switch()
-                .size(ui::Size::Sm)
-                .checked(move || model.get().plain)
-                .on_change(move |b: &bool| model.update(|m| m.plain = *b))
+            ui::dropdown_menu_checkbox_item()
+                .checked(move || model.with(|m| m.plain))
+                .on_change(move |v: &bool| model.update(|m| m.plain = *v))
                 .child("通栏"),
         )
         .child(when(basic, move || {
-            ui::switch()
-                .size(ui::Size::Sm)
-                .checked(move || model.get().square_selection)
-                .on_change(move |b: &bool| model.update(|m| m.square_selection = *b))
+            ui::dropdown_menu_checkbox_item()
+                .checked(move || model.with(|m| m.square_selection))
+                .on_change(move |v: &bool| model.update(|m| m.square_selection = *v))
                 .child("方形标记")
         }))
+        .child(ui::dropdown_menu_separator())
         .child(
-            ui::button()
-                .variant(ui::ButtonVariant::Outline)
-                .size(ui::Size::Xs)
-                .on_press(move |_: &_| {
+            ui::dropdown_menu_checkbox_item()
+                .checked(reject)
+                .on_change(move |v: &bool| reject.set(*v))
+                .child("拒绝导航"),
+        )
+        .child(
+            ui::dropdown_menu_checkbox_item()
+                .checked(move || model.with(|m| m.disabled))
+                .on_change(move |v: &bool| model.update(|m| m.disabled = *v))
+                .child("禁用列表"),
+        )
+        .child(ui::dropdown_menu_separator())
+        .child(
+            ui::dropdown_menu_item()
+                .on_select(move || {
                     model.update(|m| {
                         if let Some(s) = m.sections.last_mut() {
                             if s.rows.len() > 1 {
                                 s.rows.pop();
                                 m.selected.remove("added");
+                                last.set("已删除末行".into());
                             } else {
                                 s.rows.push(Row::new("added", "新增行").navigation());
+                                last.set("已添加末行".into());
                             }
                         }
-                    });
+                    })
                 })
-                .child("增删末行"),
+                .child(text(move || {
+                    if model.with(|m| m.sections.last().is_some_and(|s| s.rows.len() > 1)) {
+                        "删除末行"
+                    } else {
+                        "添加末行"
+                    }
+                })),
+        );
+
+    let controls = view()
+        .flex_row()
+        .items_center()
+        .gap_2()
+        .px_4()
+        .py_2()
+        .bg(|| theme().background)
+        .when(cfg!(target_os = "ios"), |v| {
+            v.child(
+                ui::toggle_group()
+                    .size(ui::Size::Sm)
+                    .variant(ui::ToggleVariant::Outline)
+                    .value(move || {
+                        Some(vec![SharedString::from(if basic.get() {
+                            "basic"
+                        } else {
+                            "ios"
+                        })])
+                    })
+                    .on_change(move |items: &Vec<SharedString>| {
+                        if let Some(mode) = items.first() {
+                            basic.set(mode.as_str() == "basic");
+                        }
+                    })
+                    .accessibility_label("列表实现")
+                    .child(ui::toggle_group_item().value("ios").child("原生"))
+                    .child(ui::toggle_group_item().value("basic").child("共享")),
+            )
+        })
+        .when(!cfg!(target_os = "ios"), |v| {
+            v.child(crate::gallery::note("共享列表"))
+        })
+        .child(view().flex_1())
+        .child(
+            ui::button()
+                .variant(ui::ButtonVariant::Ghost)
+                .size(ui::Size::Sm)
+                .on_press(move |_: &_| {
+                    model.update(|m| {
+                        m.editing = !m.editing;
+                        m.selected.clear();
+                    })
+                })
+                .child(text(move || {
+                    if model.with(|m| m.editing) {
+                        "完成"
+                    } else {
+                        "编辑"
+                    }
+                })),
+        )
+        .child(options);
+
+    let status = view()
+        .flex_row()
+        .items_center()
+        .gap_3()
+        .px_4()
+        .pt_2()
+        .pb_safe_area_plus(px(8.))
+        .bg(|| theme().background)
+        .border_t_1()
+        .border_color(|| theme().border)
+        .child(
+            ui::badge()
+                .variant(ui::BadgeVariant::Secondary)
+                .child(text(move || {
+                    model.with(|m| {
+                        if m.disabled {
+                            "已禁用".to_owned()
+                        } else if m.editing {
+                            format!("已选 {} 项", m.selected.len())
+                        } else if reject.get() {
+                            "拒绝导航".to_owned()
+                        } else if m.plain {
+                            "通栏".to_owned()
+                        } else {
+                            "圆角分组".to_owned()
+                        }
+                    })
+                })),
+        )
+        .child(
+            text(move || {
+                last.with(|value| {
+                    if value.is_empty() {
+                        "轻点行查看详情，长按打开菜单".to_owned()
+                    } else {
+                        format!("最近动作：{value}")
+                    }
+                })
+            })
+            .flex_1()
+            .min_w(px(0.))
+            .truncate()
+            .text_size(px(12.))
+            .text_color(|| theme().muted_foreground),
         );
 
     let close = move || model.update(|m| m.opened = None);
-    nsh_base::nav_stack()
+    let list = view()
         .flex_1()
-        .child(
+        .bg(page_bg)
+        .child(controls)
+        .child(dynamic(move || ui::native_list(model, basic.get(), handle)))
+        .child(status);
+
+    let details = when(
+        move || model.with(|m| m.opened.is_some()),
+        move || {
+            let (id, name) = model.with_untracked(|m| {
+                let name = m
+                    .sections
+                    .iter()
+                    .flat_map(|s| &s.rows)
+                    .find(|r| r.id == "input" && !r.value.is_empty())
+                    .map(|r| r.value.clone())
+                    .unwrap_or_else(|| "未命名工作区".into());
+                (m.opened.clone().unwrap_or_default(), name)
+            });
+            let title = match id.as_str() {
+                "members" => "工作区成员",
+                "added" => "新增行",
+                _ => "工作区详情",
+            };
             nsh_base::nav_page()
-                .key("list")
-                .header_visible(false)
+                .key(format!("native-list-{id}"))
+                .title(title)
+                .header_transparent(false)
+                .header_style_with(|s| s.tint_color(|| theme().primary))
+                .on_dismiss(close)
+                .header(desktop_nav_header(title, Some(close), None))
                 .child(
-                    view()
-                        .flex_1()
-                        .child(controls)
-                        .child(dynamic(move || ui::native_list(model, basic.get(), handle)))
-                        .child(
-                            text(move || format!("最近动作：{}", last.get()))
-                                .px_3()
-                                .py_2()
-                                .text_size(px(12.))
-                                .text_color(|| theme().muted_foreground),
+                    view().flex_1().p_4().bg(page_bg).child(
+                        crate::gallery::section(&name).child(
+                            ui::card_content()
+                                .gap_2()
+                                .child(text(last.get_untracked()))
+                                .child(crate::gallery::note("返回列表时，观察所选行的高亮变化。")),
                         ),
-                ),
-        )
-        .child(when(
-            move || model.get().opened.is_some(),
-            move || {
-                nsh_base::nav_page()
-                    .key("details")
-                    .title("工作区详情")
-                    .header_style_with(|s| s.tint_color(|| theme().primary))
-                    .on_dismiss(close)
-                    .child(
-                        view()
-                            .flex_1()
-                            .p_4()
-                            .gap_3()
-                            .bg(|| theme().background)
-                            .child(text(move || last.get()))
-                            .child(
-                                ui::button()
-                                    .variant(ui::ButtonVariant::Outline)
-                                    .on_press(move |_: &_| close())
-                                    .child("返回列表"),
-                            ),
-                    )
-            },
-        ))
+                    ),
+                )
+        },
+    );
+    vec![root.child(list).into_element(), details.into_element()]
 }

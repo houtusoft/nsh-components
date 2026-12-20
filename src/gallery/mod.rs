@@ -238,6 +238,34 @@ pub(super) fn desktop_nav_header(
     bar
 }
 
+// 同一目录下的列表与详情必须同属一个导航栈，避免在 iOS 叠加两套系统导航栏。
+fn example_pages(
+    active: Signal<Option<String>>,
+    close: impl Fn() + Copy + 'static,
+) -> impl IntoElement {
+    when(
+        move || active.get().is_some(),
+        move || {
+            let key = active.get_untracked().unwrap_or_default();
+            let title = catalog::find_title(&key).unwrap_or("组件详情");
+            let transparent = !is_fill_page(&key);
+            let screen = nsh_base::nav_page()
+                .key(key.clone())
+                .title(title)
+                .header_transparent(transparent)
+                .header_background_on_scroll(transparent)
+                .header_style_with(|s| s.tint_color(|| theme().primary))
+                .on_dismiss(close)
+                .header(desktop_nav_header(title, Some(close), None));
+            if key == "native-list" {
+                pages::native_list::screens(screen)
+            } else {
+                vec![screen.child(page(&key)).into_element()]
+            }
+        },
+    )
+}
+
 fn component_examples_stack(
     in_sheet: bool,
     on_close_sheet: Option<std::rc::Rc<dyn Fn()>>,
@@ -297,23 +325,7 @@ fn component_examples_stack(
     nsh_base::nav_stack()
         .flex_1()
         .child(list_page)
-        .child(when(
-            move || opened_example.get().is_some(),
-            move || {
-                let key = opened_example.get().unwrap_or_default();
-                let title = catalog::find_title(&key).unwrap_or("组件详情");
-                let transparent = !is_fill_page(&key);
-                nsh_base::nav_page()
-                    .key(key.clone())
-                    .title(title)
-                    .header_transparent(transparent)
-                    .header_background_on_scroll(transparent)
-                    .header_style_with(|s| s.tint_color(|| theme().primary))
-                    .on_dismiss(close_example)
-                    .header(desktop_nav_header(title, Some(close_example), None))
-                    .child(page(&key))
-            },
-        ))
+        .child(example_pages(opened_example, close_example))
         .into_element()
 }
 
@@ -480,23 +492,7 @@ fn debug_panel_stack(
                             .child(render_section(&key))
                     },
                 ))
-                .child(when(
-                    move || active_example.get().is_some(),
-                    move || {
-                        let key = active_example.get().unwrap_or_default();
-                        let title = catalog::find_title(&key).unwrap_or("组件详情");
-                        let transparent = !is_fill_page(&key);
-                        nsh_base::nav_page()
-                            .key(key.clone())
-                            .title(title)
-                            .header_transparent(transparent)
-                            .header_background_on_scroll(transparent)
-                            .header_style_with(|s| s.tint_color(|| theme().primary))
-                            .on_dismiss(close_example)
-                            .header(desktop_nav_header(title, Some(close_example), None))
-                            .child(page(&key))
-                    },
-                )),
+                .child(example_pages(active_example, close_example)),
         )
         // 分区嵌套 NativeSheet
         .child(when(
