@@ -13,13 +13,21 @@ mod android;
 #[cfg(target_os = "android")]
 pub(crate) use android::register_android;
 
-/// 移动端系统按钮外观。`Glass` / `ProminentGlass` 在 iOS 26+ 使用 UIKit 液态玻璃配置，低版本自动回退标准系统按钮。
+/// 移动端系统按钮外观：
+/// - `Standard`（默认）：iOS 使用无背景纯文字 `plainButtonConfiguration`（对齐系统/SwiftUI 默认按钮），
+///   Android 使用系统默认按钮，桌面端回退 `ButtonVariant::Ghost`。
+/// - `Glass`：iOS 26+ 使用 `glassButtonConfiguration`，iOS 26 以下默认回退为纯文字 `plainButtonConfiguration`，
+///   桌面端回退 `ButtonVariant::Outline`。
+/// - `ProminentGlass`：iOS 26+ 使用 `prominentGlassButtonConfiguration`，iOS 26 以下回退为实心 `filledButtonConfiguration`，
+///   桌面端回退 `ButtonVariant::Default`。
+/// - `Filled`：实心主色填充（iOS `filledButtonConfiguration`，桌面端回退 `ButtonVariant::Default`）。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SystemButtonStyle {
     #[default]
     Standard,
     Glass,
     ProminentGlass,
+    Filled,
 }
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
@@ -153,8 +161,9 @@ pub fn system_button_with_size(
     {
         let _ = symbol;
         let variant = match style {
+            SystemButtonStyle::Standard => nsh_longbridge::ButtonVariant::Ghost,
             SystemButtonStyle::Glass => nsh_longbridge::ButtonVariant::Outline,
-            SystemButtonStyle::Standard | SystemButtonStyle::ProminentGlass => {
+            SystemButtonStyle::Filled | SystemButtonStyle::ProminentGlass => {
                 nsh_longbridge::ButtonVariant::Default
             }
         };

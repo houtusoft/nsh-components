@@ -91,6 +91,18 @@ static NSData *nshRenderSolidSnapshot(UIColor *color, CGSize pixelSize, BOOL jpe
     return jpeg ? UIImageJPEGRepresentation(image, 0.9) : UIImagePNGRepresentation(image);
 }
 
+static CGSize nshFallbackScreenPixelSize(void) {
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if ([scene isKindOfClass:[UIWindowScene class]]) {
+            CGSize size = ((UIWindowScene *)scene).screen.nativeBounds.size;
+            if (size.width > 0.0 && size.height > 0.0) {
+                return size;
+            }
+        }
+    }
+    return CGSizeZero;
+}
+
 static void nshSyncLaunchSnapshotsOnMain(void) {
     if (!gNshLaunchSyncSnapshots) {
         return;
@@ -137,7 +149,7 @@ static void nshSyncLaunchSnapshotsOnMain(void) {
 
     UIColor *targetColor = nshLaunchColorFromRgba(mode == 2 ? gNshLaunchDarkRgba : gNshLaunchLightRgba);
     NSSet<NSString *> *imageExts = [NSSet setWithObjects:@"ktx", @"png", @"jpg", @"jpeg", nil];
-    CGSize fallbackSize = UIScreen.mainScreen.nativeBounds.size;
+    CGSize fallbackSize = nshFallbackScreenPixelSize();
     NSUInteger replacedCount = 0;
 
     for (NSURL *container in launchContainers) {
@@ -153,6 +165,9 @@ static void nshSyncLaunchSnapshotsOnMain(void) {
             CGSize size = nshReadSnapshotPixelSize(fileURL);
             if (size.width <= 0.0 || size.height <= 0.0) {
                 size = fallbackSize;
+            }
+            if (size.width <= 0.0 || size.height <= 0.0) {
+                continue;
             }
             BOOL isJpeg = [ext isEqualToString:@"jpg"] || [ext isEqualToString:@"jpeg"];
             NSData *bytes = nshRenderSolidSnapshot(targetColor, size, isJpeg);

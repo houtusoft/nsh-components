@@ -213,12 +213,20 @@ pub(super) fn button() -> impl IntoElement {
         .child(
             section_desc(
                 "移动端系统原生按钮与 iOS 26 液态玻璃",
-                "iOS 26+ 使用 UIKit Glass / ProminentGlass，低版本 iOS 与 Android 使用系统按钮，桌面端回退 nsh-longbridge::Button。",
+                "iOS 默认为无背景纯文字按钮（Standard），另提供 Filled 实心样式；iOS 26+ 支持 Glass / ProminentGlass 液态玻璃，iOS 26 以下 Glass 默认回退纯文字、ProminentGlass 回退实心；桌面端回退 nsh-longbridge::Button。",
             )
             .child(
                 ui::card_content().gap_3().child(
                     row()
                         .child(ui::system_button("Native Button", Standard, false, increment))
+                        .child(ui::system_button_with_size(
+                            "Filled",
+                            Filled,
+                            false,
+                            (110., 44.),
+                            None,
+                            increment,
+                        ))
                         .child(ui::system_button_with_size(
                             "Glass",
                             Glass,

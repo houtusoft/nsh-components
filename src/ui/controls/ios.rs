@@ -17,6 +17,7 @@ struct Control {
     label: String,
     symbol: String,
     style: u64,
+    disabled: bool,
     color: Option<Retained<UIColor>>,
     foreground: Option<Retained<UIColor>>,
     action: Retained<UIAction>,
@@ -74,6 +75,7 @@ impl Control {
             label: String::new(),
             symbol: String::new(),
             style: 0,
+            disabled: false,
             color: None,
             foreground: None,
             action,
@@ -85,31 +87,39 @@ impl Control {
             return;
         };
         let mtm = self.marker;
-        let (config, uses_accent_bg, uses_accent_fg) = match self.style {
-            1 if objc2::available!(ios = 26.0) => {
-                // 普通液态玻璃按钮保持透明折射材质，仅对文字与图标着色。
-                (
-                    UIButtonConfiguration::glassButtonConfiguration(mtm),
-                    false,
-                    true,
-                )
-            }
-            1 => {
-                // iOS 26 以下降级为 Tinted 浅底主色按钮。
-                (
-                    UIButtonConfiguration::tintedButtonConfiguration(mtm),
-                    true,
-                    true,
-                )
-            }
+        let (config, uses_accent_bg, uses_accent_fg, force_original_symbol) = match self.style {
+            // 0 = Standard：默认纯文字按钮（对齐 iOS 系统 / SwiftUI 默认 Button）
+            0 => (
+                UIButtonConfiguration::plainButtonConfiguration(mtm),
+                false,
+                true,
+                false,
+            ),
+            // 1 = Glass：iOS 26+ 透明液态玻璃，iOS 26 以下默认回退为纯文字按钮
+            1 if objc2::available!(ios = 26.0) => (
+                UIButtonConfiguration::glassButtonConfiguration(mtm),
+                false,
+                true,
+                true,
+            ),
+            1 => (
+                UIButtonConfiguration::plainButtonConfiguration(mtm),
+                false,
+                true,
+                false,
+            ),
+            // 2 = ProminentGlass：iOS 26+ 强调液态玻璃，iOS 26 以下回退为实心填充按钮
             2 if objc2::available!(ios = 26.0) => (
                 UIButtonConfiguration::prominentGlassButtonConfiguration(mtm),
                 true,
                 false,
+                true,
             ),
+            // 2（低版本回退）与 3 = Filled：实心主色填充按钮
             _ => (
                 UIButtonConfiguration::filledButtonConfiguration(mtm),
                 true,
+                false,
                 false,
             ),
         };
@@ -129,14 +139,17 @@ impl Control {
             && let Some(image) = UIImage::systemImageNamed(&NSString::from_str(&self.symbol))
         {
             // iOS 26 的 glassButtonConfiguration 默认用 labelColor 绘制未着色 SF Symbol，
-            // 通过 AlwaysOriginal 显式带色确保图标与文字同色。
-            let tinted = match icon_color {
-                Some(fg) => {
-                    image.imageWithTintColor_renderingMode(fg, UIImageRenderingMode::AlwaysOriginal)
+            // 启用态下通过 AlwaysOriginal 显式带色确保图标与文字同色；禁用态及非玻璃按钮交由 UIKit 自动随状态着色。
+            let icon = if force_original_symbol && !self.disabled {
+                match icon_color {
+                    Some(fg) => image
+                        .imageWithTintColor_renderingMode(fg, UIImageRenderingMode::AlwaysOriginal),
+                    None => image,
                 }
-                None => image,
+            } else {
+                image
             };
-            config.setImage(Some(&tinted));
+            config.setImage(Some(&icon));
             config.setImagePadding(6.0);
         }
         button.setConfiguration(Some(&config));
@@ -170,7 +183,11 @@ impl NativeComponent for Control {
                 self.symbol = v.as_str().unwrap_or_default().into();
                 self.configure()
             }
-            "disabled" => self.widget.control().setEnabled(v != true),
+            "disabled" => {
+                self.disabled = v == true;
+                self.widget.control().setEnabled(!self.disabled);
+                self.configure();
+            }
             "value" => match &self.widget {
                 Widget::Switch(s) => s.setOn_animated(v[0] == true, true),
                 Widget::Slider(s) => s.setValue(v[0].as_f64().unwrap_or_default() as f32),

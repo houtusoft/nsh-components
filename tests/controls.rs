@@ -30,10 +30,18 @@ fn render<C: Component<Props = ()>>() -> Headless {
 
 #[test]
 fn button_actions() {
+    assert_eq!(
+        ui::SystemButtonStyle::default(),
+        ui::SystemButtonStyle::Standard
+    );
     let mut a = render::<Buttons>();
     a.press("text:主要操作").unwrap();
     assert_eq!(a.screen().count("text:已完成 1 次操作").unwrap(), 1);
     assert!(!a.screen().enabled("role:button[暂无权限]").unwrap());
+    a.press("text:Native Button").unwrap();
+    a.press("text:Filled").unwrap();
+    assert_eq!(a.screen().count("text:已完成 3 次操作").unwrap(), 1);
+    assert!(!a.screen().enabled("role:button[原生禁用]").unwrap());
 }
 
 #[test]
