@@ -11,6 +11,16 @@ fn public_types_match_upstream() {
     let _: fn() -> base::LinkElement = ui::link;
     let _: fn() -> base::AlertDialogOptions = ui::native_dialog;
     let _: fn() -> std::sync::Arc<base::Theme> = theme::theme;
+    let _: fn(theme::LaunchAppearanceOptions) = theme::install_launch_appearance;
+    let _: fn(theme::Appearance) = theme::set_appearance;
+    let _: fn(theme::Appearance) = theme::sync_launch_appearance;
+    let _: fn(
+        &'static str,
+        &'static str,
+        fn() -> nsh_components::core::prelude::View,
+    ) -> nsh_components::core::prelude::AnyElement = ui::app_window;
+    theme::install_launch_appearance(theme::LaunchAppearanceOptions::default());
+    theme::sync_launch_appearance(theme::Appearance::System);
 }
 
 #[cfg(feature = "gallery")]

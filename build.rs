@@ -7,6 +7,7 @@ fn main() {
     for (name, path) in [
         ("nsh_table", "src/ui/lists/table.m"),
         ("nsh_select", "src/ui/selection/Select.m"),
+        ("nsh_launch", "src/theme/launch.m"),
     ] {
         let source = root.join(path);
         println!("cargo:rerun-if-changed={}", source.display());

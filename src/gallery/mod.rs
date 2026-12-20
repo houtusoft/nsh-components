@@ -136,8 +136,10 @@ pub fn page(key: &str) -> AnyElement {
 struct SharedThemeState {
     accent_mode: Signal<String>,
     custom_hex: Signal<u32>,
+    radius_mode: Signal<String>,
     appearance_mode: Signal<String>,
     base_tokens: Signal<std::sync::Arc<theme::Tokens>>,
+    persist: bool,
 }
 
 fn build_debug_home_model(open_in_sheet: bool, in_sheet: bool) -> ListModel {
@@ -264,6 +266,7 @@ fn component_examples_stack(
         .header_large_title(!in_sheet)
         .header_transparent(true)
         .header_background_on_scroll(true)
+        .header_style_with(|s| s.tint_color(|| theme().primary))
         .header(desktop_nav_header(
             "组件示例",
             None::<fn()>,
@@ -309,6 +312,7 @@ fn component_examples_stack(
                     .title(title)
                     .header_transparent(transparent)
                     .header_background_on_scroll(transparent)
+                    .header_style_with(|s| s.tint_color(|| theme().primary))
                     .on_dismiss(close_example)
                     .header(desktop_nav_header(title, Some(close_example), None))
                     .child(page(&key))
@@ -322,7 +326,7 @@ fn debug_panel_stack(
     in_sheet: bool,
     on_close_panel: Option<std::rc::Rc<dyn Fn()>>,
 ) -> AnyElement {
-    let home_title = format!("nsh-components - {}", env!("CARGO_PKG_VERSION"));
+    let home_title = format!("nsh-comp - {}", env!("CARGO_PKG_VERSION"));
     let open_sections_in_sheet = signal(false);
     let home_model = signal(build_debug_home_model(false, in_sheet));
     let active_section = signal(None::<String>);
@@ -383,6 +387,7 @@ fn debug_panel_stack(
         .header_large_title(!in_sheet)
         .header_transparent(true)
         .header_background_on_scroll(true)
+        .header_style_with(|s| s.tint_color(|| theme().primary))
         .header(desktop_nav_header(
             home_title,
             None::<fn()>,
@@ -443,8 +448,10 @@ fn debug_panel_stack(
             "theme" => sections::theme_page(
                 theme_state.accent_mode,
                 theme_state.custom_hex,
+                theme_state.radius_mode,
                 theme_state.appearance_mode,
                 theme_state.base_tokens,
+                theme_state.persist,
             )
             .into_element(),
             _ => page(key),
@@ -471,6 +478,7 @@ fn debug_panel_stack(
                             .header_large_title(is_large)
                             .header_transparent(true)
                             .header_background_on_scroll(true)
+                            .header_style_with(|s| s.tint_color(|| theme().primary))
                             .on_dismiss(close_section)
                             .header(desktop_nav_header(title, Some(close_section), None))
                             .child(render_section(&key))
@@ -487,6 +495,7 @@ fn debug_panel_stack(
                             .title(title)
                             .header_transparent(transparent)
                             .header_background_on_scroll(transparent)
+                            .header_style_with(|s| s.tint_color(|| theme().primary))
                             .on_dismiss(close_example)
                             .header(desktop_nav_header(title, Some(close_example), None))
                             .child(page(&key))
@@ -512,6 +521,7 @@ fn debug_panel_stack(
                                 .title(title)
                                 .header_transparent(true)
                                 .header_background_on_scroll(true)
+                                .header_style_with(|s| s.tint_color(|| theme().primary))
                                 .header_right_items(vec![HeaderItem::new("关闭").on_press(dismiss)])
                                 .header_right(
                                     ui::button()
@@ -567,13 +577,34 @@ fn debug_panel_stack(
         .into_element()
 }
 
-/// 完整的组件库示例首页：对标 `rn-ui-kit` 调试首页 + 原生 `nav_stack` + `NativeList` + 全局 `Toaster`。
-pub fn home() -> impl IntoElement {
+fn home_inner(persist: bool) -> impl IntoElement {
+    let current = theme::tokens();
+    let base = if persist {
+        let with_default = std::sync::Arc::new(theme::default_overrides().over(&current));
+        if current.number("radius") != Some(theme::DEFAULT_RADIUS) {
+            theme::set_tokens((*with_default).clone());
+        }
+        with_default
+    } else {
+        current
+    };
+    let (accent, custom_hex, radius, appearance) = if persist {
+        sections::load_and_apply_saved_theme(&base)
+    } else {
+        (
+            "默认".to_string(),
+            0x7c3aed_u32,
+            "默认".to_string(),
+            "跟随系统".to_string(),
+        )
+    };
     let theme_state = SharedThemeState {
-        accent_mode: signal("ocean".to_string()),
-        custom_hex: signal(0x7c3aed_u32),
-        appearance_mode: signal("跟随系统".to_string()),
-        base_tokens: signal(theme::tokens()),
+        accent_mode: signal(accent),
+        custom_hex: signal(custom_hex),
+        radius_mode: signal(radius),
+        appearance_mode: signal(appearance),
+        base_tokens: signal(base),
+        persist,
     };
 
     view()
@@ -582,4 +613,15 @@ pub fn home() -> impl IntoElement {
         .text_color(|| theme().foreground)
         .child(debug_panel_stack(theme_state, false, None))
         .child(ui::toaster())
+}
+
+/// 完整的组件库示例首页：对标 `rn-ui-kit` 调试首页 + 原生 `nav_stack` + `NativeList` + 全局 `Toaster`。
+/// 嵌入业务宿主时默认不读取本地存储，也不在挂载时重置宿主主题。
+pub fn home() -> impl IntoElement {
+    home_inner(false)
+}
+
+/// 独立示例宿主入口：在 `home()` 基础上启用本地主题偏好持久化（通过 `nsh_core::storage::Storage` 保存并在重启后恢复）。
+pub fn home_with_persisted_theme() -> impl IntoElement {
+    home_inner(true)
 }

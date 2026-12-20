@@ -173,6 +173,11 @@ pub fn system_button_with_size(
             .h(px(size.1))
             .prop("style", nsh_core::JsonValue::from(style as u32))
             .prop("symbol", nsh_core::JsonValue::from(symbol))
+            .prop("foreground", || {
+                nsh_core::JsonValue::from(
+                    nsh_core::Color::from(nsh_core::element::color(theme().primary_foreground)).0,
+                )
+            })
             .on_native_event(move |_: &nsh_core::element::NativeEvent| {
                 if !disabled {
                     press()

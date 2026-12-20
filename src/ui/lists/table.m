@@ -309,7 +309,9 @@ typedef void (*NSHListEmit)(void *, const uint8_t *, size_t);
         if (atTop) {
             if ([page contentScrollViewForEdge:NSDirectionalRectEdgeTop] != table) {
                 [page setContentScrollView:table forEdge:NSDirectionalRectEdgeTop];
-                [page.navigationController.navigationBar setNeedsLayout];
+                if (!page.transitionCoordinator) {
+                    [page.navigationController.navigationBar setNeedsLayout];
+                }
             }
         } else if ([page contentScrollViewForEdge:NSDirectionalRectEdgeTop] == table) {
             [page setContentScrollView:nil forEdge:NSDirectionalRectEdgeTop];

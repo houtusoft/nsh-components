@@ -215,7 +215,7 @@
 					UserNotifications,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.houtusoft.nshcomponents.example.nshdebug;
-				APP_DISPLAY_NAME = "nsh-components Dev";
+				APP_DISPLAY_NAME = "nsh-comp-dev";
 				PRODUCT_NAME = "nsh-components-example";
 				SDKROOT = iphoneos;
 				SWIFT_OBJC_BRIDGING_HEADER = App/Bridge.h;
@@ -278,7 +278,7 @@
 					UserNotifications,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.houtusoft.nshcomponents.example;
-				APP_DISPLAY_NAME = "nsh-components";
+				APP_DISPLAY_NAME = "nsh-comp";
 				PRODUCT_NAME = "nsh-components-example";
 				SDKROOT = iphoneos;
 				SWIFT_OBJC_BRIDGING_HEADER = App/Bridge.h;

@@ -185,3 +185,32 @@ pub mod lists;
 pub use lists::*;
 pub mod selection;
 pub use selection::*;
+
+/// 跨平台应用根窗口：
+/// - 桌面端使用 `nsh_core::element::desktop::window()` 承载窗口标题与多窗口能力；
+/// - 移动端（iOS / Android）单表面直接返回内容视图，避免外层透明包装导致
+///   iOS `UIWindow` 无法跟踪页面根背景色（旋转屏幕或转场时露白底）。
+pub fn app_window<F, E>(
+    id: impl Into<String>,
+    title: impl nsh_core::prelude::IntoReactive<String>,
+    content: F,
+) -> nsh_core::prelude::AnyElement
+where
+    F: Fn() -> E + 'static,
+    E: nsh_core::prelude::IntoElement,
+{
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    {
+        let _ = (id, title);
+        nsh_core::prelude::IntoElement::into_element(content())
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    {
+        nsh_core::prelude::IntoElement::into_element(
+            nsh_core::element::desktop::window()
+                .id(id)
+                .title(title)
+                .content(content),
+        )
+    }
+}

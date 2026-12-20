@@ -1498,6 +1498,7 @@ version = "0.1.0"
 dependencies = [
  "block2",
  "cc",
+ "ndk-context",
  "nsh-base",
  "nsh-core",
  "nsh-engine",

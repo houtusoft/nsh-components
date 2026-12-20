@@ -6,12 +6,12 @@
 nsh-components/
 ├── Cargo.toml                 库清单、功能开关和 workspace（NSH 0.10 + nsh-longbridge）
 ├── Cargo.lock                 开发与示例共用的解析结果
-├── build.rs                   iOS Objective-C 静态编译（table.m / Select.m）
+├── build.rs                   iOS Objective-C 静态编译（table.m / Select.m / launch.m）
 ├── src/
 │   ├── lib.rs                 公开入口、上游重导出（core/base/longbridge）、NSH 模块注册
-│   ├── theme/mod.rs           NSH 主题与 OKLab 派生令牌入口
+│   ├── theme/                 NSH 主题、OKLab 派生令牌、默认圆角与移动端启动外观同步（mod.rs / launch.rs / launch.m）
 │   ├── ui/
-│   │   ├── mod.rs             重导出全部 nsh-longbridge 组件 + 导出本库原生/扩展组件
+│   │   ├── mod.rs             重导出全部 nsh-longbridge 组件 + 导出本库原生/扩展组件与跨平台 `app_window`
 │   │   ├── lists.rs           NativeList 跨平台模型、共享分段列表与 ColorPicker 行集成
 │   │   ├── lists/{ios.rs,table.m}  iOS UIKit UITableViewController 桥接
 │   │   ├── controls.rs        移动端系统按钮/开关/滑块（含 iOS 26 Glass 按钮）

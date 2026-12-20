@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nsh_launch_background">#fff2f2f7</color>
+    <style name="NshLaunch" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/nsh_launch_background</item>
+    </style>
+</resources>

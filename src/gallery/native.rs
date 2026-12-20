@@ -268,6 +268,7 @@ pub(super) fn native_list() -> impl IntoElement {
                 nsh_base::nav_page()
                     .key("details")
                     .title("工作区详情")
+                    .header_style_with(|s| s.tint_color(|| theme().primary))
                     .on_dismiss(close)
                     .child(
                         view()
@@ -535,6 +536,7 @@ pub(super) fn native_sheet() -> impl IntoElement {
                                             .title("NativeSheet 首页")
                                             .header_transparent(true)
                                             .header_background_on_scroll(true)
+                                            .header_style_with(|s| s.tint_color(|| theme().primary))
                                             .header_right_items(vec![HeaderItem::new("关闭")
                                                 .on_press(move || stack_open.set(false))])
                                             .header(desktop_nav_header(
@@ -570,6 +572,7 @@ pub(super) fn native_sheet() -> impl IntoElement {
                                             .title("二级详情")
                                             .header_transparent(true)
                                             .header_background_on_scroll(true)
+                                            .header_style_with(|s| s.tint_color(|| theme().primary))
                                             .on_dismiss(move || pushed_detail.set(false))
                                             .header(desktop_nav_header(
                                                 "二级详情",

@@ -1,5 +1,19 @@
 # 进度与验收
 
+## 2026-12-20 主题配色、默认圆角与移动端纯 Rust 启动外观同步
+
+- **组件示例分组重构**：将 63 项组件示例整理为两组并按字母排序（「原生扩展与自定义组件」12 项与「NSH 官方组件」51 项），补充单元测试校验。
+- **主题派生与原生按钮染色**：
+  - 修复 `theme::from_seed()` 中 `Hsla::mix_oklab` 权重方向反置导致的彩色种子退化问题，使全部 9 套预设色与自定义色正常驱动 `nsh-longbridge` 与扩展组件。
+  - 修复 iOS 原生 `system_button`（含 iOS 26 `Glass` / `ProminentGlass`）文字与 SF Symbol 图标主色染色，并为 `nav_page()` 统一设置导航栏主色。
+  - 将组件库默认基础圆角设为 `22pt`（`theme::DEFAULT_RADIUS`、`theme::default_overrides()`、`theme::default_tokens()`），在示例主题页提供「全局圆角」切换与本地主题持久化（`gallery::home_with_persisted_theme()`）。
+- **纯 Rust 移动端启动外观同步与跨平台根窗口**：
+  - 在 `nsh_components::theme` 新增 `LaunchAppearanceOptions`、`install_launch_appearance()`、`set_appearance()` 与 `sync_launch_appearance()`：
+    - iOS 通过 `build.rs` 静态编译 `src/theme/launch.m`（仅依赖 `UIKit` / `Foundation`，零额外框架链接），在 `UIApplication::main` 前注册首帧 `UIWindow` 外观预应用与 `Library/SplashBoard/Snapshots` 静态启动快照覆写，示例 `main.swift` 保持原始 4 行入口。
+    - Android 12+（API 31+）通过纯 Rust JNI（`nsh_platform_android::with_env` + `ndk_context`）调用官方 `UiModeManager.setApplicationNightMode`，系统级持久化单应用夜间模式。
+  - 在 `nsh_components::ui` 新增跨平台根窗口辅助函数 `app_window()`：桌面端使用 `desktop::window()`，移动端直接渲染内容视图，避免透明外层包装导致 iOS `UIWindow` 在旋转/转场时露白底。
+  - 示例宿主 `examples/gallery` 简写显示名为 `nsh-comp`（Debug 为 `nsh-comp-dev`），并补齐自身静态启动屏底色配置（iOS `LaunchBackground.colorset` + `Info.plist`、Android `values`/`values-night/nsh_launch.xml`）。
+
 ## 2026-12-19 升级 NSH 0.10.1 并重构为 `nsh-longbridge` 薄封装
 
 - **底座升级与薄封装重构**：依赖升级至 `nsh-core`/`nsh-base`/`nsh-platform-*` 0.10.1（本机 CLI `nsh 0.10.1 (b799cb0)`），引入 `nsh-longbridge`（锁定 `e5a0b3eb`）作为标准样式与动效底座，通过 `nsh_components::longbridge` 与 `nsh_components::ui` 完整重导出全部 56 个标准组件（包含原有 50 项未覆盖的 `DataTable`、`Command`、`Tree`、`Calendar`、`DatePicker`、`Combobox`、`FileUpload`、`NumberInput`、`TimeField`、`DescriptionList`、`Empty`、`FilterChip`、`HoverCard`、`Kbd`、`Pagination`、`SelectionBar`、`Shimmer`、`Stepper`、`Table`、`ButtonGroup` 等）。

@@ -52,6 +52,26 @@ pub fn greeting() -> impl IntoElement {
 
 要嵌入示例首页，给同一依赖加上 `features = ["gallery"]`，然后在已有页面里渲染 `nsh_components::gallery::home()`。
 
+若业务 App 支持应用内独立切换深浅色，且希望移动端冷启动与屏幕旋转不闪白（宿主只需按平台规范保留自身静态启动屏底色配置，无需改动任何 Swift/ObjC/Java/Kotlin 入口代码），可直接调用纯 Rust 启动外观 API 与跨平台根窗口壳：
+
+```rust
+use nsh_components::{core::prelude::*, theme, ui};
+
+#[native_module("my-app")]
+fn native(registry: &mut Registry) {
+    theme::install_launch_appearance(theme::LaunchAppearanceOptions::default());
+    registry.register::<App>();
+}
+
+#[component]
+pub fn App() -> impl IntoElement {
+    ui::app_window("main", "My App", || {
+        // 切换深浅色时调用 `theme::set_appearance(theme::Appearance::Dark)` 即可同步移动端启动外观
+        view().flex_1()
+    })
+}
+```
+
 | Cargo feature | 作用 |
 | --- | --- |
 | 默认 | 导出全部 `nsh-longbridge` 组件与移动端原生扩展，关闭示例模块 |

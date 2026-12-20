@@ -1,0 +1,8 @@
+{
+  "name": "nsh-comp",
+  "cssVars": {
+    "theme": {
+      "radius": "22px"
+    }
+  }
+}

@@ -17,6 +17,8 @@ struct Control {
     label: String,
     symbol: String,
     style: u64,
+    color: Option<Retained<UIColor>>,
+    foreground: Option<Retained<UIColor>>,
     action: Retained<UIAction>,
     events: UIControlEvents,
 }
@@ -28,6 +30,11 @@ impl Widget {
             Self::Button(v) => v,
         }
     }
+}
+fn decode_color(v: &JsonValue) -> Retained<UIColor> {
+    let bytes = (v.as_u64().unwrap_or_default() as u32).to_be_bytes();
+    let [r, g, b, a] = bytes.map(|n| n as f64 / 255.);
+    UIColor::colorWithRed_green_blue_alpha(r, g, b, a)
 }
 impl Control {
     fn new(kind: &str, ctx: ComponentContext) -> Self {
@@ -67,6 +74,8 @@ impl Control {
             label: String::new(),
             symbol: String::new(),
             style: 0,
+            color: None,
+            foreground: None,
             action,
             events,
         }
@@ -76,18 +85,59 @@ impl Control {
             return;
         };
         let mtm = self.marker;
-        let config = match self.style {
+        let (config, uses_accent_bg, uses_accent_fg) = match self.style {
             1 if objc2::available!(ios = 26.0) => {
-                UIButtonConfiguration::glassButtonConfiguration(mtm)
+                // 普通液态玻璃按钮保持透明折射材质，仅对文字与图标着色。
+                (
+                    UIButtonConfiguration::glassButtonConfiguration(mtm),
+                    false,
+                    true,
+                )
             }
-            2 if objc2::available!(ios = 26.0) => {
-                UIButtonConfiguration::prominentGlassButtonConfiguration(mtm)
+            1 => {
+                // iOS 26 以下降级为 Tinted 浅底主色按钮。
+                (
+                    UIButtonConfiguration::tintedButtonConfiguration(mtm),
+                    true,
+                    true,
+                )
             }
-            _ => UIButtonConfiguration::filledButtonConfiguration(mtm),
+            2 if objc2::available!(ios = 26.0) => (
+                UIButtonConfiguration::prominentGlassButtonConfiguration(mtm),
+                true,
+                false,
+            ),
+            _ => (
+                UIButtonConfiguration::filledButtonConfiguration(mtm),
+                true,
+                false,
+            ),
         };
+        let icon_color = if uses_accent_fg {
+            self.color.as_deref()
+        } else {
+            self.foreground.as_deref()
+        };
+        if uses_accent_bg {
+            config.setBaseBackgroundColor(self.color.as_deref());
+        }
+        if let Some(fg) = icon_color {
+            config.setBaseForegroundColor(Some(fg));
+        }
         config.setTitle(Some(&NSString::from_str(&self.label)));
-        if !self.symbol.is_empty() {
-            config.setImage(UIImage::systemImageNamed(&NSString::from_str(&self.symbol)).as_deref())
+        if !self.symbol.is_empty()
+            && let Some(image) = UIImage::systemImageNamed(&NSString::from_str(&self.symbol))
+        {
+            // iOS 26 的 glassButtonConfiguration 默认用 labelColor 绘制未着色 SF Symbol，
+            // 通过 AlwaysOriginal 显式带色确保图标与文字同色。
+            let tinted = match icon_color {
+                Some(fg) => {
+                    image.imageWithTintColor_renderingMode(fg, UIImageRenderingMode::AlwaysOriginal)
+                }
+                None => image,
+            };
+            config.setImage(Some(&tinted));
+            config.setImagePadding(6.0);
         }
         button.setConfiguration(Some(&config));
     }
@@ -127,13 +177,21 @@ impl NativeComponent for Control {
                 _ => (),
             },
             "color" => {
-                let bytes = (v.as_u64().unwrap_or_default() as u32).to_be_bytes();
-                let [r, g, b, a] = bytes.map(|n| n as f64 / 255.);
-                let c = UIColor::colorWithRed_green_blue_alpha(r, g, b, a);
+                let c = decode_color(v);
                 match &self.widget {
                     Widget::Switch(s) => s.setOnTintColor(Some(&c)),
                     Widget::Slider(s) => s.setMinimumTrackTintColor(Some(&c)),
-                    Widget::Button(b) => unsafe { b.setTintColor(Some(&c)) },
+                    Widget::Button(b) => {
+                        unsafe { b.setTintColor(Some(&c)) };
+                        self.color = Some(c);
+                        self.configure();
+                    }
+                }
+            }
+            "foreground" => {
+                if matches!(self.widget, Widget::Button(_)) {
+                    self.foreground = Some(decode_color(v));
+                    self.configure();
                 }
             }
             _ => (),
