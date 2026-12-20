@@ -169,22 +169,26 @@ pub use nsh_longbridge::{
     toast, toaster, toaster_outlet, toggle, toggle_group, toggle_group_item, tooltip, tree,
 };
 
-pub mod choices;
-pub use choices::*;
-pub mod controls;
-pub use controls::*;
-pub mod dialogs;
-pub use dialogs::*;
-pub mod display;
-pub use display::*;
-pub mod feedback;
-pub use feedback::*;
-pub mod inputs;
-pub use inputs::*;
-pub mod lists;
-pub use lists::*;
-pub mod selection;
-pub use selection::*;
+pub mod color_picker;
+pub use color_picker::*;
+pub mod glass_effect;
+pub use glass_effect::*;
+pub mod link;
+pub use link::*;
+pub mod native_dialog;
+pub use native_dialog::*;
+pub mod native_list;
+pub use native_list::*;
+pub mod native_select;
+pub use native_select::*;
+pub mod native_sheet;
+pub use native_sheet::*;
+pub mod native_toast;
+pub use native_toast::*;
+pub mod search_field;
+pub use search_field::*;
+pub mod system_controls;
+pub use system_controls::*;
 
 /// 跨平台应用根窗口：
 /// - 桌面端使用 `nsh_core::element::desktop::window()` 承载窗口标题与多窗口能力；

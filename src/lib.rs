@@ -18,15 +18,15 @@ fn native(_registry: &mut Registry) {}
 
 #[nsh_core::element::native_components(ios)]
 fn ios_components(c: &nsh_platform_ios::Components) {
-    ui::controls::register_ios(c);
-    ui::dialogs::register_ios(c);
-    ui::selection::register_ios(c);
-    ui::lists::register_ios(c);
+    ui::system_controls::register_ios(c);
+    ui::native_toast::register_ios(c);
+    ui::native_select::register_ios(c);
+    ui::native_list::register_ios(c);
 }
 
 #[nsh_core::element::native_components(android)]
 fn android_components(c: &nsh::Components) {
-    ui::controls::register_android(c);
-    ui::dialogs::register_android(c);
-    ui::selection::register_android(c);
+    ui::system_controls::register_android(c);
+    ui::native_toast::register_android(c);
+    ui::native_select::register_android(c);
 }

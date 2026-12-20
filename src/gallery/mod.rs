@@ -5,11 +5,7 @@
 //! 或通过 `gallery::page("button")` 单独嵌入任意组件示例页。
 
 mod catalog;
-mod controls;
-mod display;
-mod forms;
-mod native;
-mod overlays;
+mod pages;
 mod sections;
 
 pub use catalog::CATALOG;
@@ -110,13 +106,13 @@ pub(super) fn is_fill_page(key: &str) -> bool {
 /// 返回单个组件示例页面，可直接嵌入宿主视图或二级导航中。
 pub fn page(key: &str) -> AnyElement {
     if key == "native-list" {
-        return native::native_list().into_element();
+        return pages::native_list::render().into_element();
     }
     if key == "glass-effect" {
-        return native::glass_effect().into_element();
+        return pages::glass_effect::render().into_element();
     }
     if key == "resizable-panel-group" {
-        return display::resizable_panel_group().into_element();
+        return pages::resizable_panel_group::render().into_element();
     }
     if key == "about" {
         return sections::about_page().into_element();

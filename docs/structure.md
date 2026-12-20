@@ -10,18 +10,23 @@ nsh-components/
 ├── src/
 │   ├── lib.rs                 公开入口、上游重导出（core/base/longbridge）、NSH 模块注册
 │   ├── theme/                 NSH 主题、OKLab 派生令牌、默认圆角与移动端启动外观同步（mod.rs / launch.rs / launch.m）
-│   ├── ui/
+│   ├── ui/                    按组件组织的公开入口（经 `mod.rs` 扁平重导出为 `ui::*`）
 │   │   ├── mod.rs             重导出全部 nsh-longbridge 组件 + 导出本库原生/扩展组件与跨平台 `app_window`
-│   │   ├── lists.rs           NativeList 跨平台模型、共享分段列表与 ColorPicker 行集成
-│   │   ├── lists/{ios.rs,table.m}  iOS UIKit UITableViewController 桥接
-│   │   ├── controls.rs        移动端系统按钮/开关/滑块（含 iOS 26 Glass 按钮）
-│   │   ├── selection.rs       NativeSelect（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog）
-│   │   ├── dialogs.rs         NativeDialog、NativeSheet 与原生 Toast 扩展口子
-│   │   ├── choices.rs         ColorPicker（遵循 nsh-longbridge 令牌，可嵌入 NativeList）
-│   │   ├── display.rs         Link 轻量主题超链接
-│   │   ├── feedback.rs        GlassEffect（iOS 26 UIGlassEffect 与降级）
-│   │   └── inputs.rs          SearchField（InputGroup 预设）
+│   │   ├── color_picker.rs    ColorPicker（遵循 nsh-longbridge 令牌，可嵌入 NativeList）
+│   │   ├── glass_effect.rs    GlassEffect（iOS 26 UIGlassEffect 与降级）
+│   │   ├── link.rs            Link 轻量主题超链接
+│   │   ├── native_dialog.rs   NativeDialog 系统原生弹窗 / ActionSheet
+│   │   ├── native_list/       NativeList 跨平台模型、共享分段列表与 iOS UITableViewController（mod.rs / ios.rs / table.m）
+│   │   ├── native_select/     NativeSelect（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，mod.rs / ios.rs / android.rs / Select.m）
+│   │   ├── native_sheet.rs    NativeSheet（iOS 原生 PageSheet/FormSheet，非 iOS 回退通用 Sheet）
+│   │   ├── native_toast/      移动端原生 Toast 桥接与扩展口子（mod.rs / ios.rs / android.rs）
+│   │   ├── search_field.rs    SearchField（InputGroup 预设）
+│   │   └── system_controls/   移动端系统按钮/开关/滑块（含 iOS 26 Glass 按钮，mod.rs / ios.rs / android.rs）
 │   └── gallery/               可选的 63 项组件示例（对标 rn-ui-kit 调试首页，原生 nav_stack + NativeList + NativeSheet）
+│       ├── mod.rs             画廊入口 `home()` / `page()` 与通用卡片辅助函数
+│       ├── catalog.rs         63 项组件目录清单与路由分发
+│       ├── sections.rs        主题切换、关于、组件总览等调试分区
+│       └── pages/             一组件一文件的 63 个示例页面（与 catalog key 一一对应）
 ├── tests/                     公开 API、主题、NativeList 与 Headless 交互集成测试
 ├── examples/
 │   ├── check.py               示例配置和目录检查

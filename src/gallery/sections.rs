@@ -1,6 +1,6 @@
 //! 对标 `rn-ui-kit` 的调试分区页面：`组件总览`、`关于` 与 `主题切换`。
 
-use super::{catalog, detail_scroll, is_fill_page, native, page_bg};
+use super::{catalog, detail_scroll, is_fill_page, page_bg, pages};
 use crate::{
     theme::{self, theme},
     ui::{self, ListAction, ListModel, ListRow, ListSection},
@@ -306,7 +306,7 @@ pub(super) fn overview_page() -> impl IntoElement {
         );
         for &(key, title, _) in group.items {
             let body: AnyElement = if key == "glass-effect" {
-                native::glass_effect_inline().into_element()
+                pages::glass_effect::render_inline().into_element()
             } else if is_fill_page(key) {
                 view()
                     .h(px(440.))

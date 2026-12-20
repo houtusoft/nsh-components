@@ -5,8 +5,8 @@ fn main() {
     }
     let root = Path::new(file!()).parent().unwrap();
     for (name, path) in [
-        ("nsh_table", "src/ui/lists/table.m"),
-        ("nsh_select", "src/ui/selection/Select.m"),
+        ("nsh_table", "src/ui/native_list/table.m"),
+        ("nsh_select", "src/ui/native_select/Select.m"),
         ("nsh_launch", "src/theme/launch.m"),
     ] {
         let source = root.join(path);

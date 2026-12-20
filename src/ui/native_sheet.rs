@@ -1,23 +1,11 @@
-//! 系统原生弹窗、`NativeSheet`（iOS 原生 Sheet，非 iOS 自动回退通用 `Sheet`）与面向后续对标 Burnt 的原生 Toast 扩展口子。
-//! 通用跨平台 Dialog、AlertDialog、Sheet、Toaster 请直接使用 `ui::dialog`、`ui::alert_dialog`、`ui::sheet`、`ui::toaster` / `ui::toast`（来自 `nsh-longbridge`）。
+//! `NativeSheet`：iOS 使用原生 `UISheetPresentationController`，非 iOS 自动回退通用 `nsh-longbridge::Sheet`。
+//! 通用跨平台 Sheet 请直接使用 `ui::sheet`。
 
 use nsh_core::{
     element::{StyleRefinement, os, safe_area, window},
     platform::Os,
     prelude::*,
 };
-
-#[cfg(target_os = "ios")]
-mod ios;
-#[cfg(target_os = "ios")]
-pub(crate) use ios::register_ios;
-#[cfg(target_os = "android")]
-mod android;
-#[cfg(target_os = "android")]
-pub(crate) use android::register_android;
-
-/// 系统原生弹窗 / ActionSheet（iOS `UIAlertController` / Android `AlertDialog`），直接透传 `nsh_base::alert_dialog`。
-pub use nsh_base::alert_dialog as native_dialog;
 
 /// 当前运行平台是否支持系统原生 Sheet（iOS `UISheetPresentationController`）。
 /// 返回 `false` 时，[`NativeSheet`] 会自动调用通用的 `nsh-longbridge::Sheet` 底部抽屉实现。
@@ -186,86 +174,6 @@ pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl
                     })
                     .child(children),
             )
-            .into_element()
-    }
-}
-
-/// 预留的移动端原生 Toast 类型（后续对标 Burnt 实现系统级顶部提示与 HUD）。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum NativeToastKind {
-    #[default]
-    Plain,
-    Success,
-    Error,
-    Loading,
-}
-
-/// 预留的移动端原生 Toast 展示参数。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NativeToastOptions {
-    pub title: String,
-    pub subtitle: String,
-    pub kind: NativeToastKind,
-}
-
-impl NativeToastOptions {
-    pub fn new(title: impl Into<String>) -> Self {
-        Self {
-            title: title.into(),
-            subtitle: String::new(),
-            kind: NativeToastKind::Plain,
-        }
-    }
-
-    pub fn subtitle(mut self, subtitle: impl Into<String>) -> Self {
-        self.subtitle = subtitle.into();
-        self
-    }
-
-    pub fn kind(mut self, kind: NativeToastKind) -> Self {
-        self.kind = kind;
-        self
-    }
-
-    fn formatted(&self) -> String {
-        if self.subtitle.is_empty() {
-            self.title.clone()
-        } else {
-            format!("{}\n{}", self.title, self.subtitle)
-        }
-    }
-}
-
-/// 原生 Toast 宿主视图入口（当前为 iOS/Android 桥接占位实现，桌面端回退 `nsh-longbridge` 卡片提示）。
-/// 跨平台自绘通知请优先使用 `ui::toast(...)` + `ui::toaster()`。
-pub fn native_toast_banner(options: NativeToastOptions) -> AnyElement {
-    #[cfg(any(target_os = "android", target_os = "ios"))]
-    {
-        native("nsh-components/toast")
-            .prop(
-                "message",
-                serde_json::json!({
-                    "loading": options.kind == NativeToastKind::Loading,
-                    "text": options.formatted(),
-                }),
-            )
-            .w_full()
-            .h(px(80.))
-            .pointer_events(PointerEvents::None)
-            .into_element()
-    }
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    {
-        use crate::theme::theme;
-        view()
-            .pointer_events(PointerEvents::None)
-            .p_3()
-            .rounded(px(12.))
-            .bg(|| theme().popover)
-            .border_1()
-            .border_color(|| theme().border)
-            .text_color(|| theme().popover_foreground)
-            .child(text(options.formatted()))
             .into_element()
     }
 }
