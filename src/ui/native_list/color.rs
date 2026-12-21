@@ -1,6 +1,6 @@
 use super::*;
 
-/// 颜色行的弹出方式。默认 iOS 原生表格使用 Sheet，共享列表使用浮窗。
+/// 颜色行的弹出方式。默认 iOS 原生表格使用 Sheet，Basic 列表使用浮窗。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ListColorPresentation {
     #[default]

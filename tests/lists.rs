@@ -179,6 +179,222 @@ mod gallery_test {
     }
 
     #[component]
+    fn GalleryHome() -> impl IntoElement {
+        gallery::home()
+    }
+
+    #[test]
+    fn android_home_and_catalog_start_below_the_toolbar() {
+        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<GalleryHome>());
+        cfg.environment.os = nsh_core::platform::Os::Android;
+        cfg.header_heights = (px(56.), px(96.));
+        cfg.viewport = nsh_core::Size::new(px(390.), px(840.));
+        let mut app = Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        for label in ["组件示例", "Button"] {
+            let selector = format!("text:{label}");
+            app.wait_for(&selector).unwrap();
+            let id = app.screen().press_target(&selector).unwrap().unwrap();
+            let node = app
+                .screen()
+                .layout_nodes()
+                .into_iter()
+                .find(|n| n.id == id)
+                .unwrap();
+            assert!(node.bounds.origin.y >= px(56.), "{label} {:?}", node.bounds);
+            app.press(&selector).unwrap();
+        }
+    }
+
+    #[component]
+    fn BasicRows() -> impl IntoElement {
+        use super::{ListModel, ListRow, ListSection};
+        let mut checked = ListRow::new("daily", "每天");
+        checked.checked = true;
+        let model = signal(
+            ListModel::default().section(
+                ListSection::new("group", "设置")
+                    .header_menu("排序方式", &["默认顺序", "按名称"], "默认顺序")
+                    .row(ListRow::new("name", "名称").input("", false))
+                    .row(
+                        ListRow::new("alias", "别名")
+                            .subtitle("说明")
+                            .input("", false)
+                            .menu(&["清空"]),
+                    )
+                    .row(checked)
+                    .row(
+                        ListRow::new("theme", "主题")
+                            .picker(&["跟随系统", "深色"], "跟随系统")
+                            .menu(&["复制标题"]),
+                    )
+                    .row(
+                        ListRow::new("actions", "同步操作")
+                            .dropdown(&["立即同步"])
+                            .value("更多")
+                            .menu(&["复制标题"]),
+                    ),
+            ),
+        );
+        view()
+            .flex_1()
+            .child(
+                view()
+                    .on_press(move || model.update(|m| m.editing = !m.editing))
+                    .child(text("切换编辑")),
+            )
+            .child(native_list_with_options(
+                model,
+                true,
+                NativeListOptions::default().native_controls(false),
+                |_, _| {},
+            ))
+    }
+
+    #[test]
+    fn basic_choice_long_press_opens_only_the_target_menu() {
+        for (target, expected) in [
+            ("排序方式", "按名称"),
+            ("跟随系统", "深色"),
+            ("更多", "立即同步"),
+            ("主题", "复制标题"),
+        ] {
+            let mut app =
+                Headless::start(EngineConfig::new(nsh_testing::windowed_root::<BasicRows>()))
+                    .unwrap();
+            app.first_render().unwrap();
+            app.long_press(&format!("text:{target}")).unwrap();
+            app.wait_for(&format!("text:{expected}")).unwrap();
+            assert_eq!(app.shows("复制标题"), expected == "复制标题");
+            assert_eq!(app.shows("深色"), expected == "深色");
+        }
+    }
+
+    #[test]
+    fn basic_separators_are_one_device_pixel() {
+        for ratio in [1., 2., 3.] {
+            let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<BasicRows>());
+            cfg.environment.pixel_ratio = ratio;
+            let mut app = Headless::start(cfg).unwrap();
+            app.first_render().unwrap();
+            let heights = app
+                .screen()
+                .layout_nodes()
+                .into_iter()
+                .map(|n| n.bounds.size)
+                .filter(|s| s.width > px(100.) && s.height > px(0.) && s.height <= px(1.))
+                .map(|s| s.height.0 * ratio)
+                .collect::<Vec<_>>();
+            assert_eq!(heights, vec![1.; 4]);
+        }
+    }
+
+    #[test]
+    fn basic_switch_tap_keeps_feedback_after_release() {
+        use std::time::{Duration, SystemTime};
+        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<RefreshList>());
+        cfg.environment.os = nsh_core::platform::Os::Ios;
+        cfg.clock = nsh_core::time::Clock::manual(SystemTime::UNIX_EPOCH);
+        let mut app = Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        // Headless 运行平台动画到结束，用手动时钟核对行反馈的总时长。
+        let before = app.clock().now();
+        app.press("text:自动同步").unwrap();
+        let elapsed = app.clock().now().saturating_duration_since(before);
+        assert!(
+            (Duration::from_millis(220)..Duration::from_millis(270)).contains(&elapsed),
+            "{elapsed:?}"
+        );
+    }
+
+    #[test]
+    fn basic_centers_content_when_editing_hides_accessories() {
+        let mut app =
+            Headless::start(EngineConfig::new(nsh_testing::windowed_root::<BasicRows>())).unwrap();
+        app.first_render().unwrap();
+        let positions = |app: &Headless| {
+            let bounds = |s: &str| app.screen().layout(s).unwrap().unwrap().bounds;
+            [
+                bounds("text:名称"),
+                bounds("text:别名"),
+                bounds("text:说明"),
+                bounds("text:每天"),
+            ]
+        };
+        let before = positions(&app);
+        let checked = before[3];
+        let check = app
+            .screen()
+            .layout_nodes()
+            .into_iter()
+            .find(|n| {
+                n.kind == nsh_core::ViewKind::Canvas
+                    && n.bounds.origin.y >= checked.origin.y
+                    && n.bounds.origin.y < checked.origin.y + checked.size.height
+            })
+            .expect("普通单选行应有对勾")
+            .bounds;
+        assert_eq!(check.size, nsh_core::Size::new(px(22.), px(22.)));
+        assert_eq!(check.origin.y, checked.origin.y);
+        app.press("text:切换编辑").unwrap();
+        let after = positions(&app);
+        assert_eq!(before.map(|b| b.origin.y), after.map(|b| b.origin.y));
+    }
+
+    #[component]
+    fn NavigationList() -> impl IntoElement {
+        let model = signal(
+            super::ListModel::default().section(
+                super::ListSection::new("pages", "")
+                    .row(super::ListRow::new("a", "第一页").navigation())
+                    .row(super::ListRow::new("b", "第二页").navigation()),
+            ),
+        );
+        view()
+            .flex_1()
+            .child(
+                view()
+                    .on_press(move || model.update(|m| m.opened = None))
+                    .child(text("返回")),
+            )
+            .child(
+                view()
+                    .on_press(move || model.update(|m| m.sections[0].rows.reverse()))
+                    .child(text("倒序")),
+            )
+            .child(super::native_list(model, true, move |id, _| {
+                if id == "b" {
+                    model.update(|m| m.opened = Some(id.into()));
+                }
+            }))
+    }
+
+    #[test]
+    fn basic_navigation_tracks_accepted_id_until_return() {
+        let cfg = EngineConfig::new(nsh_testing::windowed_root::<NavigationList>());
+        let mut app = Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        let background = |app: &Headless| {
+            app.screen()
+                .view_style("label:第二页")
+                .unwrap()
+                .and_then(|style| style.background_color)
+        };
+        let normal = background(&app);
+        app.press("text:第一页").unwrap();
+        assert!(!app.screen().selected("label:第一页").unwrap());
+        app.press("text:第二页").unwrap();
+        assert!(app.screen().selected("label:第二页").unwrap());
+        assert_ne!(background(&app), normal);
+        app.press("text:倒序").unwrap();
+        assert!(app.screen().selected("label:第二页").unwrap());
+        assert!(!app.screen().selected("label:第一页").unwrap());
+        app.press("text:返回").unwrap();
+        assert!(!app.screen().selected("label:第二页").unwrap());
+        assert_eq!(background(&app), normal);
+    }
+
+    #[component]
     fn RefreshList() -> impl IntoElement {
         let count = signal(0u32);
         let release = signal(false);
@@ -209,6 +425,29 @@ mod gallery_test {
     }
 
     #[test]
+    fn mobile_basic_mounts_system_menus_only_for_available_rows() {
+        for os in [nsh_core::platform::Os::Ios, nsh_core::platform::Os::Android] {
+            let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<RefreshList>());
+            cfg.environment.os = os;
+            let mut app = Headless::start(cfg).unwrap();
+            app.first_render().unwrap();
+            let menus = |app: &Headless| {
+                app.screen()
+                    .layout_nodes()
+                    .iter()
+                    .filter(|node| node.kind == nsh_core::ViewKind::Native)
+                    .count()
+            };
+            // 三个工作区行、强调色与自动同步。禁用行和未指定菜单的选择行不挂载。
+            assert_eq!(menus(&app), 5);
+            app.press("text:切换编辑").unwrap();
+            assert_eq!(menus(&app), 0);
+            app.press("text:切换编辑").unwrap();
+            assert_eq!(menus(&app), 5);
+        }
+    }
+
+    #[test]
     fn pull_refreshes_once_per_task() {
         let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<RefreshList>());
         cfg.viewport = nsh_core::Size::new(px(390.), px(360.));
@@ -228,15 +467,21 @@ mod gallery_test {
         app.wait_for("text:刷新次数 1").unwrap();
         pull(&mut app, 500.);
         assert!(app.shows("刷新次数 1"));
+        app.press("text:切换编辑").unwrap();
+        app.press("text:结束刷新").unwrap();
+        app.wait(std::time::Duration::from_millis(300)).unwrap();
+        app.press("text:切换编辑").unwrap();
+        pull(&mut app, 500.);
+        app.wait_for("text:刷新次数 2").unwrap();
         app.press("text:结束刷新").unwrap();
         app.wait(std::time::Duration::from_millis(300)).unwrap();
         app.press("text:切换编辑").unwrap();
         pull(&mut app, 500.);
         app.wait(std::time::Duration::from_millis(300)).unwrap();
-        assert!(app.shows("刷新次数 1"));
+        assert!(app.shows("刷新次数 2"));
         app.press("text:切换编辑").unwrap();
         pull(&mut app, 500.);
-        app.wait_for("text:刷新次数 2").unwrap();
+        app.wait_for("text:刷新次数 3").unwrap();
     }
 
     #[test]
@@ -247,6 +492,20 @@ mod gallery_test {
         cfg.viewport = nsh_core::Size::new(px(390.), px(1800.));
         let mut app = Headless::start(cfg).unwrap();
         app.first_render().unwrap();
+        let field = app.screen().id("label:工作区名称").unwrap();
+        app.type_text("label:工作区名称", "Hello").unwrap();
+        assert_eq!(app.screen().id("label:工作区名称").unwrap(), field);
+        assert!(
+            app.screen()
+                .input_text("label:工作区名称")
+                .unwrap()
+                .unwrap()
+                .contains("Hello")
+        );
+        assert_eq!(
+            app.screen().input_text("label:别名").unwrap(),
+            app.screen().input_text("label:工作区名称").unwrap()
+        );
         app.right_click("text:工作区名称").unwrap();
         assert!(!app.screen().texts().contains(&"恢复默认名称"));
         assert!(!app.screen().texts().contains(&"复制标题"));
@@ -270,8 +529,12 @@ mod gallery_test {
             app.wait_for(&format!("text:最近动作：{title} · 复制标题"))
                 .unwrap();
         }
+        let switch = app.screen().id("label:自动同步").unwrap();
         app.press("text:自动同步").unwrap();
         app.wait_for("text:最近动作：自动同步 · 关闭").unwrap();
+        assert_eq!(app.screen().id("label:自动同步").unwrap(), switch);
+        app.press("text:自动同步").unwrap();
+        app.wait_for("text:最近动作：自动同步 · 开启").unwrap();
         app.press("text:主题模式").unwrap();
         app.press("text:深色").unwrap();
         app.wait_for("text:最近动作：深色").unwrap();

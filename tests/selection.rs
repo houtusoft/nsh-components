@@ -56,6 +56,9 @@ fn example_api() {
     ] {
         assert!(app.screen().texts().contains(&title), "{title}");
     }
+    app.long_press("text:海洋蓝").unwrap();
+    app.wait_for("text:青碧色").unwrap();
+    assert!(app.shows("当前选择：ocean"));
 }
 
 #[component]
@@ -125,4 +128,41 @@ fn desktop_basic_fallback_can_pick_and_sheet_can_pick() {
     app.wait_for("text:Second").unwrap();
     app.press("text:Second").unwrap();
     app.wait_for("text:count=1").unwrap();
+}
+
+#[test]
+fn held_fallback_trigger_opens_without_committing() {
+    for (trigger, option) in [("Alpha", "Charlie"), ("Pick", "Second")] {
+        let mut app = app(Os::MacOs);
+        app.long_press(&format!("text:{trigger}")).unwrap();
+        app.wait_for(&format!("text:{option}")).unwrap();
+        assert!(app.shows("count=0"));
+        app.press(&format!("text:{option}")).unwrap();
+        app.wait_for("text:count=1").unwrap();
+    }
+}
+
+#[test]
+fn moving_before_hold_cancels_fallback_menu() {
+    use nsh_testing::{TouchAction, TouchPointer};
+    let mut app = app(Os::MacOs);
+    app.touch(&[TouchPointer::new(
+        1,
+        vec![
+            TouchAction::Down {
+                target: "text:Alpha".into(),
+                position: Some(point(px(6.), px(6.))),
+            },
+            TouchAction::Move {
+                position: point(px(6.), px(50.)),
+            },
+            TouchAction::Pause {
+                duration: Some(std::time::Duration::from_millis(650)),
+            },
+            TouchAction::Up,
+        ],
+    )])
+    .unwrap();
+    assert!(!app.shows("Charlie"));
+    assert!(app.shows("count=0"));
 }

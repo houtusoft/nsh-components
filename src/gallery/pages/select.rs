@@ -27,15 +27,17 @@ pub fn render() -> impl IntoElement {
                 ui::card_content()
                     .gap_3()
                     .child(
-                        ui::select()
-                            .w_full()
-                            .searchable(true)
-                            .cleanable(true)
-                            .placeholder("选择配色方案")
-                            .accessibility_label("配色方案")
-                            .items(theme_items.clone())
-                            .value(move || SelectValue::Controlled(standard_val.get()))
-                            .on_change(move |v: &Option<SharedString>| standard_val.set(v.clone())),
+                        ui::native_select::basic_select(
+                            ui::select()
+                                .searchable(true)
+                                .cleanable(true)
+                                .placeholder("选择配色方案")
+                                .accessibility_label("配色方案")
+                                .items(theme_items.clone())
+                                .value(move || SelectValue::Controlled(standard_val.get()))
+                                .on_change(move |v: &Option<SharedString>| standard_val.set(v.clone())),
+                            false,
+                        ),
                     )
                     .child(
                         ui::select()

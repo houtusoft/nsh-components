@@ -84,7 +84,7 @@ fn show(
             let item = env.auto_local(item);
             for (name, flag) in [
                 ("setEnabled", row["disabled"] != true),
-                ("setCheckable", true),
+                ("setCheckable", state["actionsOnly"] != true),
                 ("setChecked", row["id"] == state["value"]),
             ] {
                 let ret = env
@@ -106,6 +106,17 @@ fn show(
         )?;
         popup
     };
+    let dismiss = if dialog {
+        "android/content/DialogInterface$OnDismissListener"
+    } else {
+        "android/widget/PopupMenu$OnDismissListener"
+    };
+    env.call_method(
+        &popup,
+        "setOnDismissListener",
+        format!("(L{dismiss};)V"),
+        &[JValue::Object(listener.as_obj())],
+    )?;
     env.call_method(&popup, "show", "()V", &[])?;
     env.new_global_ref(popup)
 }
@@ -120,6 +131,7 @@ impl Anchor {
     fn dismiss(&mut self, env: &mut JNIEnv<'_>) -> Result<()> {
         let popup = self.popup.lock().unwrap().take();
         if let Some(popup) = popup {
+            self.ctx.emit("open", false.into());
             env.call_method(popup, "dismiss", "()V", &[])?;
         }
         self.listeners.clear();
@@ -162,54 +174,84 @@ impl Anchor {
         }
         let ctx = self.ctx.clone();
         let items = state["items"].clone();
-        let handle = proxy::implement(
-            env,
-            &[if dialog {
-                "android.content.DialogInterface$OnClickListener"
-            } else {
-                "android.widget.PopupMenu$OnMenuItemClickListener"
-            }],
-            move |env, method, args| {
-                let index = match method {
-                    "onClick" => {
-                        let obj = env.get_object_array_element(args, 0)?;
-                        env.call_method(obj, "dismiss", "()V", &[])?;
-                        let which = env.get_object_array_element(args, 1)?;
-                        env.call_method(which, "intValue", "()I", &[])?.i()?
+        let current = self.popup.clone();
+        let interfaces = if dialog {
+            [
+                "android.content.DialogInterface$OnClickListener",
+                "android.content.DialogInterface$OnDismissListener",
+            ]
+        } else {
+            [
+                "android.widget.PopupMenu$OnMenuItemClickListener",
+                "android.widget.PopupMenu$OnDismissListener",
+            ]
+        };
+        let handle = proxy::implement(env, &interfaces, move |env, method, args| {
+            let index = match method {
+                "onDismiss" => {
+                    // Android 也会在点外部或按返回键时通知，忽略上次弹层迟到的回调。
+                    let closed = env.get_object_array_element(args, 0)?;
+                    let mut active = current.lock().unwrap();
+                    if let Some(popup) = active.as_ref()
+                        && env.is_same_object(popup.as_obj(), &closed)?
+                    {
+                        active.take();
+                        drop(active);
+                        ctx.emit("open", false.into());
                     }
-                    "onMenuItemClick" => {
-                        let item = env.get_object_array_element(args, 0)?;
-                        env.call_method(item, "getItemId", "()I", &[])?.i()? - 1
-                    }
-                    _ => return Ok(None),
-                };
-                if let Some(row) = items.get(index as usize) {
-                    ctx.emit("change", row["id"].clone())
-                }
-                if dialog {
                     return Ok(None);
                 }
-                let yes = env
-                    .get_static_field("java/lang/Boolean", "TRUE", "Ljava/lang/Boolean;")?
-                    .l()?;
-                Ok(Some(env.new_global_ref(yes)?))
-            },
-        )?;
+                "onClick" => {
+                    let obj = env.get_object_array_element(args, 0)?;
+                    env.call_method(obj, "dismiss", "()V", &[])?;
+                    let which = env.get_object_array_element(args, 1)?;
+                    env.call_method(which, "intValue", "()I", &[])?.i()?
+                }
+                "onMenuItemClick" => {
+                    let item = env.get_object_array_element(args, 0)?;
+                    env.call_method(item, "getItemId", "()I", &[])?.i()? - 1
+                }
+                _ => return Ok(None),
+            };
+            if let Some(row) = items.get(index as usize) {
+                ctx.emit("change", row["id"].clone())
+            }
+            if dialog {
+                return Ok(None);
+            }
+            let yes = env
+                .get_static_field("java/lang/Boolean", "TRUE", "Ljava/lang/Boolean;")?
+                .l()?;
+            Ok(Some(env.new_global_ref(yes)?))
+        })?;
         let listener = env.new_global_ref(handle.as_obj())?;
         let current = self.popup.clone();
+        let ctx = self.ctx.clone();
         let click = proxy::implement(
             env,
-            &["android.view.View$OnClickListener"],
+            &[
+                "android.view.View$OnClickListener",
+                "android.view.View$OnLongClickListener",
+            ],
             move |env, method, args| {
-                if method == "onClick" {
+                if matches!(method, "onClick" | "onLongClick") && current.lock().unwrap().is_none()
+                {
                     let anchor = env.get_object_array_element(args, 0)?;
                     if env
                         .call_method(&anchor, "isAttachedToWindow", "()Z", &[])?
                         .z()?
+                        && env.call_method(&anchor, "isEnabled", "()Z", &[])?.z()?
                     {
                         let popup = show(env, &anchor, &state, &listener)?;
                         *current.lock().unwrap() = Some(popup);
+                        ctx.emit("open", true.into());
                     }
+                }
+                if method == "onLongClick" {
+                    let yes = env
+                        .get_static_field("java/lang/Boolean", "TRUE", "Ljava/lang/Boolean;")?
+                        .l()?;
+                    return Ok(Some(env.new_global_ref(yes)?));
                 }
                 Ok(None)
             },
@@ -218,6 +260,12 @@ impl Anchor {
             &self.button,
             "setOnClickListener",
             "(Landroid/view/View$OnClickListener;)V",
+            &[JValue::Object(click.as_obj())],
+        )?;
+        env.call_method(
+            &self.button,
+            "setOnLongClickListener",
+            "(Landroid/view/View$OnLongClickListener;)V",
             &[JValue::Object(click.as_obj())],
         )?;
         self.listeners = vec![click, handle];
@@ -235,6 +283,16 @@ impl NativeComponent for Anchor {
         {
             let _ = env.exception_clear();
             eprintln!("无法更新 Android 选择器")
+        }
+    }
+    fn command(&mut self, env: &mut JNIEnv<'_>, name: &str, _: &JsonValue) {
+        if name == "open"
+            && env
+                .call_method(&self.button, "performClick", "()Z", &[])
+                .is_err()
+        {
+            let _ = env.exception_clear();
+            eprintln!("无法打开 Android 选择器");
         }
     }
     fn destroy(&mut self, env: &mut JNIEnv<'_>) {

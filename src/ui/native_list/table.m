@@ -16,6 +16,7 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
 @end
 @implementation NSHListMenuButton
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
+    if (self.hasRowMenu) return [super pointInside:point withEvent:event];
     NSHListCell *cell = self.row;
     return cell && CGRectContainsPoint(cell.bounds, [self convertPoint:point toView:cell]);
 }
@@ -44,8 +45,8 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
     UIView *hit = [super hitTest:point withEvent:event];
     if (hit && [self.accessoryView isKindOfClass:NSHListMenuButton.class]) {
         NSHListMenuButton *button = (NSHListMenuButton *)self.accessoryView;
-        // 按钮的主菜单在按下时就会抢走长按。需要行菜单时由表格识别轻点与长按。
-        if (button.hasRowMenu) return self;
+        // 右侧按钮原生处理长按和滑动选取，正文区域仍由列表区分轻点与行菜单。
+        if (![button pointInside:[self convertPoint:point toView:button] withEvent:event]) return self;
         return button;
     }
     return hit;
@@ -244,9 +245,10 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     NSString *key = [self.source itemIdentifierForIndexPath:path];
     NSDictionary *row = self.source.rows[key];
     if (![row[@"menu"] count] || [row[@"disabled"] boolValue] || [row[@"kind"] isEqual:@"select"]) return nil;
-    UIView *input = [(NSHListCell *)[list cellForItemAtIndexPath:path] accessoryView];
-    if (([input isKindOfClass:UITextField.class] || [input isKindOfClass:UITextView.class]) &&
-        CGRectContainsPoint(input.bounds, [list convertPoint:point toView:input])) return nil;
+    UIView *control = [(NSHListCell *)[list cellForItemAtIndexPath:path] accessoryView];
+    if (([control isKindOfClass:UITextField.class] || [control isKindOfClass:UITextView.class] ||
+         [control isKindOfClass:UIButton.class]) &&
+        CGRectContainsPoint(control.bounds, [list convertPoint:point toView:control])) return nil;
     __weak typeof(self) weak = self;
     return [UIContextMenuConfiguration configurationWithIdentifier:key previewProvider:nil actionProvider:^UIMenu *(__unused NSArray *suggestions) {
         return [weak menu:row[@"menu"] key:key kind:@"menu"];
@@ -308,7 +310,11 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
         UIButton *button;
         if ([kind isEqual:@"wheel"]) {
             button = [UIButton buttonWithConfiguration:config primaryAction:nil];
-            button.userInteractionEnabled = NO;
+            [button addAction:[UIAction actionWithHandler:^(__unused UIAction *a) {
+                [weak showWheel:key];
+            }] forControlEvents:UIControlEventTouchUpInside];
+            [button addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(holdWheel:)]];
+            button.accessibilityIdentifier = key;
         } else {
             NSHListMenuButton *trigger = [NSHListMenuButton buttonWithType:UIButtonTypeCustom];
             trigger.configuration = config;
@@ -543,6 +549,25 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
 - (void)collectionView:(UICollectionView *)list didDeselectItemAtIndexPath:(NSIndexPath *)path {
     if (list.isEditing) [self send:[self.source itemIdentifierForIndexPath:path] kind:@"select" value:@NO];
 }
+- (void)holdWheel:(UILongPressGestureRecognizer *)hold {
+    if (hold.state == UIGestureRecognizerStateBegan) [self showWheel:hold.view.accessibilityIdentifier];
+}
+- (void)showWheel:(NSString *)key {
+    NSDictionary *r = self.source.rows[key];
+    if (![r[@"kind"] isEqual:@"wheel"] || [r[@"disabled"] boolValue] || self.collectionView.isEditing) return;
+    [self.collectionView endEditing:YES];
+    if (self.presentedViewController || self.wheelPanel) return;
+    NSMutableArray *items = [NSMutableArray array];
+    for (NSString *label in r[@"options"])
+        [items addObject:@{@"id":label, @"label":label, @"disabled":@NO}];
+    NSDictionary *state = @{@"mode":@"Wheel", @"items":items, @"value":r[@"value"],
+                            @"prompt":[@"选择" stringByAppendingString:r[@"title"]]};
+    __weak typeof(self) weak = self;
+    self.wheelKey = key;
+    self.wheelPanel = NSHShowSelectPanel(self, state, self.collectionView.tintColor, ^(NSString *value) {
+        if ([weak.source.rows[key][@"kind"] isEqual:@"wheel"]) [weak send:key kind:@"choose" value:value];
+    });
+}
 - (void)collectionView:(UICollectionView *)list didSelectItemAtIndexPath:(NSIndexPath *)path {
     [list endEditing:YES];
     NSString *key = [self.source itemIdentifierForIndexPath:path];
@@ -571,17 +596,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
         return;
     }
     if ([r[@"kind"] isEqual:@"wheel"]) {
-        if (self.presentedViewController || self.wheelPanel) return;
-        NSMutableArray *items = [NSMutableArray array];
-        for (NSString *label in r[@"options"])
-            [items addObject:@{@"id":label, @"label":label, @"disabled":@NO}];
-        NSDictionary *state = @{@"mode":@"Wheel", @"items":items, @"value":r[@"value"],
-                                @"prompt":[@"选择" stringByAppendingString:r[@"title"]]};
-        __weak typeof(self) weak = self;
-        self.wheelKey = key;
-        self.wheelPanel = NSHShowSelectPanel(self, state, list.tintColor, ^(NSString *value) {
-            if ([weak.source.rows[key][@"kind"] isEqual:@"wheel"]) [weak send:key kind:@"choose" value:value];
-        });
+        [self showWheel:key];
         return;
     }
     // 直接拨动 UISwitch 自带反馈，只有点按整行才需要补一次。

@@ -9,14 +9,23 @@ use std::{
     rc::Rc,
 };
 unsafe extern "C" {
-    fn nsh_select_create(callback: &DynBlock<dyn Fn(*const c_char)>) -> *mut UIView;
+    fn nsh_select_create(
+        callback: &DynBlock<dyn Fn(*const c_char)>,
+        visibility: &DynBlock<dyn Fn(i32)>,
+    ) -> *mut UIView;
     fn nsh_select_update(view: &UIView, state: &NSString);
+    fn nsh_select_open(view: &UIView);
     fn nsh_select_close(view: &UIView);
 }
 struct Anchor(Retained<UIView>);
 impl NativeComponent for Anchor {
     fn view(&self) -> &UIView {
         &self.0
+    }
+    fn command(&mut self, name: &str, _: &JsonValue) {
+        if name == "open" {
+            unsafe { nsh_select_open(&self.0) }
+        }
     }
     fn set_prop(&mut self, name: &str, value: Option<&JsonValue>) {
         if name == "state"
@@ -36,6 +45,10 @@ pub(crate) fn register_ios(c: &Components) {
         "nsh-components/select",
         Rc::new(|ctx| {
             MainThreadMarker::new().expect("UIKit 主线程");
+            let events = ctx.clone();
+            let visibility = RcBlock::new(move |open: i32| {
+                events.emit("open", JsonValue::Bool(open != 0));
+            });
             let block = RcBlock::new(move |id: *const c_char| {
                 // 字符串由当前回调的 NSString 持有，返回前复制。
                 if !id.is_null() {
@@ -45,8 +58,8 @@ pub(crate) fn register_ios(c: &Components) {
                     )
                 }
             });
-            let view =
-                unsafe { Retained::from_raw(nsh_select_create(&block)) }.expect("创建选择器");
+            let view = unsafe { Retained::from_raw(nsh_select_create(&block, &visibility)) }
+                .expect("创建选择器");
             Box::new(Anchor(view))
         }),
     )

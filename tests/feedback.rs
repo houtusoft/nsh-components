@@ -83,3 +83,27 @@ fn test_glass_effect_controls() {
     assert_eq!(a.screen().count("text:顶部控制栏").unwrap(), 0);
     assert_eq!(a.screen().count("text:悬浮控制栏").unwrap(), 0);
 }
+
+#[test]
+fn glass_search_follows_keyboard_without_remounting() {
+    let mut app = render::<Glass>();
+    app.press("text:搜索").unwrap();
+    app.set_environment("底部安全区", |e| e.safe_area.bottom = px(34.))
+        .unwrap();
+    let field = "label:搜索色卡";
+    let y = |app: &Headless| app.screen().layout(field).unwrap().unwrap().bounds.origin.y;
+    let initial = y(&app);
+    let id = app.screen().id(field).unwrap();
+    app.type_text(field, "玫红").unwrap();
+    assert!(app.shows("2. 落日玫红"));
+    assert!(!app.shows("1. 极光青蓝"));
+    app.set_environment("打开键盘", |e| e.keyboard_height = px(310.))
+        .unwrap();
+    assert_eq!(y(&app), initial - px(310. - 34.));
+    assert_eq!(app.screen().id(field).unwrap(), id);
+    app.set_environment("关闭键盘", |e| e.keyboard_height = px(0.))
+        .unwrap();
+    assert_eq!(y(&app), initial);
+    app.press("label:清除搜索").unwrap();
+    assert!(app.shows("1. 极光青蓝"));
+}

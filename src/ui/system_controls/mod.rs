@@ -90,35 +90,11 @@ pub fn system_switch(
     }
     #[cfg(any(target_os = "ios", target_os = "android"))]
     {
-        use nsh_core::JsonValue;
-        // UISwitch 会按系统规格自行定宽，布局需为滑块和标签保留各自的空间。
-        #[cfg(target_os = "ios")]
-        let (width, gap) = if objc2::available!(ios = 26.0) {
-            (63., 12.)
-        } else {
-            (51., 12.)
-        };
-        #[cfg(target_os = "android")]
-        let (width, gap) = (54., 8.);
-        let revision = signal(0u32);
         view()
             .flex_row()
             .items_center()
-            .gap(px(gap))
-            .child(
-                control("switch", label, disabled)
-                    .w(px(width))
-                    .h(px(32.))
-                    .prop("value", move || {
-                        JsonValue::Array(vec![checked().into(), revision.get().into()])
-                    })
-                    .on_native_event(move |e: &nsh_core::element::NativeEvent| {
-                        if !disabled && let Some(b) = e.data.as_bool() {
-                            revision.update(|n| *n = n.wrapping_add(1));
-                            change(b)
-                        }
-                    }),
-            )
+            .gap(px(if cfg!(target_os = "ios") { 12. } else { 8. }))
+            .child(switch_control(label, checked, disabled, change))
             .child(
                 view()
                     .disabled(disabled)
@@ -127,6 +103,38 @@ pub fn system_switch(
                     .child(text(label)),
             )
     }
+}
+
+/// 列表已有标题，单独挂载开关以保留系统手势和受控值回写。
+#[cfg(any(target_os = "ios", target_os = "android"))]
+pub(super) fn switch_control(
+    label: &str,
+    checked: impl Fn() -> bool + 'static,
+    disabled: bool,
+    change: impl Fn(bool) + 'static,
+) -> impl IntoElement {
+    use nsh_core::JsonValue;
+    #[cfg(target_os = "ios")]
+    let width = if objc2::available!(ios = 26.0) {
+        63.
+    } else {
+        51.
+    };
+    #[cfg(target_os = "android")]
+    let width = 54.;
+    let revision = signal(0u32);
+    control("switch", label, disabled)
+        .w(px(width))
+        .h(px(32.))
+        .prop("value", move || {
+            JsonValue::Array(vec![checked().into(), revision.get().into()])
+        })
+        .on_native_event(move |e: &nsh_core::element::NativeEvent| {
+            if !disabled && let Some(b) = e.data.as_bool() {
+                revision.update(|n| *n = n.wrapping_add(1));
+                change(b)
+            }
+        })
 }
 
 /// 移动端原生单值横向滑块（iOS `UISlider` / Android `SeekBar`，范围 0..=100，步长 0 表示连续）。

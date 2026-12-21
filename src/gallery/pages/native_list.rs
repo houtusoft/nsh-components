@@ -38,7 +38,7 @@ fn initial_list_model() -> ListModel {
                     "默认顺序",
                 )
                 .menu(&["工作区菜单"])
-                .footer("导航行在 iOS 上跟随 UIKit 转场淡出或恢复选中高亮。")
+                .footer("打开详情后保留导航行高亮，返回时取消。")
                 .row(
                     Row::new("nav", "导航")
                         .navigation()
@@ -120,6 +120,7 @@ pub fn render() -> impl IntoElement {
 pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyElement> {
     let model = signal(initial_list_model());
     let basic = signal(!cfg!(target_os = "ios"));
+    let native_controls = signal(true);
     let reject = signal(false);
     let delays = signal(true);
     let refresh_count = signal(0u32);
@@ -274,6 +275,14 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
                     .child("延迟触摸反馈"),
             )
         })
+        .when(cfg!(any(target_os = "ios", target_os = "android")), |v| {
+            v.child(when(basic, move || {
+                ui::dropdown_menu_checkbox_item()
+                    .checked(native_controls)
+                    .on_change(move |v: &bool| native_controls.set(*v))
+                    .child("优先原生控件")
+            }))
+        })
         .child(when(basic, move || {
             ui::dropdown_menu_checkbox_item()
                 .checked(move || model.with(|m| m.square_selection))
@@ -410,11 +419,11 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
                             })
                             .accessibility_label("列表实现")
                             .child(ui::toggle_group_item().value("ios").child("原生"))
-                            .child(ui::toggle_group_item().value("basic").child("共享")),
+                            .child(ui::toggle_group_item().value("basic").child("Basic")),
                     )
                 })
                 .when(!cfg!(target_os = "ios"), |v| {
-                    v.child(crate::gallery::note("共享列表"))
+                    v.child(crate::gallery::note("Basic 列表"))
                 })
                 .into_element()
         }))
@@ -489,6 +498,7 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
         .child(controls)
         .child(dynamic(move || {
             let options = ui::NativeListOptions::default()
+                .native_controls(native_controls)
                 .delays_content_touches(delays)
                 .on_refresh(move || async move {
                     last.set("正在刷新…".into());

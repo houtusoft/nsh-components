@@ -77,15 +77,17 @@ pub fn render() -> impl IntoElement {
                                     view()
                                         .gap_3()
                                         .child(
-                                            ui::select()
-                                                .w_full()
-                                                .items(options)
-                                                .value(move || {
-                                                    SelectValue::Controlled(choice.get())
-                                                })
-                                                .on_change(move |v: &Option<SharedString>| {
-                                                    choice.set(v.clone())
-                                                }),
+                                            ui::native_select::basic_select(
+                                                ui::select()
+                                                    .items(options)
+                                                    .value(move || {
+                                                        SelectValue::Controlled(choice.get())
+                                                    })
+                                                    .on_change(move |v: &Option<SharedString>| {
+                                                        choice.set(v.clone())
+                                                    }),
+                                                false,
+                                            ),
                                         )
                                         .child(
                                             row()

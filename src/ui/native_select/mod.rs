@@ -59,6 +59,7 @@ pub struct NativeSelect {
     mode: SelectMode,
     disabled: bool,
     native_trigger: bool,
+    actions_only: bool,
     trigger: Option<AnyElement>,
 }
 
@@ -70,8 +71,75 @@ pub fn native_select(items: Vec<SelectItem>) -> NativeSelect {
         mode: SelectMode::Auto,
         disabled: false,
         native_trigger: false,
+        actions_only: false,
         trigger: None,
     }
+}
+
+#[cfg(any(target_os = "ios", target_os = "android"))]
+/// 分组标题或行尾的独立触发器，行正文也可请求它展开。
+pub(super) struct ListSelectTrigger {
+    #[cfg(target_os = "android")]
+    pub content: AnyElement,
+    pub target: nsh_core::element::ElementRef,
+    pub label: String,
+    pub header: bool,
+    pub open: Signal<bool>,
+}
+
+// 共享 Select 的轻点由内部触发器处理。观察同一触摸序列，滚动或多指时放弃，
+// 识别长按后取消内层点击，防止松手又把已打开的菜单关掉。
+fn hold_to_open(open: Signal<bool>, disabled: bool) -> View {
+    use nsh_core::{TouchEvent, TouchPhase};
+    let anchor = element_ref();
+    let hold = stored(None::<(Point<Points>, Spawned<()>)>);
+    view().w_full().element_ref(&anchor).when(!disabled, |v| {
+        v.on_touch(move |e: &TouchEvent| {
+            if let [p] = e.points.as_slice()
+                && e.phase == TouchPhase::Move
+                && hold.with(|task| {
+                    task.as_ref().is_some_and(|(start, _)| {
+                        let delta = p.page - *start;
+                        delta.x.0.hypot(delta.y.0) <= 10.
+                    })
+                })
+            {
+                return;
+            }
+            if let Some((_, timer)) = hold.replace(None) {
+                timer.cancel();
+            }
+            if e.phase == TouchPhase::Start
+                && let [p] = e.points.as_slice()
+                && !open.get_untracked()
+            {
+                let task = set_timeout(std::time::Duration::from_millis(400), move || {
+                    hold.replace(None);
+                    anchor.cancel_press();
+                    open.set(true);
+                });
+                hold.replace(Some((p.page, task)));
+            }
+        })
+    })
+}
+
+// 共享触发器的开关统一受控，继续由上游处理键盘、搜索和选值。
+pub(crate) fn basic_select(select: nsh_longbridge::SelectElement, disabled: bool) -> AnyElement {
+    let open = signal(false);
+    hold_to_open(open, disabled)
+        .child(
+            select
+                .w_full()
+                .disabled(disabled)
+                .open(move || Some(open.get()))
+                .on_open_change(move |event: &nsh_longbridge::SelectEvent| {
+                    if let nsh_longbridge::SelectEvent::OpenChange(next, _) = event {
+                        open.set(*next);
+                    }
+                }),
+        )
+        .into_element()
 }
 
 impl NativeSelect {
@@ -121,13 +189,23 @@ impl NativeSelect {
         value: impl Fn() -> Option<SharedString> + Copy + 'static,
         change: impl Fn(SharedString) + 'static,
     ) -> AnyElement {
-        self.bind_content(None, value, change)
+        self.bind_content(
+            #[cfg(any(target_os = "ios", target_os = "android"))]
+            None,
+            value,
+            change,
+        )
     }
 
-    // 列表已提供完整的标题、值和边距，复用同一原生点击层。
+    pub(super) fn actions_only(mut self, actions: bool) -> Self {
+        self.actions_only = actions;
+        self
+    }
+
+    // 列表已提供完整的标题、值和边距，使用行自身的点击事件。
     pub(super) fn bind_content(
         mut self,
-        row: Option<AnyElement>,
+        #[cfg(any(target_os = "ios", target_os = "android"))] row: Option<ListSelectTrigger>,
         value: impl Fn() -> Option<SharedString> + Copy + 'static,
         change: impl Fn(SharedString) + 'static,
     ) -> AnyElement {
@@ -142,27 +220,27 @@ impl NativeSelect {
             }
         });
 
-        // 桌面端与 Basic 模式直接使用 nsh-longbridge::select()
         if mode == SelectMode::Basic {
-            let choose = choose.clone();
-            return nsh_longbridge::select()
-                .w_full()
-                .items(data.items.clone())
-                .placeholder(data.placeholder.clone())
-                .disabled(disabled)
-                .accessibility_label(data.placeholder.clone())
-                .value(move || nsh_longbridge::SelectValue::Controlled(value()))
-                .on_change(move |v: &Option<SharedString>| {
-                    if let Some(id) = v {
-                        choose(id.clone());
-                    }
-                })
-                .into_element();
+            return basic_select(
+                nsh_longbridge::select()
+                    .items(data.items.clone())
+                    .placeholder(data.placeholder.clone())
+                    .accessibility_label(data.placeholder.clone())
+                    .value(move || nsh_longbridge::SelectValue::Controlled(value()))
+                    .on_change(move |v: &Option<SharedString>| {
+                        if let Some(id) = v {
+                            choose(id.clone());
+                        }
+                    }),
+                disabled,
+            );
         }
 
         let open = signal(false);
         let display = data.clone();
-        let trigger = row.unwrap_or_else(|| {
+        #[cfg(target_os = "ios")]
+        let plain = !data.native_trigger && custom.is_none() && mode == SelectMode::Dropdown;
+        let trigger = || {
             view()
                 .w_full()
                 .min_h(px(40.))
@@ -190,7 +268,7 @@ impl NativeSelect {
                         .text_color(|| theme().muted_foreground),
                 )
                 .into_element()
-        });
+        };
 
         #[cfg(any(target_os = "android", target_os = "ios"))]
         if !matches!(mode, SelectMode::Basic | SelectMode::Sheet)
@@ -198,6 +276,11 @@ impl NativeSelect {
         {
             let snapshot = data.clone();
             let system = data.native_trigger;
+            #[cfg(not(target_os = "ios"))]
+            let plain = false;
+            let row_open = row.as_ref().map(|r| r.open);
+            let label = row.as_ref().map(|r| r.label.clone());
+            let header = row.as_ref().is_some_and(|r| r.header);
             let items: Vec<_> = snapshot
                 .items
                 .iter()
@@ -217,31 +300,69 @@ impl NativeSelect {
                     let id = value();
                     serde_json::json!({
                         "items": items,
-                        "title": snapshot.label(id.as_deref()),
+                        "title": label.as_deref().unwrap_or_else(|| snapshot.label(id.as_deref())),
+                        "plain": plain || label.is_some(),
+                        "header": header,
                         "value": id.as_deref(),
                         "prompt": snapshot.placeholder.as_ref() as &str,
                         "mode": format!("{mode:?}"),
                         "disabled": disabled,
                         "system": system,
+                        "actionsOnly": snapshot.actions_only,
                         "color": nsh_core::Color::from(nsh_core::element::color(theme().primary)).0,
                     })
                 })
-                .on_native_event(move |e: &nsh_core::element::NativeEvent| {
-                    if let Some(id) = e.data.as_str() {
-                        choose(id.to_owned().into());
-                    }
-                });
-            return if system {
+                .on_native_event(
+                    move |e: &nsh_core::element::NativeEvent| match e.name.as_ref() {
+                        "change" => {
+                            if let Some(id) = e.data.as_str() {
+                                choose(id.to_owned().into());
+                            }
+                        }
+                        "open" => {
+                            if let (Some(open), Some(next)) = (row_open, e.data.as_bool()) {
+                                open.set(next);
+                            }
+                        }
+                        _ => {}
+                    },
+                );
+            return if let Some(row) = row {
+                let anchor = anchor
+                    .accessibility_elements_hidden(!header)
+                    .element_ref(&row.target);
+                #[cfg(target_os = "ios")]
+                {
+                    let font = if header {
+                        "15px sans-serif"
+                    } else {
+                        "17px sans-serif"
+                    };
+                    anchor
+                        .w(nsh_core::element::measure_text(font, &row.label) + px(26.))
+                        .max_w(relative(1.))
+                        .h(px(if header { 41. } else { 28. }))
+                        .into_element()
+                }
+                #[cfg(target_os = "android")]
+                {
+                    view()
+                        .child(row.content)
+                        .child(anchor.absolute().inset_0().h_full())
+                        .into_element()
+                }
+            } else if system || plain {
                 anchor.into_element()
             } else {
                 view()
                     .w_full()
-                    .child(trigger)
+                    .child(trigger())
                     .child(anchor.absolute().inset_0().h_full())
                     .into_element()
             };
         }
 
+        let trigger = trigger();
         // 共享 Sheet 模式（Android / 桌面端显式 SelectMode::Sheet）委托给 nsh-longbridge::sheet()
         let mut list = view().p_3().gap_1();
         let mut group = None;
@@ -300,7 +421,7 @@ impl NativeSelect {
                 })
                 .on_native_event(move |_: &nsh_core::element::NativeEvent| {
                     if !disabled {
-                        open.set(!open.get());
+                        open.set(true);
                     }
                 })
                 .into_element()
@@ -330,7 +451,7 @@ impl NativeSelect {
                     open.set(*next);
                 }
             })
-            .trigger(trigger_el)
+            .trigger(hold_to_open(open, disabled).child(trigger_el))
             .child(
                 nsh_longbridge::sheet_content()
                     .side(Placement::Bottom)

@@ -7,6 +7,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/ui/native_select/Select.h");
     for (name, path) in [
         ("nsh_table", "src/ui/native_list/table.m"),
+        ("nsh_basic", "src/ui/native_list/basic.m"),
         ("nsh_select", "src/ui/native_select/Select.m"),
         ("nsh_launch", "src/theme/launch.m"),
     ] {

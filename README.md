@@ -4,7 +4,7 @@
 
 - **样式与动效底座**：完整接入 `nsh-longbridge` 的全部 56 个标准组件（`Button`、`Dialog`、`Sheet`、`Select`、`DataTable`、`Command`、`Tree`、`Toaster`、`ResizablePanelGroup`、`Stepper` 等），沿用其语义令牌、交互动效与设计规范，不重复造轮子。
 - **核心原生与扩展能力**：在 `nsh-longbridge` 之外提供 6 项专属组件/预设，以及移动端原生控件扩展：
-  - `NativeList`：iOS `UICollectionView List` 分组列表（支持分组标题菜单、导航高亮联动、编辑多选、上下文菜单、Switch/Picker/Dropdown/Wheel/Input 与 **ColorPicker 颜色行**），Android/桌面使用遵循 `nsh-longbridge` 风格的分段分组实现。
+  - `NativeList`：iOS `UICollectionView List` 分组列表（支持分组标题菜单、导航高亮联动、编辑多选、上下文菜单、Switch/Picker/Dropdown/Wheel/Input 与 **ColorPicker 颜色行**），Android、桌面及显式选择 Basic 的 iOS 使用 NSH Item 分组列表。
   - `NativeDialog`：直接暴露 NSH 底层 `nsh_base::alert_dialog()`（iOS `UIAlertController` / Android `AlertDialog` 与 ActionSheet）。
   - `GlassEffect`：封装 iOS 26 液态玻璃（`UIGlassEffect`）能力检测与低版本卡片降级。
   - `ColorPicker`：基于 `nsh_base::color_picker` 与 `nsh-longbridge` 主题令牌构建，支持与 `NativeList` 颜色行无缝联动。
@@ -90,9 +90,13 @@ pub fn App() -> impl IntoElement {
 }
 ```
 
+### NativeList Basic 列表
+
+`native_list(model, true, on_action)` 使用 NSH Item 排版。Basic 列表默认优先使用移动端原生开关、选择器和上下文菜单。可通过 `native_list_with_options` 传入 `NativeListOptions::default().native_controls(false)`，或在移动端示例中关闭「选项 → 优先原生控件」。导航行按 `ListModel::opened` 的行 ID 保持高亮，返回时由宿主清空。
+
 ### NativeList 分组标题菜单
 
-`ListSection::header_menu` 在标题右侧显示单选菜单。iOS 原生列表使用 UIKit 的 `UIButton` 和 `UIMenu`，共享列表使用 `DropdownMenu`。分组的 `.menu()` 仍用于行长按菜单，两者可以同时设置。
+`ListSection::header_menu` 在标题右侧显示单选菜单。iOS 原生列表使用 UIKit 的 `UIButton` 和 `UIMenu`，Basic 列表默认优先使用移动端原生选择器，关闭原生控件或在桌面端使用 `DropdownMenu`。分组的 `.menu()` 仍用于行长按菜单，两者可以同时设置。
 
 ```rust
 use nsh_components::ui::{ListRow, ListSection};
@@ -111,15 +115,15 @@ let workspace = ListSection::new("workspace", "工作区")
 
 ### NativeList 编辑、输入和取色
 
-iOS 原生列表在编辑时使用 UIKit 系统多选。可从选择圈单指拖动，也可双指拖动，跨分组连续选择或取消。调用方按行 ID 处理 `ListAction::Select(bool)` 并更新 `selected`。共享列表保留点按多选和方形标记。单行输入按完成收起键盘，多行输入保留换行。普通模式下输入、Picker、Dropdown 和 Wheel 行不继承列表或分组的长按菜单，如需额外操作可在该行显式调用 `.menu(...)`。
+iOS 原生列表在编辑时使用 UIKit 系统多选。可从选择圈单指拖动，也可双指拖动，跨分组连续选择或取消。调用方按行 ID 处理 `ListAction::Select(bool)` 并更新 `selected`。Basic 列表保留点按多选和方形标记。单行输入按完成收起键盘，多行输入保留换行。普通模式下输入、Picker、Dropdown 和 Wheel 行不继承列表或分组的长按菜单，如需额外操作可在该行显式调用 `.menu(...)`。
 
 示例在编辑时提供「全选 / 取消全选」，只统计可选且未禁用的行。普通模式下，除「工作区名称」外的可用行都支持长按或右键菜单。「别名」标题提供恢复默认名称和清空操作，输入区保留文本编辑菜单。
 
 - `.switch(true)` 默认在点按整行切换时提供触觉反馈，可用 `.switch_haptics(false)` 关闭，也可在示例「选项 → 开关行震动」中切换。iOS 整行点击使用轻触反馈，直接拨动 UISwitch 的反馈由系统控制。使用完整 ListRow 结构体字面量时需补充 `switch_haptics` 字段。
-- `.picker(&["浅色", "深色"], "浅色")` 和 `.wheel(&["每天", "每周"], "每天")` 都通过 `ListAction::Choose` 通知宿主更新行的 `value`。iOS 两种列表的 Wheel 与独立 `SelectMode::Wheel` 共用原生滚轮，确认才提交。iOS 16 起默认高度 264 pt，旧系统使用中档高度。非 iOS 列表回退单选菜单。
-- `.dropdown(&["立即同步", "查看同步记录"]).value("更多")` 用固定文案打开操作菜单，点击只发出 `ListAction::Dropdown`，不保存选择。Picker 和 Dropdown 均可点按整行，展开期间文字变淡。穷举匹配需补上新增的 ListKind 和 ListAction 分支。
+- `.picker(&["浅色", "深色"], "浅色")` 和 `.wheel(&["每天", "每周"], "每天")` 都通过 `ListAction::Choose` 通知宿主更新行的 `value`。iOS 原生列表和开启原生控件的 Basic 列表的 Wheel 与独立 `SelectMode::Wheel` 共用原生滚轮，确认才提交。iOS 16 起默认高度 264 pt，旧系统使用中档高度。非 iOS 列表回退单选菜单。
+- `.dropdown(&["立即同步", "查看同步记录"]).value("更多")` 用固定文案打开操作菜单，点击只发出 `ListAction::Dropdown`，不保存选择。Picker 和 Dropdown 均可点按整行。穷举匹配需补上新增的 ListKind 和 ListAction 分支。
 
-通过 `ListModel::color_presentation` 选择颜色行的弹出方式。默认 `ListColorPresentation::Auto` 在 iOS 原生表格使用 Sheet，在共享列表使用浮窗。两种列表均可显式选择 `Sheet` 或 `Popover`。Gallery 在「选项 → 取色方式」中提供切换。Sheet 并排预览原色和新色，点「完成」才发送 `ListAction::Color`，取消或下拉关闭会放弃修改。浮窗即时回传颜色。使用完整结构体字面量的调用方需补上该字段或使用 `..Default::default()`。
+通过 `ListModel::color_presentation` 选择颜色行的弹出方式。默认 `ListColorPresentation::Auto` 在 iOS 原生表格使用 Sheet，在 Basic 列表使用浮窗。两种列表均可显式选择 `Sheet` 或 `Popover`。Gallery 在「选项 → 取色方式」中提供切换。Sheet 并排预览原色和新色，点「完成」才发送 `ListAction::Color`，取消或下拉关闭会放弃修改。浮窗即时回传颜色。使用完整结构体字面量的调用方需补上该字段或使用 `..Default::default()`。
 
 ```rust
 use nsh_components::ui::{ListColorPresentation, ListModel, ListRow, ListSection};

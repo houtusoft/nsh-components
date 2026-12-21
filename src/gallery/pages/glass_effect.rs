@@ -113,7 +113,7 @@ fn glass_backdrop_layers() -> View {
         )
 }
 
-fn glass_contrast_cards() -> impl IntoElement {
+fn glass_contrast_cards(query: &str) -> impl IntoElement + use<> {
     let cards: [(&str, &str, &str, u32, u32); 6] = [
         (
             "极光青蓝",
@@ -158,60 +158,68 @@ fn glass_contrast_cards() -> impl IntoElement {
             0x94a3b8,
         ),
     ];
+    let matches = cards
+        .into_iter()
+        .enumerate()
+        .filter(|(_, (title, desc, tag, ..))| [title, desc, tag].iter().any(|s| s.contains(query)))
+        .collect::<Vec<_>>();
     ui::card_content()
         .gap_3()
-        .children(cards.into_iter().enumerate().map(
-            |(i, (title, desc, tag, base_hex, accent_hex))| {
-                let light = base_hex == 0xe2e8f0;
-                let fg = if light { rgb(0x0f172a) } else { rgb(0xffffff) };
-                let sub_fg = if light {
-                    rgb(0x334155)
-                } else {
-                    rgb(0xffffff).opacity(0.84)
-                };
-                view()
-                    .relative()
-                    .overflow_hidden()
-                    .rounded(px(14.))
-                    .bg(rgb(base_hex))
-                    .p_4()
-                    .gap_2()
-                    .child(
-                        view()
-                            .absolute()
-                            .right(px(-20.))
-                            .bottom(px(-28.))
-                            .size(px(96.))
-                            .rounded_full()
-                            .bg(rgb(accent_hex).opacity(0.55)),
-                    )
-                    .child(
-                        view()
-                            .flex_row()
-                            .items_center()
-                            .justify_between()
-                            .gap_2()
-                            .child(
-                                text(format!("{}. {title}", i + 1))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(fg),
-                            )
-                            .child(
-                                view()
-                                    .rounded_full()
-                                    .px_2()
-                                    .py(px(2.))
-                                    .bg(if light {
-                                        rgb(0x0f172a).opacity(0.1)
-                                    } else {
-                                        rgb(0xffffff).opacity(0.22)
-                                    })
-                                    .child(text(tag).text_size(px(11.)).text_color(fg)),
-                            ),
-                    )
-                    .child(text(desc).text_size(px(13.)).text_color(sub_fg))
-            },
-        ))
+        .when(matches.is_empty(), |v| v.child(note("没有匹配的色卡")))
+        .children(
+            matches
+                .into_iter()
+                .map(|(i, (title, desc, tag, base_hex, accent_hex))| {
+                    let light = base_hex == 0xe2e8f0;
+                    let fg = if light { rgb(0x0f172a) } else { rgb(0xffffff) };
+                    let sub_fg = if light {
+                        rgb(0x334155)
+                    } else {
+                        rgb(0xffffff).opacity(0.84)
+                    };
+                    view()
+                        .relative()
+                        .overflow_hidden()
+                        .rounded(px(14.))
+                        .bg(rgb(base_hex))
+                        .p_4()
+                        .gap_2()
+                        .child(
+                            view()
+                                .absolute()
+                                .right(px(-20.))
+                                .bottom(px(-28.))
+                                .size(px(96.))
+                                .rounded_full()
+                                .bg(rgb(accent_hex).opacity(0.55)),
+                        )
+                        .child(
+                            view()
+                                .flex_row()
+                                .items_center()
+                                .justify_between()
+                                .gap_2()
+                                .child(
+                                    text(format!("{}. {title}", i + 1))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(fg),
+                                )
+                                .child(
+                                    view()
+                                        .rounded_full()
+                                        .px_2()
+                                        .py(px(2.))
+                                        .bg(if light {
+                                            rgb(0x0f172a).opacity(0.1)
+                                        } else {
+                                            rgb(0xffffff).opacity(0.22)
+                                        })
+                                        .child(text(tag).text_size(px(11.)).text_color(fg)),
+                                ),
+                        )
+                        .child(text(desc).text_size(px(13.)).text_color(sub_fg))
+                }),
+        )
 }
 
 #[component]
@@ -223,6 +231,7 @@ fn GlassEffectPage(cx: Scope<NoEvent>) -> impl IntoElement {
     let tint_idx = signal(0usize);
     let tint_alpha_idx = signal(1usize);
     let radius_idx = signal(1usize);
+    let query = signal(String::new());
     let playing = signal(false);
     let last = signal("尚未操作".to_string());
 
@@ -342,6 +351,11 @@ fn GlassEffectPage(cx: Scope<NoEvent>) -> impl IntoElement {
                                                         ui::tabs_trigger()
                                                             .value("capsule")
                                                             .child("胶囊组"),
+                                                    )
+                                                    .child(
+                                                        ui::tabs_trigger()
+                                                            .value("search")
+                                                            .child("搜索"),
                                                     )
                                                     .child(
                                                         ui::tabs_trigger()
@@ -663,13 +677,34 @@ fn GlassEffectPage(cx: Scope<NoEvent>) -> impl IntoElement {
                                     })),
                             ),
                         )
-                        .child(section("滚动背景对比内容").child(glass_contrast_cards())),
+                        .child(section("滚动背景对比内容").child(dynamic(move || {
+                            if preview_mode.get().as_ref() == "search" {
+                                glass_contrast_cards(query.get().trim())
+                            } else {
+                                glass_contrast_cards("")
+                            }
+                        }))),
                 ),
         )
         .child(dynamic(move || {
             let mode = preview_mode.get();
             if mode.as_ref() == "hidden" {
                 return view();
+            }
+            if mode.as_ref() == "search" {
+                // 同一底边取键盘与安全区的较大值，键盘高度由 NSH 在原生动画中更新。
+                return view().absolute().bottom(px(0.)).left(px(16.)).right(px(16.))
+                    .mb_keyboard_plus(px(8.))
+                    .pb(move || (cx.insets().bottom - nsh_core::element::keyboard_height()).max(px(0.)))
+                    .child(
+                        apply_glass_surface(kind(), interactive.get(), tint_idx.get(), tint_alpha_idx.get(), radius_idx.get(), false)
+                            .p_2()
+                            .child(ui::search_field(
+                                query, "搜索色卡",
+                                move |_| nsh_core::element::dismiss_keyboard(),
+                                || {},
+                            ).bg(AdaptiveColor::TRANSPARENT).border(px(0.))),
+                    );
             }
             let is_top = mode.as_ref() == "top";
             let is_capsule = mode.as_ref() == "capsule";

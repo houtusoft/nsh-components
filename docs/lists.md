@@ -1,6 +1,6 @@
 # NativeList 分组列表
 
-入口为 `ui::native_list(model, basic, on_action)`。在有高度约束的父布局中使用，列表自己滚动。iOS 在 basic 为 false 时使用 UIKit 的 UICollectionView List 和 UICollectionViewDiffableDataSource，默认 insetGrouped，plain 切换为通栏。Android、桌面及显式 basic 使用 NSH 滚动容器。共享版支持编辑方形标记，SF Symbols 只用于 UIKit。
+入口为 `ui::native_list(model, basic, on_action)`。在有高度约束的父布局中使用，列表自己滚动。iOS 在 basic 为 false 时使用 UIKit 的 UICollectionView List 和 UICollectionViewDiffableDataSource，默认 insetGrouped，plain 切换为通栏。Android、桌面及显式 basic 使用 NSH 滚动容器。Basic 版使用 NSH ItemGroup、Item 和 ItemContent，支持编辑方形标记。UIKit 使用 SF Symbols。Basic 将部分常用符号映射到 NSH Icon。若全组都指定了符号但无法全部映射，整组省略图标以对齐标题。
 
 ```rust
 use nsh_components::{core::prelude::*, ui::*};
@@ -15,6 +15,33 @@ fn settings() -> impl IntoElement {
             model.update(|m| m.row_mut(id).unwrap().kind = ListKind::Switch(next));
         }
     })
+}
+```
+
+## Basic 列表与原生控件
+
+列表布局与行内控件独立配置。Basic 列表默认优先使用可用的移动端原生控件，可通过 `NativeListOptions::native_controls` 传入布尔值或响应式绑定。移动端 Gallery 在 Basic 模式下提供「选项 → 优先原生控件」。切换时保留模型中的输入值、选择值和开关状态。
+
+| 控件 | iOS 原生优先 | Android 原生优先 | 关闭原生优先或桌面端 |
+| --- | --- | --- | --- |
+| 长按行菜单 | UIContextMenuInteraction | PopupMenu | NSH ContextMenu |
+| Switch | UISwitch | android.widget.Switch | NSH Switch |
+| Picker、Dropdown、分组标题菜单 | UIButton 菜单，旧系统轻点正文时使用系统选择面板 | PopupMenu | NSH 菜单 |
+| Wheel | UIPickerView | PopupMenu | NSH 单选菜单 |
+
+iOS 的 Basic 系统菜单使用整行作为长按预览，标题、输入值和尾部配件一起抬起。输入行使用 NSH 的平台输入框。显式配置行菜单后，长按左侧标题或说明打开行菜单，右侧输入区保留系统文本编辑手势。取色由 `ListModel::color_presentation` 独立控制。此选项不改变 UIKit 列表。
+
+Picker、Dropdown 和 Wheel 行可轻点整行，也可长按右侧的值或箭头展开。配置了行菜单时，长按正文打开行菜单。分组标题右侧的选择器同样支持轻点和长按。下拉菜单展开时，当前行内容变为 60% 不透明度，取消、选值或关闭后恢复。iOS 26 由系统隐藏和恢复右侧按钮。Basic 在 iOS 15 到 17.3 轻点正文时使用选择面板，直接操作按钮仍使用系统菜单。
+
+Basic 的组内分割线按屏幕倍率取一个物理像素，单行和双行内容均垂直居中。编辑时保留输入框占用的行高。普通单选行的对勾为 22 pt，编辑选择圈使用独立尺寸。
+
+```rust
+use nsh_components::{core::prelude::*, ui::*};
+
+fn basic_settings(model: Signal<ListModel>, prefer_native: Signal<bool>,
+                  on_action: impl Fn(&str, ListAction) + Copy + 'static) -> impl IntoElement {
+    let options = NativeListOptions::default().native_controls(prefer_native);
+    native_list_with_options(model, true, options, on_action)
 }
 ```
 
@@ -45,7 +72,7 @@ fn updates() -> impl IntoElement {
 }
 ```
 
-iOS 原生列表使用 `UIRefreshControl`，共享列表使用 NSH Scroll 的刷新事件与指示器。回调中应等待实际加载完成，任务返回后组件自动结束刷新。编辑、禁用和已有任务运行期间不发起新请求。列表卸载时，NSH 会取消所属作用域的任务。
+iOS 原生列表使用 `UIRefreshControl`，Basic 列表使用 NSH Scroll 的刷新事件与指示器。回调中应等待实际加载完成，任务返回后组件自动结束刷新。编辑、禁用和已有任务运行期间不发起新请求。Basic 进入编辑或禁用时移除刷新监听与指示器，保留滚动偏移。恢复可用时重新挂载，已启动的任务继续运行。列表卸载时，NSH 会取消所属作用域的任务。
 
 `delays_content_touches` 接受布尔值或响应式绑定。iOS 默认开启延迟，直接起手滚动时可避免行高亮。原生列表确认普通点按后短暂保留系统选中态，再由 UIKit 淡出，快速松手也有反馈。关闭延迟会让按下反馈更早出现，起手拖动也可能短暂高亮。此选项不控制松手后的淡出时长。Gallery 在「选项 → 延迟触摸反馈」中切换，默认开启。长按「别名」标题测试行菜单，「工作区名称」保留无菜单对照，输入区域仍可使用系统文本菜单。
 
@@ -57,14 +84,14 @@ iOS 最低支持 15.0。列表使用系统的 `UICollectionLayoutListConfigurati
 
 输入行的标题可长按打开行菜单，iOS 原生输入区保留系统文本编辑操作。单行和多行输入框获焦或键盘升高时，原生列表会按需滚动，让输入行显示在键盘上方。下拖可交互式收起键盘。
 
-Picker 和 Dropdown 轻点整行打开选项，分别发送 `Choose` 和 `Dropdown`。配置了行菜单时，长按触发独立的 `Menu`，iOS 17.4 起轻点仍使用原生按钮菜单，iOS 15 到 17.3 轻点使用系统操作表。
+Picker 和 Dropdown 轻点整行打开选项，分别发送 `Choose` 和 `Dropdown`。配置行菜单后，长按正文触发独立的 `Menu`，长按右侧按钮打开选项。iOS 17.4 起轻点正文使用原生按钮菜单，iOS 15 到 17.3 轻点正文使用系统操作表。
 
-开关行默认开启触觉反馈，使用 `.switch_haptics(false)` 关闭。iOS 点击行标题时使用轻触反馈，直接拨动原生 UISwitch 时由系统处理触感与滑块动画。只更新受控值或触觉设置时保留原开关。
+开关行默认开启触觉反馈，使用 `.switch_haptics(false)` 关闭。iOS 点击行标题时使用轻触反馈，直接拨动原生 UISwitch 时由系统处理触感与滑块动画。只更新受控值或触觉设置时保留原开关。Basic 确认整行点击后，背景保持高亮 65 毫秒，再用 160 毫秒淡出。连续点击会重新开始计时，滚动取消点击或直接拨动开关不会触发这段动画。该反馈独立于 `delays_content_touches`。
 
-普通行点击后取消高亮。收到 Open 时由宿主决定是否推入详情页，接受时设置 opened 为行 ID，拒绝时保持 None。示例在 nav_stack 中条件挂载带 key 的 nav_page，并在 on_dismiss 和自定义返回按钮中清空 opened。UIKit 子控制器通过自身响应链寻找所属页面，跟随返回转场取消选中，侧滑中止时按原 ID 恢复。卸载先断开事件桥再脱离父控制器。
+普通行点击后取消高亮。收到 Open 时由宿主决定是否推入详情页，接受时设置 opened 为行 ID，拒绝时保持 None。示例在 nav_stack 中条件挂载带 key 的 nav_page，并在 on_dismiss 和自定义返回按钮中清空 opened。Basic 版根据 opened 绑定行背景与无障碍选中状态。iOS 上，系统确认返回且详情页剩余可见宽度不超过 20% 时，Basic 提前隐藏高亮。手指仍按住时保留高亮，无法读取转场时随 opened 清空。返回时清空 opened，取消返回时保持原值。重排分组或行不会将高亮转移到其他 ID。UIKit 子控制器通过自身响应链寻找所属页面，跟随返回转场取消选中，侧滑中止时按原 ID 恢复。卸载先断开事件桥再脱离父控制器。
 
 ## 验证
 
 运行 `cargo test --features gallery --test lists`，检查稳定 ID、多选、禁用、菜单覆盖、过期事件及无头示例导航。运行 `cargo +nightly check --features gallery --target aarch64-apple-ios-sim` 检查 iOS 编译。
 
-设备验收仍需检查侧滑取消后再次返回、Sheet 内推入、键盘与滚动、重复挂载、系统字体、暗色及控件复用。示例覆盖颜色面板、主题菜单、操作菜单和滚轮选择。共享列表按普通分组布局渲染，适用于设置页。
+设备验收仍需检查侧滑取消后再次返回、Sheet 内推入、键盘与滚动、重复挂载、系统字体、暗色及控件复用。示例覆盖颜色面板、主题菜单、操作菜单和滚轮选择。Basic 列表按普通分组布局渲染，适用于设置页。

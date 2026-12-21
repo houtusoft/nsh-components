@@ -1,10 +1,15 @@
 use super::*;
+use block2::{DynBlock, RcBlock};
 use nsh_core::JsonValue;
 use nsh_platform_ios::{ComponentContext, Components, NativeComponent};
 use objc2::rc::Retained;
+use objc2_foundation::NSString;
 use objc2_ui_kit::UIView;
 use serde_json::json;
-use std::{ffi::c_void, rc::Rc};
+use std::{
+    ffi::{CStr, c_char, c_void},
+    rc::Rc,
+};
 
 unsafe extern "C" {
     fn nsh_table_create(
@@ -50,6 +55,7 @@ extern "C" fn emit(ctx: *mut c_void, data: *const u8, len: usize) {
 }
 
 pub(crate) fn register_ios(c: &Components) {
+    register_basic(c);
     c.register(
         "nsh-components/list",
         Rc::new(|ctx| {
@@ -265,4 +271,113 @@ pub(super) fn table(
                 .into_element()
         }))
         .into_element()
+}
+
+unsafe extern "C" {
+    fn nsh_basic_menu_create(callback: &DynBlock<dyn Fn(*const c_char)>) -> *mut UIView;
+    fn nsh_basic_menu_update(view: &UIView, items: &NSString);
+    fn nsh_basic_menu_detach(view: &UIView);
+    fn nsh_basic_selection_create() -> *mut UIView;
+    fn nsh_basic_selection_update(view: &UIView, selected: bool, rgba: u32);
+}
+
+struct RowMenu(Retained<UIView>);
+
+impl NativeComponent for RowMenu {
+    fn view(&self) -> &UIView {
+        &self.0
+    }
+    fn set_prop(&mut self, name: &str, value: Option<&JsonValue>) {
+        if name == "actions" {
+            let items = value.map_or_else(|| "[]".into(), JsonValue::to_string);
+            unsafe { nsh_basic_menu_update(&self.0, &NSString::from_str(&items)) }
+        }
+    }
+}
+
+impl Drop for RowMenu {
+    fn drop(&mut self) {
+        unsafe { nsh_basic_menu_detach(&self.0) }
+    }
+}
+
+struct Selection(Retained<UIView>);
+
+impl NativeComponent for Selection {
+    fn view(&self) -> &UIView {
+        &self.0
+    }
+    fn set_prop(&mut self, name: &str, value: Option<&JsonValue>) {
+        if name == "color" {
+            let rgba = value.and_then(JsonValue::as_u64);
+            unsafe {
+                nsh_basic_selection_update(&self.0, rgba.is_some(), rgba.unwrap_or_default() as u32)
+            }
+        }
+    }
+}
+
+impl Drop for Selection {
+    fn drop(&mut self) {
+        unsafe { nsh_basic_selection_update(&self.0, false, 0) }
+    }
+}
+
+fn register_basic(c: &Components) {
+    c.register(
+        "nsh-components/list-menu",
+        Rc::new(|ctx| {
+            let callback = RcBlock::new(move |title: *const c_char| {
+                // UIKit 在主线程调用，返回前复制操作标题。
+                if !title.is_null() {
+                    ctx.emit(
+                        "menu",
+                        JsonValue::from(
+                            unsafe { CStr::from_ptr(title) }.to_string_lossy().as_ref(),
+                        ),
+                    );
+                }
+            });
+            let view = unsafe { Retained::from_raw(nsh_basic_menu_create(&callback)) }.unwrap();
+            Box::new(RowMenu(view))
+        }),
+    );
+    c.register(
+        "nsh-components/list-selection",
+        Rc::new(|_| {
+            let view = unsafe { Retained::from_raw(nsh_basic_selection_create()) }.unwrap();
+            Box::new(Selection(view))
+        }),
+    );
+}
+
+pub(super) fn row_menu(
+    actions: &[String],
+    id: String,
+    send: impl Fn(&str, ListAction) + 'static,
+) -> impl IntoElement {
+    native("nsh-components/list-menu")
+        .absolute()
+        .size(px(0.))
+        .prop("actions", json!(actions))
+        .on_native_event(move |e: &nsh_core::element::NativeEvent| {
+            if let Some(action) = e.data.as_str() {
+                send(&id, ListAction::Menu(action.into()));
+            }
+        })
+}
+
+pub(super) fn selection(selected: impl Fn() -> bool + 'static) -> impl IntoElement {
+    native("nsh-components/list-selection")
+        .absolute()
+        .inset_0()
+        .pointer_events(PointerEvents::None)
+        .prop("color", move || {
+            if selected() {
+                let color = theme().card_foreground.opacity(0.14);
+                JsonValue::from(nsh_core::Color::from(nsh_core::element::color(color)).0)
+            } else {
+                JsonValue::Null
+            }
+        })
 }

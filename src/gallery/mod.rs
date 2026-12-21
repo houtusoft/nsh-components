@@ -262,6 +262,11 @@ pub(super) fn desktop_nav_header(
     bar
 }
 
+// 透明导航栏会让内容从屏幕顶部开始布局，Android 的 Basic 列表需要系统栏正常占位。
+fn transparent_header() -> bool {
+    nsh_core::element::os() == nsh_core::platform::Os::Ios
+}
+
 // 同一目录下的列表与详情必须同属一个导航栈，避免在 iOS 叠加两套系统导航栏。
 fn example_pages(
     active: Signal<Option<String>>,
@@ -272,7 +277,7 @@ fn example_pages(
         move || {
             let key = active.get_untracked().unwrap_or_default();
             let title = catalog::find_title(&key).unwrap_or("组件详情");
-            let transparent = !is_fill_page(&key);
+            let transparent = transparent_header() && !is_fill_page(&key);
             let screen = nsh_base::nav_page()
                 .key(key.clone())
                 .title(title)
@@ -312,8 +317,8 @@ fn component_examples_stack(
         .key("sheet-component-examples")
         .title("组件示例")
         .header_large_title(!in_sheet)
-        .header_transparent(true)
-        .header_background_on_scroll(true)
+        .header_transparent(transparent_header())
+        .header_background_on_scroll(transparent_header())
         .header_style_with(|s| s.tint_color(|| theme().primary))
         .header(desktop_nav_header(
             "组件示例",
@@ -417,8 +422,8 @@ fn debug_panel_stack(
         .key(if in_sheet { "sheet-home" } else { "home" })
         .title(home_title.clone())
         .header_large_title(!in_sheet)
-        .header_transparent(true)
-        .header_background_on_scroll(true)
+        .header_transparent(transparent_header())
+        .header_background_on_scroll(transparent_header())
         .header_style_with(|s| s.tint_color(|| theme().primary))
         .header(desktop_nav_header(
             home_title,
@@ -508,8 +513,8 @@ fn debug_panel_stack(
                             .key(key.clone())
                             .title(title)
                             .header_large_title(is_large)
-                            .header_transparent(true)
-                            .header_background_on_scroll(true)
+                            .header_transparent(transparent_header())
+                            .header_background_on_scroll(transparent_header())
                             .header_style_with(|s| s.tint_color(|| theme().primary))
                             .on_dismiss(close_section)
                             .header(desktop_nav_header(title, Some(close_section), None))
@@ -535,8 +540,8 @@ fn debug_panel_stack(
                             nsh_base::nav_page()
                                 .key(format!("sheet-{key}"))
                                 .title(title)
-                                .header_transparent(true)
-                                .header_background_on_scroll(true)
+                                .header_transparent(transparent_header())
+                                .header_background_on_scroll(transparent_header())
                                 .header_style_with(|s| s.tint_color(|| theme().primary))
                                 .header_right_items(vec![HeaderItem::new("关闭").on_press(dismiss)])
                                 .header_right(
