@@ -34,7 +34,7 @@ nsh-longbridge = { git = "https://github.com/longbridge/nsh-longbridge" }
 nsh-platform-ios = { version = "0.10", default-features = false }
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSString"] }
-objc2-ui-kit = { version = "0.3", default-features = false, features = ["UILabel", "UIActivityIndicatorView", "UIFont", "NSText", "UISwitch", "UISlider", "UIButton", "UIButtonConfiguration", "UIColor", "UIImage", "UIControl", "UIAction", "UIAccessibility", "UIResponder", "UIView", "UIMenuElement", "block2"] }
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["UILabel", "UIActivityIndicatorView", "UIFont", "NSText", "UISwitch", "UISlider", "UIButton", "UIButtonConfiguration", "UIColor", "UIImage", "UIControl", "UIAction", "UIAccessibility", "UIResponder", "UIView", "UIWindow", "UIScrollView", "objc2-core-foundation", "UIMenuElement", "block2"] }
 block2 = "0.6"
 
 [target.'cfg(target_os = "android")'.dependencies]

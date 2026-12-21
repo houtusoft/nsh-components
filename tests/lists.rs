@@ -77,11 +77,67 @@ fn header_menu_uses_section_identity_and_current_options() {
     assert!(!m.accepts("workspace", &sort));
     assert!(!m.accepts("nav", &ListAction::Menu("倒序".into())));
     assert!(!m.accepts("nav", &ListAction::HeaderMenu("未知".into())));
+    m.editing = true;
+    assert!(!m.accepts("nav", &sort));
+    m.editing = false;
+    assert!(m.accepts("nav", &sort));
     m.disabled = true;
     assert!(!m.accepts("nav", &sort));
     m.disabled = false;
     m.sections.pop();
     assert!(!m.accepts("nav", &sort));
+}
+
+#[test]
+fn embedded_controls_only_use_explicit_row_menus() {
+    let mut m = workspace().section(
+        ListSection::new("form", "表单")
+            .menu(&["分组菜单"])
+            .row(ListRow::new("name", "名称").input("", false))
+            .row(ListRow::new("note", "备注").input("", true)),
+    );
+    for (id, inherited) in [
+        ("theme", "复制标题"),
+        ("name", "分组菜单"),
+        ("note", "分组菜单"),
+    ] {
+        assert!(!m.accepts(id, &ListAction::Menu(inherited.into())));
+        m.row_mut(id).unwrap().menu = Some(vec!["重置".into()]);
+        assert!(m.accepts(id, &ListAction::Menu("重置".into())));
+    }
+}
+
+#[test]
+fn row_controls_validate_current_options_and_haptics() {
+    let mut m = workspace().section(
+        ListSection::new("actions", "操作")
+            .row(ListRow::new("sync", "同步操作").dropdown(&["立即同步"]))
+            .row(ListRow::new("interval", "同步频率").wheel(&["每天", "每周"], "每天"))
+            .row(
+                ListRow::new("silent", "静音")
+                    .switch(false)
+                    .switch_haptics(false),
+            ),
+    );
+    assert!(ListRow::default().switch_haptics);
+    assert!(m.row_mut("auto").unwrap().switch_haptics);
+    assert!(!m.row_mut("silent").unwrap().switch_haptics);
+    let run = ListAction::Dropdown("立即同步".into());
+    let choose = ListAction::Choose("每周".into());
+    assert!(m.accepts("sync", &run));
+    assert!(m.accepts("interval", &choose));
+    assert!(!m.accepts("sync", &ListAction::Choose("立即同步".into())));
+    assert!(!m.accepts("interval", &ListAction::Dropdown("每周".into())));
+    assert!(!m.accepts("sync", &ListAction::Menu("复制标题".into())));
+    assert!(!m.accepts("interval", &ListAction::Menu("复制标题".into())));
+    m.editing = true;
+    assert!(!m.accepts("sync", &run));
+    assert!(!m.accepts("interval", &choose));
+    m.editing = false;
+    m.row_mut("sync").unwrap().disabled = true;
+    m.row_mut("interval").unwrap().kind = ListKind::Wheel(vec!["每天".into()]);
+    assert!(!m.accepts("sync", &run));
+    assert!(!m.accepts("interval", &choose));
 }
 
 #[cfg(feature = "gallery")]
@@ -93,6 +149,48 @@ mod gallery_test {
     #[component]
     fn ListsPage() -> impl IntoElement {
         gallery::page("native-list")
+    }
+
+    #[test]
+    fn form_menu_and_whole_row_controls() {
+        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<ListsPage>());
+        cfg.environment.os = nsh_core::platform::Os::MacOs;
+        cfg.environment.idiom = nsh_core::platform::Idiom::Desktop;
+        cfg.viewport = nsh_core::Size::new(px(390.), px(1800.));
+        let mut app = Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        app.right_click("text:工作区名称").unwrap();
+        assert!(!app.screen().texts().contains(&"恢复默认名称"));
+        assert!(!app.screen().texts().contains(&"复制标题"));
+        app.right_click("text:别名").unwrap();
+        app.press("text:恢复默认名称").unwrap();
+        app.wait_for("text:最近动作：别名 · 恢复默认名称").unwrap();
+        for title in [
+            "主题模式",
+            "同步操作",
+            "同步频率",
+            "工作区备注",
+            "仅一个 Item",
+        ] {
+            app.right_click(&format!("text:{title}")).unwrap();
+            app.press("text:复制标题").unwrap();
+            app.wait_for_gone("text:复制标题", std::time::Duration::from_secs(1))
+                .unwrap();
+            app.wait_for(&format!("text:最近动作：{title} · 复制标题"))
+                .unwrap();
+        }
+        app.press("text:自动同步").unwrap();
+        app.wait_for("text:最近动作：自动同步 · 关闭").unwrap();
+        app.press("text:主题模式").unwrap();
+        app.press("text:深色").unwrap();
+        app.wait_for("text:最近动作：深色").unwrap();
+        app.press("text:同步频率").unwrap();
+        app.press("text:每小时").unwrap();
+        app.wait_for("text:最近动作：每小时").unwrap();
+        app.press("text:同步操作").unwrap();
+        app.press("text:立即同步").unwrap();
+        app.wait_for("text:最近动作：同步操作 · 立即同步").unwrap();
+        assert!(app.screen().texts().contains(&"更多"));
     }
 
     #[test]
@@ -133,12 +231,31 @@ mod gallery_test {
         app.press("label:#ef4444").unwrap();
         app.wait_for("text:最近动作：强调色 · #ef4444").unwrap();
         app.press_key("escape").unwrap();
+        app.press("text:选项").unwrap();
+        app.press("text:取色方式").unwrap();
+        app.press("text:Sheet").unwrap();
+        app.press("text:#ef4444").unwrap();
+        app.wait_for("text:完成").unwrap();
+        app.press("label:#22c55e").unwrap();
+        app.wait_for("text:最近动作：强调色 · #ef4444").unwrap();
+        app.press("text:取消").unwrap();
+        app.press("text:#ef4444").unwrap();
+        app.press("label:#22c55e").unwrap();
+        app.press("text:完成").unwrap();
+        app.wait_for("text:最近动作：强调色 · #22c55e").unwrap();
         // 编辑多选与取消选择
         app.press("text:编辑").unwrap();
         app.press("text:成员").unwrap();
         app.wait_for("text:已选 1 项").unwrap();
         app.press("text:导航").unwrap();
         app.wait_for("text:已选 2 项").unwrap();
+        app.press("text:全选").unwrap();
+        app.wait_for("text:已选 14 项").unwrap();
+        app.press("text:导航").unwrap();
+        app.wait_for("text:已选 13 项").unwrap();
+        app.press("text:全选").unwrap();
+        app.press("text:取消全选").unwrap();
+        app.wait_for("text:已选 0 项").unwrap();
         app.press("text:成员").unwrap();
         app.wait_for("text:已选 1 项").unwrap();
         app.press("text:完成").unwrap();

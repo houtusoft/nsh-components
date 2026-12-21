@@ -74,7 +74,15 @@ pub(super) fn table(
     send: impl Fn(&str, ListAction) + Copy + 'static,
 ) -> AnyElement {
     let revision = signal(0u32);
-    let picking_color = signal(None::<String>);
+    let picking_color = signal(None::<(String, [f32; 4])>);
+
+    effect(move || {
+        if let Some((id, _)) = picking_color.get()
+            && !model.with(|m| m.accepts(&id, &ListAction::Color(0)))
+        {
+            picking_color.set(None);
+        }
+    });
 
     let snapshot = move || {
         let m = model.get();
@@ -92,11 +100,16 @@ pub(super) fn table(
                             ListKind::Action => "press",
                             ListKind::Switch(_) => "switch",
                             ListKind::Picker(_) => "choose",
+                            ListKind::Dropdown(_) => "dropdown",
+                            ListKind::Wheel(_) => "wheel",
                             ListKind::Color(_) => "color",
                             ListKind::Input(false) => "input",
                             ListKind::Input(true) => "area",
                         };
-                        let options = if let ListKind::Picker(ref options) = r.kind {
+                        let options = if let ListKind::Picker(options)
+                        | ListKind::Dropdown(options)
+                        | ListKind::Wheel(options) = &r.kind
+                        {
                             options.as_slice()
                         } else {
                             &[]
@@ -113,6 +126,7 @@ pub(super) fn table(
                             "symbol": r.symbol,
                             "kind": if m.editing { "select" } else { kind },
                             "options": options,
+                            "haptics": r.switch_haptics,
                             "swatch": swatch,
                             "menu": m.actions(s, r),
                             "checked": if m.editing {
@@ -133,7 +147,7 @@ pub(super) fn table(
                         "title": menu.title,
                         "items": menu.items,
                         "selected": menu.selected,
-                        "disabled": m.disabled,
+                        "disabled": m.disabled || m.editing,
                     })),
                     "rows": rows,
                 })
@@ -143,6 +157,7 @@ pub(super) fn table(
             "revision": revision.get(),
             "sections": sections,
             "opened": m.opened,
+            "editing": m.editing,
             "plain": m.plain,
             "dark": nsh_core::element::dark(),
             "color": nsh_core::Color::from(nsh_core::element::color(theme().primary)).0,
@@ -154,7 +169,15 @@ pub(super) fn table(
         let Some(id) = v[0].as_str() else { return };
         match v[1].as_str().unwrap_or_default() {
             "color" => {
-                picking_color.set(Some(id.to_owned()));
+                if let Ok(rect) = serde_json::from_value(v[2].clone()) {
+                    picking_color.set(Some((id.to_owned(), rect)));
+                }
+                return;
+            }
+            "dismissColor" => {
+                if picking_color.with_untracked(|p| p.as_ref().is_some_and(|(key, _)| key == id)) {
+                    picking_color.set(None);
+                }
                 return;
             }
             "headerMenu" => {
@@ -168,6 +191,10 @@ pub(super) fn table(
             "menu" => send(
                 id,
                 ListAction::Menu(v[2].as_str().unwrap_or_default().into()),
+            ),
+            "dropdown" => send(
+                id,
+                ListAction::Dropdown(v[2].as_str().unwrap_or_default().into()),
             ),
             "choose" => send(
                 id,
@@ -190,68 +217,39 @@ pub(super) fn table(
                 .prop("model", snapshot)
                 .on_native_event(receive),
         )
-        .child(when(
-            move || picking_color.get().is_some(),
-            move || {
-                let target_id = picking_color.get().unwrap_or_default();
-                let id_for_read = target_id.clone();
-                let id_for_write = target_id.clone();
-                let title = model
-                    .get_untracked()
-                    .find(&target_id)
+        .child(dynamic(move || {
+            let Some((id, [x, y, w, h])) = picking_color.get() else {
+                return view().absolute().into_element();
+            };
+            let (title, sheet) = model.with_untracked(|m| {
+                let title = m
+                    .find(&id)
                     .map(|(_, r)| r.title.clone())
-                    .unwrap_or_else(|| "选择颜色".into());
-                let current_hex = move || {
-                    model
-                        .get()
-                        .find(&id_for_read)
-                        .and_then(|(_, r)| match r.kind {
-                            ListKind::Color(hex) => Some(hex),
-                            _ => None,
+                    .unwrap_or_default();
+                (title, m.color_presentation.sheet(true))
+            });
+            let close = move || picking_color.set(None);
+            let panel = color::picker(model, id, title, sheet, close, send);
+            if sheet {
+                return panel;
+            }
+            // UIKit 传回配件在列表容器中的实际位置，交由 Popover 自动避让边界。
+            view()
+                .absolute()
+                .left(px(x))
+                .top(px(y))
+                .child(
+                    ui::popover()
+                        .trigger(view().w(px(w)).h(px(h)))
+                        .open(Some(true))
+                        .on_open_change(move |event: &ui::PopoverEvent| {
+                            if matches!(event, ui::PopoverEvent::OpenChange(false, _)) {
+                                close();
+                            }
                         })
-                        .unwrap_or(0x3b82f6)
-                };
-                ui::native_sheet()
-                    .open(true)
-                    .detents(vec![SheetDetent::Medium])
-                    .on_open_change(move |open: &bool| {
-                        if !*open {
-                            picking_color.set(None);
-                        }
-                    })
-                    .child(
-                        view()
-                            .flex_1()
-                            .p_4()
-                            .gap_3()
-                            .bg(|| theme().background)
-                            .text_color(|| theme().foreground)
-                            .child(
-                                view()
-                                    .flex_row()
-                                    .items_center()
-                                    .justify_between()
-                                    .child(
-                                        text(title)
-                                            .text_size(px(16.))
-                                            .font_weight(FontWeight::SEMIBOLD),
-                                    )
-                                    .child(
-                                        ui::button()
-                                            .variant(ui::ButtonVariant::Ghost)
-                                            .size(ui::Size::Sm)
-                                            .on_press(move |_: &_| picking_color.set(None))
-                                            .child("完成"),
-                                    ),
-                            )
-                            .child(ui::color_picker_panel(
-                                move || ui::hex_to_hsla(current_hex()),
-                                move |hsla| {
-                                    send(&id_for_write, ListAction::Color(ui::hsla_to_hex(hsla)));
-                                },
-                            )),
-                    )
-            },
-        ))
+                        .child(panel),
+                )
+                .into_element()
+        }))
         .into_element()
 }

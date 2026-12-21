@@ -6,6 +6,9 @@ use crate::{theme::theme, ui};
 use nsh_core::prelude::*;
 use std::collections::BTreeSet;
 
+mod color;
+pub use color::ListColorPresentation;
+
 #[cfg(target_os = "ios")]
 mod ios;
 #[cfg(target_os = "ios")]
@@ -19,6 +22,8 @@ pub enum ListAction {
     Select(bool),
     Switch(bool),
     Choose(String),
+    /// 无选中状态的下拉操作，与长按菜单独立。
+    Dropdown(String),
     Color(u32),
     Menu(String),
     HeaderMenu(String),
@@ -33,12 +38,14 @@ pub enum ListKind {
     Navigation,
     Switch(bool),
     Picker(Vec<String>),
+    Dropdown(Vec<String>),
+    Wheel(Vec<String>),
     Color(u32),
     Input(bool),
 }
 
 /// 单行模型。
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListRow {
     pub id: String,
     pub title: String,
@@ -49,7 +56,26 @@ pub struct ListRow {
     pub disabled: bool,
     pub selectable: bool,
     pub checked: bool,
+    pub switch_haptics: bool,
     pub menu: Option<Vec<String>>,
+}
+
+impl Default for ListRow {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            title: String::new(),
+            subtitle: String::new(),
+            value: String::new(),
+            symbol: String::new(),
+            kind: ListKind::default(),
+            disabled: false,
+            selectable: false,
+            checked: false,
+            switch_haptics: true,
+            menu: None,
+        }
+    }
 }
 
 fn labels(items: &[&str]) -> Vec<String> {
@@ -85,6 +111,12 @@ impl ListRow {
         self
     }
 
+    /// 点按开关行的触觉反馈。直接拨动 UISwitch 时由系统处理。
+    pub fn switch_haptics(mut self, enabled: bool) -> Self {
+        self.switch_haptics = enabled;
+        self
+    }
+
     pub fn input(mut self, v: &str, multiline: bool) -> Self {
         self.kind = ListKind::Input(multiline);
         self.value = v.into();
@@ -94,6 +126,19 @@ impl ListRow {
 
     pub fn picker(mut self, items: &[&str], value: &str) -> Self {
         self.kind = ListKind::Picker(labels(items));
+        self.value = value.into();
+        self
+    }
+
+    /// 下拉操作只发出 Dropdown 事件，value 可用作固定的入口文案。
+    pub fn dropdown(mut self, items: &[&str]) -> Self {
+        self.kind = ListKind::Dropdown(labels(items));
+        self
+    }
+
+    /// iOS 使用低位滚轮，其他平台使用单选菜单。
+    pub fn wheel(mut self, items: &[&str], value: &str) -> Self {
+        self.kind = ListKind::Wheel(labels(items));
         self.value = value.into();
         self
     }
@@ -197,6 +242,7 @@ pub struct ListModel {
     pub opened: Option<String>,
     pub plain: bool,
     pub square_selection: bool,
+    pub color_presentation: ListColorPresentation,
 }
 
 impl ListModel {
@@ -221,6 +267,13 @@ impl ListModel {
     }
 
     fn actions<'a>(&'a self, s: &'a ListSection, r: &'a ListRow) -> &'a [String] {
+        // 表单控件保留自身的长按交互，只响应行上显式指定的菜单。
+        if matches!(
+            r.kind,
+            ListKind::Input(_) | ListKind::Picker(_) | ListKind::Dropdown(_) | ListKind::Wheel(_)
+        ) {
+            return r.menu.as_deref().unwrap_or_default();
+        }
         r.menu
             .as_ref()
             .or(s.menu.as_ref())
@@ -250,6 +303,7 @@ impl ListModel {
     pub fn accepts(&self, id: &str, a: &ListAction) -> bool {
         if let ListAction::HeaderMenu(value) = a {
             return !self.disabled
+                && !self.editing
                 && self
                     .sections
                     .iter()
@@ -266,7 +320,11 @@ impl ListModel {
         match a {
             ListAction::Menu(v) => !self.editing && self.actions(s, r).contains(v),
             ListAction::Choose(v) => {
-                !self.editing && matches!(&r.kind, ListKind::Picker(items) if items.contains(v))
+                !self.editing
+                    && matches!(&r.kind, ListKind::Picker(items) | ListKind::Wheel(items) if items.contains(v))
+            }
+            ListAction::Dropdown(v) => {
+                !self.editing && matches!(&r.kind, ListKind::Dropdown(items) if items.contains(v))
             }
             ListAction::Color(_) => !self.editing && matches!(r.kind, ListKind::Color(_)),
             ListAction::Input(_) => !self.editing && matches!(r.kind, ListKind::Input(_)),
@@ -293,7 +351,16 @@ pub fn native_list(
     on: impl Fn(&str, ListAction) + Copy + 'static,
 ) -> AnyElement {
     let send = move |id: &str, a: ListAction| {
-        if model.get().accepts(id, &a) {
+        if model.with_untracked(|m| m.accepts(id, &a)) {
+            if (basic || !cfg!(target_os = "ios"))
+                && matches!(a, ListAction::Switch(_))
+                && model.with_untracked(|m| m.find(id).is_some_and(|(_, r)| r.switch_haptics))
+            {
+                #[cfg(target_os = "ios")]
+                haptic(Haptic::Impact(HapticImpact::Light));
+                #[cfg(not(target_os = "ios"))]
+                haptic(Haptic::Selection);
+            }
             on(id, a);
         }
     };
@@ -301,7 +368,6 @@ pub fn native_list(
     if !basic {
         return ios::table(model, send);
     }
-    let _ = basic;
     // 输入与取色时避免整树重建导致丢失焦点或关闭弹窗。
     let structure = computed(move || {
         let mut m = model.get();
@@ -443,44 +509,13 @@ pub fn native_list(
                                         }),
                                 );
                             }
-                            ListKind::Picker(items) => {
-                                let mut menu = ui::dropdown_menu().trigger(
-                                    ui::button()
-                                        .variant(ui::ButtonVariant::Ghost)
-                                        .size(ui::Size::Sm)
-                                        .icon_end(ui::IconName::ChevronsUpDown)
-                                        .disabled(disabled)
-                                        .child(r.value.clone()),
-                                );
-                                for item in items {
-                                    let key = id.clone();
-                                    let value = item.clone();
-                                    menu = menu.child(
-                                        ui::dropdown_menu_item()
-                                            .on_select(move || {
-                                                send(&key, ListAction::Choose(value.clone()));
-                                            })
-                                            .child(item.clone()),
-                                    );
-                                }
-                                row = row.child(menu);
-                            }
                             ListKind::Color(_) => {
                                 let key_bg = id.clone();
                                 let key_text = id.clone();
-                                let key_panel = id.clone();
-                                let key_write = id.clone();
+                                let open = signal(false);
+                                let sheet = m.color_presentation.sheet(false);
                                 let title = r.title.clone();
-                                let read_hex = move |key: &str| {
-                                    model
-                                        .get()
-                                        .find(key)
-                                        .and_then(|(_, r)| match r.kind {
-                                            ListKind::Color(hex) => Some(hex),
-                                            _ => None,
-                                        })
-                                        .unwrap_or(0x3b82f6)
-                                };
+                                let read_hex = move |key: &str| color::hex(model, key);
                                 let trigger = ui::button()
                                     .variant(ui::ButtonVariant::Outline)
                                     .size(ui::Size::Sm)
@@ -504,27 +539,24 @@ pub fn native_list(
                                                 format!("#{:06x}", read_hex(&key_text))
                                             })),
                                     );
-                                row = row.child(
-                                    ui::popover().trigger(trigger).child(
-                                        view()
-                                            .w(px(260.))
-                                            .gap_2()
-                                            .child(
-                                                ui::popover_header()
-                                                    .child(ui::popover_title().child(title)),
-                                            )
-                                            .child(ui::color_picker_panel(
-                                                move || ui::hex_to_hsla(read_hex(&key_panel)),
-                                                move |hsla| {
-                                                    send(
-                                                        &key_write,
-                                                        ListAction::Color(ui::hsla_to_hex(hsla)),
-                                                    );
-                                                },
-                                            )),
-                                    ),
-                                );
+                                let panel = move || {
+                                    color::picker(
+                                        model,
+                                        id.clone(),
+                                        title.clone(),
+                                        sheet,
+                                        move || open.set(false),
+                                        send,
+                                    )
+                                };
+                                row = if sheet {
+                                    row.child(trigger.on_press(move |_: &_| open.set(true)))
+                                        .child(when(open, panel))
+                                } else {
+                                    row.child(ui::popover().trigger(trigger).child(panel()))
+                                };
                             }
+                            ListKind::Picker(_) | ListKind::Dropdown(_) | ListKind::Wheel(_) => {}
                             _ => {
                                 if !r.value.is_empty() {
                                     row = row.child(
@@ -551,10 +583,13 @@ pub fn native_list(
                             }
                         }
                     }
-                    let mut content = if let Some(a) = m
-                        .press(&r.id)
-                        .filter(|_| m.editing || !matches!(r.kind, ListKind::Switch(_)))
+                    let mut content = if !m.editing
+                        && let ListKind::Picker(items)
+                        | ListKind::Dropdown(items)
+                        | ListKind::Wheel(items) = &r.kind
                     {
+                        choice_row(row, r, items, disabled, send)
+                    } else if let Some(a) = m.press(&r.id) {
                         let key = r.id.clone();
                         nsh_base::button()
                             .hover(|v| v.bg(|| theme().accent))
@@ -612,7 +647,7 @@ pub fn native_list(
                                     ui::button()
                                         .variant(ui::ButtonVariant::Ghost)
                                         .size(ui::Size::Sm)
-                                        .disabled(m.disabled)
+                                        .disabled(m.disabled || m.editing)
                                         .icon_end(ui::IconName::ChevronsUpDown)
                                         .child(menu.title.clone()),
                                 )
@@ -634,4 +669,80 @@ pub fn native_list(
             body
         }))
         .into_element()
+}
+
+fn choice_row(
+    row: View,
+    r: &ListRow,
+    items: &[String],
+    disabled: bool,
+    send: impl Fn(&str, ListAction) + Copy + 'static,
+) -> AnyElement {
+    let disabled = disabled || items.is_empty();
+    let row = row
+        .child(
+            text(r.value.clone())
+                .text_size(px(14.))
+                .text_color(|| theme().primary),
+        )
+        .child(
+            ui::icon()
+                .name(ui::IconName::ChevronsUpDown)
+                .size(ui::Size::Xs)
+                .text_color(|| theme().primary),
+        );
+    if disabled {
+        return row.into_element();
+    }
+    let id = r.id.clone();
+    let value = SharedString::from(r.value.clone());
+    #[cfg(target_os = "ios")]
+    if matches!(r.kind, ListKind::Wheel(_)) {
+        let current = signal(value);
+        return ui::native_select(
+            items
+                .iter()
+                .map(|s| ui::SelectItem::new(s.clone(), s.clone()))
+                .collect(),
+        )
+        .mode(ui::SelectMode::Wheel)
+        .placeholder(format!("选择{}", r.title))
+        .bind_content(
+            Some(row.into_element()),
+            move || Some(current.get()),
+            move |v| send(&id, ListAction::Choose(v.to_string())),
+        );
+    }
+    let open = signal(false);
+    let mut menu = ui::dropdown_menu()
+        .trigger(row.opacity(move || if open.get() { 0.6_f32 } else { 1. }))
+        .on_open_change(move |event: &nsh_longbridge::DropdownMenuEvent| {
+            if let nsh_longbridge::DropdownMenuEvent::OpenChange(next, _) = event {
+                open.set(*next);
+            }
+        });
+    if matches!(r.kind, ListKind::Dropdown(_)) {
+        for item in items {
+            let key = id.clone();
+            let action = item.clone();
+            menu = menu.child(
+                ui::dropdown_menu_item()
+                    .on_select(move || send(&key, ListAction::Dropdown(action.clone())))
+                    .child(item.clone()),
+            );
+        }
+    } else {
+        let mut group = ui::dropdown_menu_radio_group()
+            .value(Some(value))
+            .on_change(move |v: &SharedString| send(&id, ListAction::Choose(v.to_string())));
+        for item in items {
+            group = group.child(
+                ui::dropdown_menu_radio_item()
+                    .value(item.clone())
+                    .child(item.clone()),
+            );
+        }
+        menu = menu.child(group);
+    }
+    menu.into_element()
 }

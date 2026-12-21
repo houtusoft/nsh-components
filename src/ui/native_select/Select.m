@@ -1,4 +1,4 @@
-#import <UIKit/UIKit.h>
+#import "Select.h"
 
 @interface NSHCSelectPanel : UITableViewController <UIPickerViewDataSource, UIPickerViewDelegate>
 @property(nonatomic,copy) NSArray<NSDictionary *> *rows;
@@ -14,9 +14,19 @@
     if (self.wheel) {
         self.wheel.delegate = self;
         self.wheel.dataSource = self;
-        self.tableView.backgroundView = self.wheel;
+        // 导航栏与底部安全区之外的空间全部留给滚轮。
+        [self.tableView addSubview:self.wheel];
+        self.wheel.translatesAutoresizingMaskIntoConstraints = NO;
+        UILayoutGuide *guide = self.tableView.safeAreaLayoutGuide;
+        [NSLayoutConstraint activateConstraints:@[
+            [self.wheel.centerYAnchor constraintEqualToAnchor:guide.centerYAnchor],
+            [self.wheel.centerXAnchor constraintEqualToAnchor:guide.centerXAnchor],
+            [self.wheel.widthAnchor constraintEqualToAnchor:guide.widthAnchor constant:-24],
+            [self.wheel.heightAnchor constraintEqualToAnchor:guide.heightAnchor],
+        ]];
         self.tableView.scrollEnabled = NO;
-        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(done)];
+        self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"取消" style:UIBarButtonItemStylePlain target:self action:@selector(cancel)];
+        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"完成" style:UIBarButtonItemStylePlain target:self action:@selector(done)];
         NSInteger index = [[self.rows valueForKey:@"id"] indexOfObject:self.value];
         if (index != NSNotFound) [self.wheel selectRow:index inComponent:0 animated:NO];
     }
@@ -27,6 +37,7 @@
     if (i >= 0 && (NSUInteger)i < self.rows.count) self.commit(self.rows[i][@"id"]);
     [self cancel];
 }
+- (CGFloat)pickerView:(UIPickerView *)picker rowHeightForComponent:(NSInteger)c { return 36; }
 - (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)picker { return 1; }
 - (NSInteger)pickerView:(UIPickerView *)picker numberOfRowsInComponent:(NSInteger)c { return self.rows.count; }
 - (NSString *)pickerView:(UIPickerView *)picker titleForRow:(NSInteger)i forComponent:(NSInteger)c { return self.rows[i][@"label"]; }
@@ -51,6 +62,39 @@
 }
 @end
 
+UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *state, UIColor *tint, void (^commit)(NSString *)) {
+    NSHCSelectPanel *panel = [[NSHCSelectPanel alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    panel.rows = state[@"items"];
+    if ([state[@"mode"] isEqual:@"Wheel"]) {
+        panel.wheel = [UIPickerView new];
+        panel.rows = [panel.rows filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"disabled == NO"]];
+    }
+    panel.value = state[@"value"];
+    panel.title = state[@"prompt"];
+    panel.commit = commit;
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:panel];
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    UISheetPresentationController *sheet = nav.sheetPresentationController;
+    if (panel.wheel) {
+        if (!panel.rows.count) return nil;
+        if (@available(iOS 16.0, *)) {
+            sheet.detents = @[[UISheetPresentationControllerDetent customDetentWithIdentifier:@"wheel"
+                resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> context) {
+                    return MIN(264., context.maximumDetentValue);
+                }]];
+        } else {
+            sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent];
+        }
+    } else {
+        sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
+        sheet.prefersGrabberVisible = YES;
+    }
+    nav.view.tintColor = tint;
+    nav.overrideUserInterfaceStyle = vc.traitCollection.userInterfaceStyle;
+    [vc presentViewController:nav animated:YES completion:nil];
+    return nav;
+}
+
 @interface NSHCSelect : UIButton
 @property(nonatomic,copy) void (^emit)(const char *);
 @property(nonatomic,copy) NSDictionary *selectionState;
@@ -64,23 +108,10 @@
     while (owner && ![owner isKindOfClass:UIViewController.class]) owner = owner.nextResponder;
     UIViewController *vc = (UIViewController *)owner;
     if (!vc || vc.presentedViewController) return;
-    NSHCSelectPanel *panel = [[NSHCSelectPanel alloc] initWithStyle:UITableViewStyleInsetGrouped];
-    panel.rows = self.selectionState[@"items"];
-    if ([self.selectionState[@"mode"] isEqual:@"Wheel"]) {
-        panel.wheel = [UIPickerView new];
-        panel.rows = [panel.rows filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"disabled == NO"]];
-    }
-    panel.value = self.selectionState[@"value"];
-    panel.title = self.selectionState[@"prompt"];
     __weak NSHCSelect *weak = self;
-    panel.commit = ^(NSString *key) { [weak choose:key]; };
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:panel];
-    nav.modalPresentationStyle = UIModalPresentationPageSheet;
-    nav.sheetPresentationController.detents = panel.wheel ? @[UISheetPresentationControllerDetent.mediumDetent] : @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
-    nav.sheetPresentationController.prefersGrabberVisible = YES;
-    nav.view.tintColor = self.tintColor;
-    self.panel = nav;
-    [vc presentViewController:nav animated:YES completion:nil];
+    self.panel = NSHShowSelectPanel(vc, self.selectionState, self.tintColor, ^(NSString *key) {
+        [weak choose:key];
+    });
 }
 - (void)choose:(NSString *)key {
     if (self.emit && self.window && self.enabled) self.emit(key.UTF8String);

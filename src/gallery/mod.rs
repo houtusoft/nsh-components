@@ -53,6 +53,8 @@ pub(super) fn note(content: impl IntoReactive<SharedString>) -> Text {
 #[derive(Debug, Clone, PartialEq, Props)]
 struct DetailScrollFrameProps {
     subtitle: Prop<SharedString>,
+    #[prop(default)]
+    show_touch_delay: Prop<bool>,
     children: Prop<Children>,
 }
 
@@ -62,7 +64,20 @@ struct DetailScrollFrameProps {
 /// 导航栏保持 100% 透明且内容零重叠；向上滚动后内容滑入导航栏下方，系统自动切换为半透明/液态玻璃背景。
 #[component]
 fn DetailScrollFrame(props: DetailScrollFrameProps, cx: Scope<NoEvent>) -> impl IntoElement {
-    scroll()
+    use ui::ScrollTouchExt;
+    let (container, delay_switch) = if props.show_touch_delay.get() {
+        let delays = signal(true);
+        let toggle = ui::system_switch(
+            "延迟内容触摸",
+            move || delays.get(),
+            false,
+            move |v| delays.set(v),
+        );
+        (scroll().delays_content_touches(delays), Some(toggle))
+    } else {
+        (scroll(), None)
+    };
+    container
         .flex_1()
         .bg(page_bg)
         .content_inset(move || {
@@ -82,7 +97,8 @@ fn DetailScrollFrame(props: DetailScrollFrameProps, cx: Scope<NoEvent>) -> impl 
                 .pr(move || cx.insets().right + px(16.))
                 .gap_4()
                 .child(note(move || props.subtitle.get()))
-                .child(props.children),
+                .child(props.children)
+                .child(delay_switch),
         )
 }
 
@@ -125,6 +141,14 @@ pub fn page(key: &str) -> AnyElement {
     let subtitle = catalog::find_title(key)
         .map(|title| format!("{title} 示例"))
         .unwrap_or_else(|| format!("{key} 示例"));
+    if cfg!(target_os = "ios") && key == "button" {
+        return detail_scroll_frame()
+            .flex_1()
+            .subtitle(subtitle)
+            .show_touch_delay(true)
+            .child(body)
+            .into_element();
+    }
     detail_scroll(subtitle, body)
 }
 

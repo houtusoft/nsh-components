@@ -29,3 +29,10 @@ fn gallery_exposes_embeddable_content() {
     fn accepts_content<T: nsh_components::core::prelude::IntoElement>(_: fn() -> T) {}
     accepts_content(nsh_components::gallery::home);
 }
+
+#[test]
+fn scroll_touch_delay_keeps_the_upstream_builder() {
+    use nsh_components::{core::prelude::*, ui::ScrollTouchExt};
+    let _: Scroll = scroll().delays_content_touches(false).child(text("按钮"));
+    let _: Scroll = scroll().horizontal().delays_content_touches(|| true);
+}

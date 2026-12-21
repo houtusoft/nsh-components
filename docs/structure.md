@@ -16,12 +16,12 @@ nsh-components/
 │   │   ├── glass_effect.rs    GlassEffect（iOS 26 UIGlassEffect 与降级）
 │   │   ├── link.rs            Link 轻量主题超链接
 │   │   ├── native_dialog.rs   NativeDialog 系统原生弹窗 / ActionSheet
-│   │   ├── native_list/       NativeList 跨平台模型、共享分段列表与 iOS UITableViewController（mod.rs / ios.rs / table.m）
-│   │   ├── native_select/     NativeSelect（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，mod.rs / ios.rs / android.rs / Select.m）
+│   │   ├── native_list/       NativeList 跨平台模型、共享分段列表、取色弹层与 iOS UITableViewController（mod.rs / color.rs / ios.rs / table.m）
+│   │   ├── native_select/     NativeSelect（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，mod.rs / ios.rs / android.rs / Select.m / Select.h，与 NativeList 共用 iOS 滚轮弹层）
 │   │   ├── native_sheet.rs    NativeSheet（iOS 原生 PageSheet/FormSheet，非 iOS 回退通用 Sheet）
 │   │   ├── native_toast/      移动端原生 Toast 桥接与扩展口子（mod.rs / ios.rs / android.rs）
 │   │   ├── search_field.rs    SearchField（InputGroup 预设）
-│   │   └── system_controls/   移动端系统按钮/开关/滑块（含 iOS 26 Glass 按钮，mod.rs / ios.rs / android.rs）
+│   │   └── system_controls/   移动端系统按钮、开关、滑块及 iOS 滚动触摸延迟扩展（ios/scroll_touch.rs）
 │   └── gallery/               可选的 63 项组件示例（对标 rn-ui-kit 调试首页，原生 nav_stack + NativeList + NativeSheet）
 │       ├── mod.rs             画廊入口 `home()` / `page()` 与通用卡片辅助函数
 │       ├── catalog.rs         63 项组件目录清单与路由分发

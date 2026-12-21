@@ -4,7 +4,7 @@
 
 - **样式与动效底座**：完整接入 `nsh-longbridge` 的全部 56 个标准组件（`Button`、`Dialog`、`Sheet`、`Select`、`DataTable`、`Command`、`Tree`、`Toaster`、`ResizablePanelGroup`、`Stepper` 等），沿用其语义令牌、交互动效与设计规范，不重复造轮子。
 - **核心原生与扩展能力**：在 `nsh-longbridge` 之外提供 6 项专属组件/预设，以及移动端原生控件扩展：
-  - `NativeList`：iOS `UITableViewController` 分组列表（支持分组标题菜单、导航高亮联动、编辑多选、上下文菜单、Switch/Picker/Input 与 **ColorPicker 颜色行**），Android/桌面使用遵循 `nsh-longbridge` 风格的分段分组实现。
+  - `NativeList`：iOS `UITableViewController` 分组列表（支持分组标题菜单、导航高亮联动、编辑多选、上下文菜单、Switch/Picker/Dropdown/Wheel/Input 与 **ColorPicker 颜色行**），Android/桌面使用遵循 `nsh-longbridge` 风格的分段分组实现。
   - `NativeDialog`：直接暴露 NSH 底层 `nsh_base::alert_dialog()`（iOS `UIAlertController` / Android `AlertDialog` 与 ActionSheet）。
   - `GlassEffect`：封装 iOS 26 液态玻璃（`UIGlassEffect`）能力检测与低版本卡片降级。
   - `ColorPicker`：基于 `nsh_base::color_picker` 与 `nsh-longbridge` 主题令牌构建，支持与 `NativeList` 颜色行无缝联动。
@@ -13,6 +13,24 @@
   - 移动端原生扩展：`system_button`（含 iOS 26 Glass / ProminentGlass）、`system_switch`、`system_slider`、`native_select`（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，桌面自动回退 `nsh-longbridge::Select`）、`NativeSheet` / `native_sheet()`（iOS 原生 `PageSheet`/`FormSheet`，非 iOS 自动回退通用 `nsh-longbridge::Sheet`），以及预留用于后续对标 Burnt 的原生 Toast 接口（`native_toast_banner`）。
 
 启用 `gallery` 后，通过 `gallery::home()` 挂载基于 NSH 原生 `nav_stack` + `NativeList` 构建的 63 项组件目录（含调试首页、组件总览、主题切换与关于页），或用 `gallery::page("native-list")` 单独嵌入单页。主题支持 9 个预设和自定义 RGB 主色，使用 `theme::from_seed(0x2563eb).over(&base)` 保留宿主其他令牌。各平台验证情况见[进度与验收](docs/status.md)。TSX 接口留待 Rust API 稳定后统一设计。
+
+## iOS 按钮与滚动触摸
+
+`ui::system_button` 的 `Standard` 样式使用 UIKit 按钮，按下时变淡，松开时渐显。其他样式和禁用状态保留系统反馈。
+
+默认沿用 iOS 的触摸延迟。若希望快速点按时原生控件更早响应，可在目标滚动容器上关闭延迟。设置支持布尔值和响应式绑定，作用于该容器内的控件。关闭后，从控件上起手拖动时控件可能优先响应。其他平台忽略此选项。
+
+```rust
+use nsh_components::{core::prelude::*, ui::{self, ScrollTouchExt}};
+
+fn actions() -> impl IntoElement {
+    scroll().delays_content_touches(false).child(
+        ui::system_button("完成", ui::SystemButtonStyle::Standard, false, || {}),
+    )
+}
+```
+
+iOS Gallery 的 Button 页面底部可切换「延迟内容触摸」，默认开启。
 
 ## 运行示例
 
@@ -85,7 +103,31 @@ let workspace = ListSection::new("workspace", "工作区")
     .row(ListRow::new("members", "成员").navigation());
 ```
 
-选择后，`native_list` 的回调收到分组 ID 和 `ListAction::HeaderMenu(选项文本)`。调用方更新该分组的 `header_menu.selected` 和行顺序。行 ID 保持不变，编辑选中状态随行保留。空选项列表隐藏菜单，禁用列表时菜单也会禁用。当前支持单选菜单，尚不支持在原生表头嵌入任意 NSH 视图。
+选择后，`native_list` 的回调收到分组 ID 和 `ListAction::HeaderMenu(选项文本)`。调用方更新该分组的 `header_menu.selected` 和行顺序。行 ID 保持不变，编辑选中状态随行保留。空选项列表隐藏菜单，禁用列表或进入编辑模式时菜单也会禁用。当前支持单选菜单，尚不支持在原生表头嵌入任意 NSH 视图。
+
+### NativeList 编辑、输入和取色
+
+iOS 原生表格在编辑时使用 UITableView 系统多选。沿选择圈单指拖动可连续选中或取消，调用方按行 ID 处理 `ListAction::Select(bool)` 并更新 `selected`。共享列表保留点按多选和方形标记。单行输入按完成收起键盘，多行输入保留换行。普通模式下输入、Picker、Dropdown 和 Wheel 行不继承列表或分组的长按菜单，如需额外操作可在该行显式调用 `.menu(...)`。
+
+示例在编辑时提供「全选 / 取消全选」，只统计可选且未禁用的行。普通模式下，除「工作区名称」外的可用行都支持长按或右键菜单。「别名」标题提供恢复默认名称和清空操作，输入区保留文本编辑菜单。
+
+- `.switch(true)` 默认在点按整行切换时提供触觉反馈，可用 `.switch_haptics(false)` 关闭，也可在示例「选项 → 开关行震动」中切换。iOS 整行点击使用轻触反馈，直接拨动 UISwitch 的反馈由系统控制。使用完整 ListRow 结构体字面量时需补充 `switch_haptics` 字段。
+- `.picker(&["浅色", "深色"], "浅色")` 和 `.wheel(&["每天", "每周"], "每天")` 都通过 `ListAction::Choose` 通知宿主更新行的 `value`。iOS 两种列表的 Wheel 与独立 `SelectMode::Wheel` 共用原生滚轮，确认才提交。iOS 16 起默认高度 264 pt，旧系统使用中档高度。非 iOS 列表回退单选菜单。
+- `.dropdown(&["立即同步", "查看同步记录"]).value("更多")` 用固定文案打开操作菜单，点击只发出 `ListAction::Dropdown`，不保存选择。Picker 和 Dropdown 均可点按整行，展开期间文字变淡。穷举匹配需补上新增的 ListKind 和 ListAction 分支。
+
+通过 `ListModel::color_presentation` 选择颜色行的弹出方式。默认 `ListColorPresentation::Auto` 在 iOS 原生表格使用 Sheet，在共享列表使用浮窗。两种列表均可显式选择 `Sheet` 或 `Popover`。Gallery 在「选项 → 取色方式」中提供切换。Sheet 并排预览原色和新色，点「完成」才发送 `ListAction::Color`，取消或下拉关闭会放弃修改。浮窗即时回传颜色。使用完整结构体字面量的调用方需补上该字段或使用 `..Default::default()`。
+
+```rust
+use nsh_components::ui::{ListColorPresentation, ListModel, ListRow, ListSection};
+
+let model = ListModel {
+    color_presentation: ListColorPresentation::Popover,
+    ..ListModel::default()
+}
+.section(ListSection::new("appearance", "外观")
+    .row(ListRow::new("accent", "强调色").color(0x2563eb)));
+```
+
 
 | Cargo feature | 作用 |
 | --- | --- |

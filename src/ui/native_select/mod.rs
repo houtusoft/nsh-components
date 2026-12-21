@@ -117,7 +117,17 @@ impl NativeSelect {
     }
 
     pub fn bind(
+        self,
+        value: impl Fn() -> Option<SharedString> + Copy + 'static,
+        change: impl Fn(SharedString) + 'static,
+    ) -> AnyElement {
+        self.bind_content(None, value, change)
+    }
+
+    // 列表已提供完整的标题、值和边距，复用同一原生点击层。
+    pub(super) fn bind_content(
         mut self,
+        row: Option<AnyElement>,
         value: impl Fn() -> Option<SharedString> + Copy + 'static,
         change: impl Fn(SharedString) + 'static,
     ) -> AnyElement {
@@ -152,32 +162,35 @@ impl NativeSelect {
 
         let open = signal(false);
         let display = data.clone();
-        let trigger = view()
-            .w_full()
-            .min_h(px(40.))
-            .px_3()
-            .py_2()
-            .flex_row()
-            .items_center()
-            .justify_between()
-            .gap_2()
-            .rounded(px(10.))
-            .border_1()
-            .border_color(|| theme().input)
-            .bg(|| theme().background)
-            .text_color(|| theme().foreground)
-            .focus_visible(|s| s.border_color(|| theme().ring))
-            .opacity(if disabled { 0.5_f32 } else { 1. })
-            .child(custom.unwrap_or_else(|| {
-                text(move || display.label(value().as_deref()).to_owned())
-                    .flex_1()
-                    .into_element()
-            }))
-            .child(
-                nsh_longbridge::icon()
-                    .name(nsh_longbridge::IconName::ChevronsUpDown)
-                    .text_color(|| theme().muted_foreground),
-            );
+        let trigger = row.unwrap_or_else(|| {
+            view()
+                .w_full()
+                .min_h(px(40.))
+                .px_3()
+                .py_2()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap_2()
+                .rounded(px(10.))
+                .border_1()
+                .border_color(|| theme().input)
+                .bg(|| theme().background)
+                .text_color(|| theme().foreground)
+                .focus_visible(|s| s.border_color(|| theme().ring))
+                .opacity(if disabled { 0.5_f32 } else { 1. })
+                .child(custom.unwrap_or_else(|| {
+                    text(move || display.label(value().as_deref()).to_owned())
+                        .flex_1()
+                        .into_element()
+                }))
+                .child(
+                    nsh_longbridge::icon()
+                        .name(nsh_longbridge::IconName::ChevronsUpDown)
+                        .text_color(|| theme().muted_foreground),
+                )
+                .into_element()
+        });
 
         #[cfg(any(target_os = "android", target_os = "ios"))]
         if !matches!(mode, SelectMode::Basic | SelectMode::Sheet)

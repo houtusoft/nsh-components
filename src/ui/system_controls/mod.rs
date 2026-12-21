@@ -13,8 +13,37 @@ mod android;
 #[cfg(target_os = "android")]
 pub(crate) use android::register_android;
 
+/// iOS 滚动容器的触摸选项。其他平台沿用原有交互。
+pub trait ScrollTouchExt {
+    /// 控制当前 UIScrollView 是否延迟向内容发送触摸。省略时保持系统默认值。
+    /// 关闭后控件能更早收到按下事件，也可能优先于滚动手势响应拖动。
+    fn delays_content_touches(self, delays: impl IntoReactive<bool>) -> Self;
+}
+
+impl ScrollTouchExt for Scroll {
+    fn delays_content_touches(self, delays: impl IntoReactive<bool>) -> Self {
+        #[cfg(target_os = "ios")]
+        {
+            self.child(
+                native("nsh-components/scroll-touch")
+                    .absolute()
+                    .size(px(0.))
+                    .prop(
+                        "delaysContentTouches",
+                        delays.into_reactive().map(nsh_core::JsonValue::from),
+                    ),
+            )
+        }
+        #[cfg(not(target_os = "ios"))]
+        {
+            let _ = delays;
+            self
+        }
+    }
+}
+
 /// 移动端系统按钮外观：
-/// - `Standard`（默认）：iOS 使用无背景纯文字 `plainButtonConfiguration`（对齐系统/SwiftUI 默认按钮），
+/// - `Standard`（默认）：iOS 使用无背景纯文字 `plainButtonConfiguration`，按下变淡、松开渐显，
 ///   Android 使用系统默认按钮，桌面端回退 `ButtonVariant::Ghost`。
 /// - `Glass`：iOS 26+ 使用 `glassButtonConfiguration`，iOS 26 以下默认回退为纯文字 `plainButtonConfiguration`，
 ///   桌面端回退 `ButtonVariant::Outline`。
@@ -62,14 +91,23 @@ pub fn system_switch(
     #[cfg(any(target_os = "ios", target_os = "android"))]
     {
         use nsh_core::JsonValue;
+        // UISwitch 会按系统规格自行定宽，布局需为滑块和标签保留各自的空间。
+        #[cfg(target_os = "ios")]
+        let (width, gap) = if objc2::available!(ios = 26.0) {
+            (63., 12.)
+        } else {
+            (51., 12.)
+        };
+        #[cfg(target_os = "android")]
+        let (width, gap) = (54., 8.);
         let revision = signal(0u32);
         view()
             .flex_row()
             .items_center()
-            .gap_2()
+            .gap(px(gap))
             .child(
                 control("switch", label, disabled)
-                    .w(px(54.))
+                    .w(px(width))
                     .h(px(32.))
                     .prop("value", move || {
                         JsonValue::Array(vec![checked().into(), revision.get().into()])
