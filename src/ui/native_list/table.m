@@ -102,6 +102,9 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
 
 @interface NSHListController : UIViewController <UICollectionViewDelegate, UITextViewDelegate, UITextFieldDelegate, UIGestureRecognizerDelegate>
 @property(nonatomic,strong) UICollectionView *collectionView;
+@property(nonatomic,weak) UIView *focusedInput;
+@property(nonatomic,assign) CGFloat keyboardOverlap;
+@property(nonatomic,assign) CGRect keyboardFrame;
 @property(nonatomic,assign) BOOL plain;
 @property(nonatomic,strong) NSHListData *source;
 @property(nonatomic,strong) UIImpactFeedbackGenerator *switchFeedback;
@@ -129,6 +132,26 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
 - (BOOL)textFieldShouldReturn:(UITextField *)field {
     [field resignFirstResponder];
     return YES;
+}
+- (void)textFieldDidBeginEditing:(UITextField *)field { [self focusInput:field]; }
+- (void)textViewDidBeginEditing:(UITextView *)view { [self focusInput:view]; }
+- (void)textFieldDidEndEditing:(UITextField *)field { if (self.focusedInput == field) [self focusInput:nil]; }
+- (void)textViewDidEndEditing:(UITextView *)view { if (self.focusedInput == view) [self focusInput:nil]; }
+- (void)focusInput:(UIView *)input {
+    self.focusedInput = input;
+    [self updateKeyboardAvoidance:YES];
+}
+- (void)keyboardFrameChanged:(NSNotification *)notification {
+    UIWindow *window = self.collectionView.window;
+    if (!window || ([notification.object isKindOfClass:UIScreen.class] && notification.object != window.screen)) return;
+    NSDictionary *info = notification.userInfo;
+    self.keyboardFrame = [notification.name isEqual:UIKeyboardWillHideNotification] ? CGRectZero :
+        [info[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+    NSTimeInterval duration = [info[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
+    UIViewAnimationOptions options = [info[UIKeyboardAnimationCurveUserInfoKey] unsignedIntegerValue] << 16;
+    [UIView animateWithDuration:duration delay:0 options:options | UIViewAnimationOptionBeginFromCurrentState animations:^{
+        [self updateKeyboardAvoidance:NO];
+    } completion:nil];
 }
 - (void)handleTap:(UITapGestureRecognizer *)tap {
     [self.collectionView endEditing:YES];
@@ -389,6 +412,9 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     tap.cancelsTouchesInView = NO;
     [self.collectionView addGestureRecognizer:tap];
     self.collectionView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
+    for (NSNotificationName name in @[UIKeyboardWillChangeFrameNotification, UIKeyboardWillHideNotification]) {
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(keyboardFrameChanged:) name:name object:nil];
+    }
     __weak typeof(self) weak = self;
     self.source = [[NSHListData alloc] initWithCollectionView:self.collectionView
         cellProvider:^UICollectionViewCell *(__unused UICollectionView *list, NSIndexPath *path, NSString *key) {
@@ -434,6 +460,9 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
         target = UIEdgeInsetsMake(safe.top, 0, safe.bottom, 0);
     }
     UIEdgeInsets current = list.contentInset;
+    // 自动调整时 UIKit 已经预留了底部安全区，只补足键盘遮住的部分。
+    CGFloat automatic = list.adjustedContentInset.bottom - current.bottom;
+    target.bottom = MAX(target.bottom, self.keyboardOverlap - automatic);
     if (fabs(current.top - target.top) < 0.5 && fabs(current.bottom - target.bottom) < 0.5) {
         return;
     }
@@ -445,6 +474,28 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
         offset.y = -list.adjustedContentInset.top;
         list.contentOffset = offset;
     }
+}
+- (void)updateKeyboardAvoidance:(BOOL)focusChanged {
+    UIView *input = self.focusedInput;
+    UICollectionView *list = self.collectionView;
+    UIWindow *window = list.window;
+    CGFloat overlap = 0;
+    if (window && input.isFirstResponder && [input isDescendantOfView:list] && !CGRectIsEmpty(self.keyboardFrame)) {
+        // 键盘通知使用屏幕坐标，按列表在所属窗口中的实际遮挡计算，排除底栏。
+        CGRect keyboard = [list convertRect:self.keyboardFrame fromCoordinateSpace:window.screen.coordinateSpace];
+        overlap = CGRectGetHeight(CGRectIntersection(list.bounds, keyboard));
+    }
+    if (!focusChanged && fabs(overlap - self.keyboardOverlap) < 0.5) return;
+    BOOL reveal = overlap > 0 && (focusChanged || overlap > self.keyboardOverlap);
+    self.keyboardOverlap = overlap;
+    [self syncScrollInsets];
+    // 只在获焦或键盘升高时滚动，避免拖动收起键盘时把列表拉回原位。
+    if (!reveal || list.isDragging) return;
+    UIView *row = input;
+    while (row && ![row isKindOfClass:NSHListCell.class]) row = row.superview;
+    if (!row) return;
+    CGRect rect = [row convertRect:row.bounds toView:list];
+    [list scrollRectToVisible:CGRectInset(rect, 0, -8) animated:NO];
 }
 - (void)viewSafeAreaInsetsDidChange {
     [super viewSafeAreaInsetsDidChange];
@@ -733,6 +784,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     [super layoutSubviews];
     [self attach];
     self.controller.view.frame = self.bounds;
+    [self.controller updateKeyboardAvoidance:NO];
     [self syncNavigationContentScrollView];
 }
 @end
