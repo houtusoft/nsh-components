@@ -1,6 +1,6 @@
 # NativeList 分组列表
 
-入口为 `ui::native_list(model, basic, on_action)`。在有高度约束的父布局中使用，列表自己滚动。iOS 在 basic 为 false 时使用 UIKit 的 UITableViewController 和 UITableViewDiffableDataSource，默认 insetGrouped，plain 切换为通栏。Android、桌面及显式 basic 使用 NSH 滚动容器。共享版支持编辑方形标记，SF Symbols 只用于 UIKit。
+入口为 `ui::native_list(model, basic, on_action)`。在有高度约束的父布局中使用，列表自己滚动。iOS 在 basic 为 false 时使用 UIKit 的 UICollectionView List 和 UICollectionViewDiffableDataSource，默认 insetGrouped，plain 切换为通栏。Android、桌面及显式 basic 使用 NSH 滚动容器。共享版支持编辑方形标记，SF Symbols 只用于 UIKit。
 
 ```rust
 use nsh_components::{core::prelude::*, ui::*};
@@ -18,7 +18,40 @@ fn settings() -> impl IntoElement {
 }
 ```
 
+## 下拉刷新与触摸反馈
+
+原有 `native_list` 保留系统默认触摸行为，默认不开启刷新。需要下拉刷新时，使用 `native_list_with_options` 并提供异步任务。下面用计数模拟数据更新。
+
+```rust
+use nsh_components::{core::prelude::*, ui::*};
+use std::time::Duration;
+
+fn updates() -> impl IntoElement {
+    let model = signal(ListModel::default().section(
+        ListSection::new("status", "同步").row(ListRow::new("count", "刷新次数").value("0")),
+    ));
+    let count = signal(0u32);
+    let options = NativeListOptions::default()
+        .on_refresh(move || async move {
+            timer(Duration::from_secs(1)).await;
+            count.update(|n| *n += 1);
+            model.update(|m| {
+                if let Some(row) = m.row_mut("count") {
+                    row.value = count.get_untracked().to_string();
+                }
+            });
+        });
+    native_list_with_options(model, false, options, |_, _| {})
+}
+```
+
+iOS 原生列表使用 `UIRefreshControl`，共享列表使用 NSH Scroll 的刷新事件与指示器。回调中应等待实际加载完成，任务返回后组件自动结束刷新。编辑、禁用和已有任务运行期间不发起新请求。列表卸载时，NSH 会取消所属作用域的任务。
+
+`delays_content_touches` 接受布尔值或响应式绑定。iOS 默认开启延迟，直接起手滚动时可避免行高亮。原生列表确认普通点按后短暂保留系统选中态，再由 UIKit 淡出，快速松手也有反馈。关闭延迟会让按下反馈更早出现，起手拖动也可能短暂高亮。此选项不控制松手后的淡出时长。Gallery 在「选项 → 延迟触摸反馈」中切换，默认开启。长按「别名」标题测试行菜单，「工作区名称」保留无菜单对照，输入区域仍可使用系统文本菜单。
+
 ## 事件与状态
+
+iOS 最低支持 15.0。列表使用系统的 `UICollectionLayoutListConfiguration` 和 `UICollectionViewListCell`。编辑时，可选行使用 `UICellAccessoryMultiselect`。从选择圈单指拖动或在行上双指拖动可跨分组选择，从已选行开始可连续取消。禁用行及 `.selectable(false)` 行没有选择圈。拖选由 UIKit 处理，宿主按每个 `ListAction::Select(bool)` 更新 `selected` 中的行 ID。只改变选中集合时不重载列表。
 
 分组 ID 和行 ID 分别在列表中唯一。重复 ID 在渲染前触发断言。重排时只改变数组顺序。删除行时，宿主同时从 selected 移除其 ID 并清理对应 opened。回调按当前模型校验 ID、禁用、编辑状态和可选项。普通行的菜单按行、分组、列表的顺序取首个定义，传空切片可禁用继承。Input、Picker、Dropdown 和 Wheel 仅使用行上显式配置的 `.menu(...)`。编辑状态下只发送 Select，不触发导航或嵌入控件。
 

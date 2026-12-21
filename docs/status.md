@@ -1,11 +1,32 @@
 # 进度与验收
 
+## 2026-12-21 NativeList 快速点按、输入行和刷新图标
+
+- iOS 原生列表沿用默认触摸延迟。普通行确认点按后，在发送事件的同时保留系统选中态 65 毫秒，再由 UIKit 淡出。iPhone 17 Pro 模拟器（iOS 26.4.1）录屏确认自动同步、自动备份行在 50、80、240 毫秒点按下均有反馈，从自动同步行直接起手滚动未见高亮。
+- 输入行只变更文本时原地同步，避免重载打断菜单预览收起。录屏确认「清空名称」「恢复默认名称」期间别名行持续可见。手动输入的内容同步到两行，进入详情再侧滑返回后仍保留。
+- 重新挂载 UIRefreshControl 时将其移到列表前层。依次在初始状态、编辑中、退出编辑、再次进入并退出编辑后下拉，刷新次数为 1、1、2、3，仅编辑时无指示器。跨组单指拖选、反向取消和双指拖选的选中数为 5、0、5。
+- 默认测试 18 项、Gallery 测试 61 项、格式、示例配置、full、示例包、严格 Clippy、iOS 模拟器 Clippy 和 Gallery Debug 构建通过。列表原生源码通过 iOS 15.0 模拟器与真机目标编译。本轮未在旧版 iOS 或真机上验证交互。
+
+## 2026-12-21 NativeList 触摸延迟和下拉刷新
+
+- 新增 `native_list_with_options` 和 `NativeListOptions`。原入口保留默认行为。iOS 示例「选项 → 延迟触摸反馈」默认开启，关闭后原生和共享列表使用 `delaysContentTouches = false`。
+- iPhone 17 Pro 模拟器（iOS 26.4.1）对自动同步行和自动备份行录屏抽样。默认 50、80 毫秒点按未见灰底，240 毫秒可见。关闭延迟后三档均可见，仍使用 UIKit 淡出。工作区名称保留无行菜单对照，别名标题长按可恢复或清空名称。
+- 原生列表用 UIRefreshControl，共享列表接入 NSH Scroll。模拟器录屏确认两种模式均显示刷新指示器，异步任务结束后收起并回到顶部。示例用 1.2 秒模拟加载并显示次数。原生编辑时下拉未触发刷新。无头测试覆盖短拉、任务期间重复下拉和完成后重新刷新。
+- 默认测试 18 项、Gallery 测试 61 项、示例配置、格式、full、示例包、严格 Clippy、iOS 模拟器 Clippy、Gallery Debug 构建通过。列表源码通过最低 iOS 15.0 的模拟器和真机目标编译。本轮未在旧版 iOS、真机或 Android 设备验证。
+
+## 2026-12-21 NativeList 迁移至 UICollectionView List
+
+- iOS 原生列表使用 UICollectionViewDiffableDataSource 和系统多选配件，保留 Rust 接口与共享列表。按行 ID 同步选择，拖选由 UIKit 处理。通栏标题吸顶，页脚随内容滚动，避免多组说明重叠。
+- iPhone 15 Pro（iOS 17.5）与 iPhone 17 Pro（iOS 26.4.1）模拟器均在 Gallery 编辑模式从「成员」拖至「同步频率」，单指和双指均跨组选中 5 项，跳过不可选和禁用行。单指反向取消至 0 项，全选 14 项，取消全选清零。两版均检查通栏布局。
+- iOS 26.4.1 另验证通栏跨组拖选、排序、侧滑取消后再返回、单行输入点空白收键盘、开关两种点按、备份勾选、菜单及滚轮和取色 Sheet 的打开。修正输入框和色块宽度、多行输入最小行高。
+- 最低版本维持 iOS 15.0。使用 SDK 27.0 以真机和模拟器目标分别编译列表源码并严格检查 API 可用性，Gallery Debug 模拟器构建的最低版本为 15.0。未在 iOS 15 运行时或真机验证手势。默认测试 18 项、Gallery 测试 60 项通过，示例配置、格式、full、示例包、严格 Clippy、iOS 模拟器 Clippy、发布清单及差异检查通过。
+
 ## 2026-12-21 iOS 按钮按压反馈与分组拖选对照
 
 - 可用的 `Standard` 按钮由 UIKit 跟踪高亮，按下时透明度为 0.2，松开后用 0.42 秒恢复。其他样式和禁用态保留 UIKit 配置。
 - `ui::ScrollTouchExt` 为 `scroll()` 提供 `.delays_content_touches(bool 或响应式绑定)`。未设置时保留原行为。iOS Gallery 的 Button 页面底部增加默认开启的开关。
 - iPhone 17 Pro 模拟器（iOS 26.4.1）验证 Gallery 的 80 毫秒点按、长按、连点、拖出、禁用和重新进入。关闭延迟后短按出现高亮，重新开启后恢复默认。向左移出约 37 pt 松手仍触发，向上远离后取消。事件仍由 UIButton 判断。
-- 独立 UIKit 分组列表对照中，UITableView 的 plain、grouped、insetGrouped 拖选停留在起始分组。UICollectionView 的 insetGrouped 列表使用系统多选配件，可单指或双指跨组拖选，单指反向选择和取消也通过。NativeList 仍使用 UITableView，未引入自定义手势。
+- 独立 UIKit 分组列表对照中，UITableView 的 plain、grouped、insetGrouped 拖选停留在起始分组。UICollectionView 的 insetGrouped 列表使用系统多选配件，可单指或双指跨组拖选，单指反向选择和取消也通过。对照时 NativeList 使用 UITableView，未引入自定义手势。
 - 默认测试 17 项、Gallery 测试 59 项通过。示例配置、格式、full、示例包、严格 Clippy、iOS 模拟器构建、发布清单与差异检查通过。本轮未在真机或旧版 iOS 验证。
 
 ## 2026-12-21 NativeList 第四轮 iOS 验收

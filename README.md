@@ -4,7 +4,7 @@
 
 - **样式与动效底座**：完整接入 `nsh-longbridge` 的全部 56 个标准组件（`Button`、`Dialog`、`Sheet`、`Select`、`DataTable`、`Command`、`Tree`、`Toaster`、`ResizablePanelGroup`、`Stepper` 等），沿用其语义令牌、交互动效与设计规范，不重复造轮子。
 - **核心原生与扩展能力**：在 `nsh-longbridge` 之外提供 6 项专属组件/预设，以及移动端原生控件扩展：
-  - `NativeList`：iOS `UITableViewController` 分组列表（支持分组标题菜单、导航高亮联动、编辑多选、上下文菜单、Switch/Picker/Dropdown/Wheel/Input 与 **ColorPicker 颜色行**），Android/桌面使用遵循 `nsh-longbridge` 风格的分段分组实现。
+  - `NativeList`：iOS `UICollectionView List` 分组列表（支持分组标题菜单、导航高亮联动、编辑多选、上下文菜单、Switch/Picker/Dropdown/Wheel/Input 与 **ColorPicker 颜色行**），Android/桌面使用遵循 `nsh-longbridge` 风格的分段分组实现。
   - `NativeDialog`：直接暴露 NSH 底层 `nsh_base::alert_dialog()`（iOS `UIAlertController` / Android `AlertDialog` 与 ActionSheet）。
   - `GlassEffect`：封装 iOS 26 液态玻璃（`UIGlassEffect`）能力检测与低版本卡片降级。
   - `ColorPicker`：基于 `nsh_base::color_picker` 与 `nsh-longbridge` 主题令牌构建，支持与 `NativeList` 颜色行无缝联动。
@@ -105,9 +105,13 @@ let workspace = ListSection::new("workspace", "工作区")
 
 选择后，`native_list` 的回调收到分组 ID 和 `ListAction::HeaderMenu(选项文本)`。调用方更新该分组的 `header_menu.selected` 和行顺序。行 ID 保持不变，编辑选中状态随行保留。空选项列表隐藏菜单，禁用列表或进入编辑模式时菜单也会禁用。当前支持单选菜单，尚不支持在原生表头嵌入任意 NSH 视图。
 
+### NativeList 下拉刷新与触摸反馈
+
+使用 `native_list_with_options` 传入 `NativeListOptions::default().on_refresh(move || async move { /* 加载并更新模型 */ })`。异步任务完成后自动收起刷新指示器。原有 `native_list` 调用默认关闭下拉刷新。iOS 原生列表默认在确认快速点按后保留短暂高亮。设置 `.delays_content_touches(false)` 可让按下反馈更早出现，起手拖动时也可能高亮。详见[分组列表](docs/lists.md)。
+
 ### NativeList 编辑、输入和取色
 
-iOS 原生表格在编辑时使用 UITableView 系统多选。沿选择圈单指拖动可连续选中或取消，调用方按行 ID 处理 `ListAction::Select(bool)` 并更新 `selected`。共享列表保留点按多选和方形标记。单行输入按完成收起键盘，多行输入保留换行。普通模式下输入、Picker、Dropdown 和 Wheel 行不继承列表或分组的长按菜单，如需额外操作可在该行显式调用 `.menu(...)`。
+iOS 原生列表在编辑时使用 UIKit 系统多选。可从选择圈单指拖动，也可双指拖动，跨分组连续选择或取消。调用方按行 ID 处理 `ListAction::Select(bool)` 并更新 `selected`。共享列表保留点按多选和方形标记。单行输入按完成收起键盘，多行输入保留换行。普通模式下输入、Picker、Dropdown 和 Wheel 行不继承列表或分组的长按菜单，如需额外操作可在该行显式调用 `.menu(...)`。
 
 示例在编辑时提供「全选 / 取消全选」，只统计可选且未禁用的行。普通模式下，除「工作区名称」外的可用行都支持长按或右键菜单。「别名」标题提供恢复默认名称和清空操作，输入区保留文本编辑菜单。
 

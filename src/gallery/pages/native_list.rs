@@ -121,6 +121,8 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
     let model = signal(initial_list_model());
     let basic = signal(!cfg!(target_os = "ios"));
     let reject = signal(false);
+    let delays = signal(true);
+    let refresh_count = signal(0u32);
     let last = signal(String::new());
 
     let handle = move |id: &str, a: ListAction| {
@@ -264,6 +266,14 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
                 })
                 .child("开关行震动"),
         )
+        .when(cfg!(target_os = "ios"), |v| {
+            v.child(
+                ui::dropdown_menu_checkbox_item()
+                    .checked(delays)
+                    .on_change(move |v: &bool| delays.set(*v))
+                    .child("延迟触摸反馈"),
+            )
+        })
         .child(when(basic, move || {
             ui::dropdown_menu_checkbox_item()
                 .checked(move || model.with(|m| m.square_selection))
@@ -459,7 +469,7 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
             text(move || {
                 last.with(|value| {
                     if value.is_empty() {
-                        "轻点行查看详情，长按打开菜单".to_owned()
+                        "下拉刷新，长按行打开菜单".to_owned()
                     } else {
                         format!("最近动作：{value}")
                     }
@@ -477,7 +487,17 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
         .flex_1()
         .bg(page_bg)
         .child(controls)
-        .child(dynamic(move || ui::native_list(model, basic.get(), handle)))
+        .child(dynamic(move || {
+            let options = ui::NativeListOptions::default()
+                .delays_content_touches(delays)
+                .on_refresh(move || async move {
+                    last.set("正在刷新…".into());
+                    timer(std::time::Duration::from_millis(1200)).await;
+                    refresh_count.update(|n| *n += 1);
+                    last.set(format!("已刷新 {} 次", refresh_count.get_untracked()));
+                });
+            ui::native_list_with_options(model, basic.get(), options, handle)
+        }))
         .child(status);
 
     let details = when(

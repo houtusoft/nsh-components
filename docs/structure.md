@@ -16,7 +16,7 @@ nsh-components/
 │   │   ├── glass_effect.rs    GlassEffect（iOS 26 UIGlassEffect 与降级）
 │   │   ├── link.rs            Link 轻量主题超链接
 │   │   ├── native_dialog.rs   NativeDialog 系统原生弹窗 / ActionSheet
-│   │   ├── native_list/       NativeList 跨平台模型、共享分段列表、取色弹层与 iOS UITableViewController（mod.rs / color.rs / ios.rs / table.m）
+│   │   ├── native_list/       NativeList 跨平台模型、共享分段列表、取色弹层与 iOS UICollectionView List（mod.rs / color.rs / ios.rs / table.m）
 │   │   ├── native_select/     NativeSelect（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，mod.rs / ios.rs / android.rs / Select.m / Select.h，与 NativeList 共用 iOS 滚轮弹层）
 │   │   ├── native_sheet.rs    NativeSheet（iOS 原生 PageSheet/FormSheet，非 iOS 回退通用 Sheet）
 │   │   ├── native_toast/      移动端原生 Toast 桥接与扩展口子（mod.rs / ios.rs / android.rs）

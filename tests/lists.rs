@@ -54,6 +54,32 @@ fn list_actions_follow_identity() {
 }
 
 #[test]
+fn editing_selection_survives_section_reordering_and_skips_unavailable_rows() {
+    let mut m = workspace();
+    m.editing = true;
+    for id in ["members", "skip", "off", "accent", "auto"] {
+        if m.accepts(id, &ListAction::Select(true)) {
+            m.selected.insert(id.into());
+        }
+    }
+    assert_eq!(
+        m.selected,
+        ["members", "accent", "auto"].map(String::from).into()
+    );
+
+    m.sections.reverse();
+    m.sections[0].rows.reverse();
+    for id in ["auto", "accent", "members"] {
+        assert!(!m.accepts(id, &ListAction::Select(true)));
+        assert!(m.accepts(id, &ListAction::Select(false)));
+        m.selected.remove(id);
+    }
+    assert!(m.selected.is_empty());
+    m.editing = false;
+    assert!(!m.accepts("auto", &ListAction::Select(true)));
+}
+
+#[test]
 fn menu_overrides_and_stale_events() {
     let mut m = workspace();
     let menu = |s: &str| ListAction::Menu(s.into());
@@ -142,6 +168,7 @@ fn row_controls_validate_current_options_and_haptics() {
 
 #[cfg(feature = "gallery")]
 mod gallery_test {
+    use super::{NativeListOptions, native_list_with_options, workspace};
     use nsh_components::{core::prelude::*, gallery};
     use nsh_engine::EngineConfig;
     use nsh_testing::Headless;
@@ -149,6 +176,67 @@ mod gallery_test {
     #[component]
     fn ListsPage() -> impl IntoElement {
         gallery::page("native-list")
+    }
+
+    #[component]
+    fn RefreshList() -> impl IntoElement {
+        let count = signal(0u32);
+        let release = signal(false);
+        let model = signal(workspace());
+        let options = NativeListOptions::default()
+            .delays_content_touches(false)
+            .on_refresh(move || async move {
+                count.update(|n| *n += 1);
+                while !release.get_untracked() {
+                    timer(std::time::Duration::from_millis(16)).await;
+                }
+                release.set(false);
+            });
+        view()
+            .flex_1()
+            .child(
+                view()
+                    .on_press(move |_: &()| release.set(true))
+                    .child(text("结束刷新")),
+            )
+            .child(text(move || format!("刷新次数 {}", count.get())))
+            .child(
+                view()
+                    .on_press(move |_: &()| model.update(|m| m.editing = !m.editing))
+                    .child(text("切换编辑")),
+            )
+            .child(native_list_with_options(model, true, options, |_, _| {}))
+    }
+
+    #[test]
+    fn pull_refreshes_once_per_task() {
+        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<RefreshList>());
+        cfg.viewport = nsh_core::Size::new(px(390.), px(360.));
+        let mut app = Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        let pull = |app: &mut Headless, dy| {
+            app.drag(
+                "text:成员",
+                point(px(0.), px(dy)),
+                nsh_testing::DragOptions::default(),
+            )
+            .unwrap();
+        };
+        pull(&mut app, 30.);
+        assert!(app.shows("刷新次数 0"));
+        pull(&mut app, 500.);
+        app.wait_for("text:刷新次数 1").unwrap();
+        pull(&mut app, 500.);
+        assert!(app.shows("刷新次数 1"));
+        app.press("text:结束刷新").unwrap();
+        app.wait(std::time::Duration::from_millis(300)).unwrap();
+        app.press("text:切换编辑").unwrap();
+        pull(&mut app, 500.);
+        app.wait(std::time::Duration::from_millis(300)).unwrap();
+        assert!(app.shows("刷新次数 1"));
+        app.press("text:切换编辑").unwrap();
+        pull(&mut app, 500.);
+        app.wait_for("text:刷新次数 2").unwrap();
     }
 
     #[test]
@@ -162,6 +250,9 @@ mod gallery_test {
         app.right_click("text:工作区名称").unwrap();
         assert!(!app.screen().texts().contains(&"恢复默认名称"));
         assert!(!app.screen().texts().contains(&"复制标题"));
+        app.right_click("text:别名").unwrap();
+        app.press("text:清空名称").unwrap();
+        app.wait_for("text:最近动作：别名 · 清空名称").unwrap();
         app.right_click("text:别名").unwrap();
         app.press("text:恢复默认名称").unwrap();
         app.wait_for("text:最近动作：别名 · 恢复默认名称").unwrap();

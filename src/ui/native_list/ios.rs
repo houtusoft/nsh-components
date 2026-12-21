@@ -72,6 +72,9 @@ pub(crate) fn register_ios(c: &Components) {
 pub(super) fn table(
     model: Signal<ListModel>,
     send: impl Fn(&str, ListAction) + Copy + 'static,
+    delays: Option<Reactive<bool>>,
+    refreshing: Signal<bool>,
+    on_refresh: Option<impl Fn() + 'static>,
 ) -> AnyElement {
     let revision = signal(0u32);
     let picking_color = signal(None::<(String, [f32; 4])>);
@@ -84,6 +87,7 @@ pub(super) fn table(
         }
     });
 
+    let refreshable = on_refresh.is_some();
     let snapshot = move || {
         let m = model.get();
         m.validate();
@@ -155,6 +159,9 @@ pub(super) fn table(
             .collect::<Vec<_>>();
         json!({
             "revision": revision.get(),
+            "delaysContentTouches": delays.as_ref().map(Reactive::get),
+            "refreshable": refreshable && !m.disabled && !m.editing,
+            "refreshing": refreshing.get(),
             "sections": sections,
             "opened": m.opened,
             "editing": m.editing,
@@ -166,6 +173,12 @@ pub(super) fn table(
 
     let receive = move |e: &nsh_core::element::NativeEvent| {
         let v = &e.data;
+        if v == "refresh" {
+            if let Some(refresh) = &on_refresh {
+                refresh();
+            }
+            return;
+        }
         let Some(id) = v[0].as_str() else { return };
         match v[1].as_str().unwrap_or_default() {
             "color" => {

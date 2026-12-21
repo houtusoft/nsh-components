@@ -5,14 +5,18 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
     return row && ![row[@"disabled"] boolValue] && ![@[@"choose",@"dropdown",@"input",@"area"] containsObject:row[@"kind"]];
 }
 
+@interface NSHListCell : UICollectionViewListCell
+@property(nonatomic,strong) UIView *accessoryView;
+@end
+
 // 未设置行菜单时，标题和空白处的触摸也直接交给尾部按钮。
 @interface NSHListMenuButton : UIButton
-@property(nonatomic,weak) UITableViewCell *row;
+@property(nonatomic,weak) NSHListCell *row;
 @property(nonatomic,assign) BOOL hasRowMenu;
 @end
 @implementation NSHListMenuButton
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
-    UITableViewCell *cell = self.row;
+    NSHListCell *cell = self.row;
     return cell && CGRectContainsPoint(cell.bounds, [self convertPoint:point toView:cell]);
 }
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionAnimating>)animator {
@@ -26,12 +30,19 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
 }
 @end
 
-@interface NSHListCell : UITableViewCell
-@end
 @implementation NSHListCell
+- (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
+    UICollectionViewLayoutAttributes *fit = [super preferredLayoutAttributesFittingAttributes:attributes];
+    // 系统列表按正文自适应，另为多行输入配件留出上下各 8 pt。
+    if ([self.accessoryView isKindOfClass:UITextView.class]) {
+        CGFloat minimum = CGRectGetHeight(self.accessoryView.bounds) + 16;
+        fit.size = CGSizeMake(fit.size.width, MAX(fit.size.height, minimum));
+    }
+    return fit;
+}
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIView *hit = [super hitTest:point withEvent:event];
-    if (hit && !self.editing && [self.accessoryView isKindOfClass:NSHListMenuButton.class]) {
+    if (hit && [self.accessoryView isKindOfClass:NSHListMenuButton.class]) {
         NSHListMenuButton *button = (NSHListMenuButton *)self.accessoryView;
         // 按钮的主菜单在按下时就会抢走长按。需要行菜单时由表格识别轻点与长按。
         if (button.hasRowMenu) return self;
@@ -41,22 +52,14 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
 }
 @end
 
-@interface NSHListData : UITableViewDiffableDataSource<NSString *, NSString *>
+@interface NSHListData : UICollectionViewDiffableDataSource<NSString *, NSString *>
 @property(nonatomic,copy) NSDictionary *groups;
 @property(nonatomic,copy) NSDictionary *rows;
 @end
 @implementation NSHListData
-- (BOOL)tableView:(UITableView *)table canEditRowAtIndexPath:(NSIndexPath *)path {
-    NSString *key = [self itemIdentifierForIndexPath:path];
-    NSDictionary *row = key ? self.rows[key] : nil;
-    return [row[@"selectable"] boolValue] && ![row[@"disabled"] boolValue];
-}
-- (NSString *)tableView:(UITableView *)table titleForHeaderInSection:(NSInteger)section {
-    NSDictionary *group = self.groups[self.snapshot.sectionIdentifiers[section]];
-    return [group[@"headerMenu"] isKindOfClass:NSDictionary.class] ? nil : group[@"title"];
-}
-- (NSString *)tableView:(UITableView *)table titleForFooterInSection:(NSInteger)section {
-    return self.groups[self.snapshot.sectionIdentifiers[section]][@"footer"];
+- (NSDictionary *)groupAtIndex:(NSInteger)index {
+    NSString *key = [self sectionIdentifierForIndex:index];
+    return key ? self.groups[key] : nil;
 }
 @end
 
@@ -88,51 +91,23 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
 }
 @end
 
-// 单独的复用标识，普通标题仍由 UITableView 按系统样式渲染。
-@interface NSHListMenuHeader : UITableViewHeaderFooterView
-@property(nonatomic,strong) UILabel *heading;
-@property(nonatomic,strong) UIButton *button;
-@end
-@implementation NSHListMenuHeader
-- (instancetype)initWithReuseIdentifier:(NSString *)identifier {
-    if (!(self = [super initWithReuseIdentifier:identifier])) return nil;
-    _heading = [UILabel new];
-    _heading.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
-    _heading.adjustsFontForContentSizeCategory = YES;
-    _heading.textColor = UIColor.secondaryLabelColor;
-    _heading.accessibilityTraits |= UIAccessibilityTraitHeader;
-    [_heading setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
-    UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
-    config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:
-        [UIImageSymbolConfiguration configurationWithTextStyle:UIFontTextStyleCaption2]];
-    config.imagePadding = 4;
-    config.imagePlacement = NSDirectionalRectEdgeTrailing;
-    config.contentInsets = NSDirectionalEdgeInsetsZero;
-    config.titleLineBreakMode = NSLineBreakByTruncatingTail;
-    _button = [UIButton buttonWithConfiguration:config primaryAction:nil];
-    _button.showsMenuAsPrimaryAction = YES;
-    _heading.translatesAutoresizingMaskIntoConstraints = _button.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.contentView addSubview:_heading];
-    [self.contentView addSubview:_button];
-    UILayoutGuide *guide = self.contentView.layoutMarginsGuide;
-    [NSLayoutConstraint activateConstraints:@[
-        [_heading.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor],
-        [_heading.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor],
-        [_heading.trailingAnchor constraintLessThanOrEqualToAnchor:_button.leadingAnchor constant:-8],
-        [_button.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor],
-        [_button.widthAnchor constraintLessThanOrEqualToAnchor:guide.widthAnchor multiplier:0.6],
-        [_button.topAnchor constraintEqualToAnchor:self.contentView.topAnchor],
-        [_button.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor],
-        [_button.heightAnchor constraintGreaterThanOrEqualToConstant:44],
-    ]];
-    return self;
+static UICellAccessory *NSHTrailingView(UIView *view) {
+    UICellAccessoryCustomView *accessory = [[UICellAccessoryCustomView alloc]
+        initWithCustomView:view placement:UICellAccessoryPlacementTrailing];
+    // 固定视图尺寸不会自动保留布局宽度，尤其是没有 intrinsicContentSize 的色块和文本框。
+    accessory.maintainsFixedSize = YES;
+    accessory.reservedLayoutWidth = CGRectGetWidth(view.bounds);
+    return accessory;
 }
-@end
 
-@interface NSHListController : UITableViewController <UITextViewDelegate, UITextFieldDelegate, UIGestureRecognizerDelegate>
+@interface NSHListController : UIViewController <UICollectionViewDelegate, UITextViewDelegate, UITextFieldDelegate, UIGestureRecognizerDelegate>
+@property(nonatomic,strong) UICollectionView *collectionView;
+@property(nonatomic,assign) BOOL plain;
 @property(nonatomic,strong) NSHListData *source;
 @property(nonatomic,strong) UIImpactFeedbackGenerator *switchFeedback;
 @property(nonatomic,copy) NSString *opened;
+@property(nonatomic,copy) NSString *tapped;
+@property(nonatomic,assign) NSUInteger tapGeneration;
 @property(nonatomic,copy) NSString *colorAnchor;
 @property(nonatomic,weak) UINavigationController *wheelPanel;
 @property(nonatomic,copy) NSString *wheelKey;
@@ -156,10 +131,10 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
     return YES;
 }
 - (void)handleTap:(UITapGestureRecognizer *)tap {
-    [self.tableView endEditing:YES];
-    NSIndexPath *path = [self.tableView indexPathForRowAtPoint:[tap locationInView:self.tableView]];
-    if (!path || self.tableView.isEditing || self.presentedViewController) return;
-    UIView *control = [self.tableView cellForRowAtIndexPath:path].accessoryView;
+    [self.collectionView endEditing:YES];
+    NSIndexPath *path = [self.collectionView indexPathForItemAtPoint:[tap locationInView:self.collectionView]];
+    if (!path || self.collectionView.isEditing || self.presentedViewController) return;
+    UIView *control = [(NSHListCell *)[self.collectionView cellForItemAtIndexPath:path] accessoryView];
     if (![control isKindOfClass:NSHListMenuButton.class]) return;
     NSHListMenuButton *button = (NSHListMenuButton *)control;
     if (!button.hasRowMenu || !button.enabled) return;
@@ -183,10 +158,10 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
 }
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gesture shouldReceiveTouch:(UITouch *)touch {
     // 让输入框自己处理光标、文本选择与焦点切换，其他控件保留原来的触摸行为。
-    for (UIView *v = touch.view; v && v != self.tableView; v = v.superview) {
+    for (UIView *v = touch.view; v && v != self.collectionView; v = v.superview) {
         if ([v isKindOfClass:UITextView.class] || [v isKindOfClass:UIControl.class]) return NO;
     }
-    NSIndexPath *path = [self.tableView indexPathForRowAtPoint:[touch locationInView:self.tableView]];
+    NSIndexPath *path = [self.collectionView indexPathForItemAtPoint:[touch locationInView:self.collectionView]];
     return !path || !NSHListCanHighlight(self.source.rows[[self.source itemIdentifierForIndexPath:path]]);
 }
 - (void)textViewDidChange:(UITextView *)view {
@@ -207,39 +182,55 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
     }
     return [UIMenu menuWithChildren:actions];
 }
-- (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
-    NSString *key = self.source.snapshot.sectionIdentifiers[section];
-    NSDictionary *group = self.source.groups[key];
+- (UICollectionReusableView *)supplementary:(NSString *)kind path:(NSIndexPath *)path {
+    UICollectionViewListCell *view = [self.collectionView dequeueReusableSupplementaryViewOfKind:kind
+        withReuseIdentifier:@"section" forIndexPath:path];
+    NSDictionary *group = [self.source groupAtIndex:path.section];
+    BOOL header = [kind isEqual:UICollectionElementKindSectionHeader];
+    if (self.plain && header) view.backgroundColor = UIColor.systemBackgroundColor;
+    UIListContentConfiguration *content = [view defaultContentConfiguration];
+    content.text = group[header ? @"title" : @"footer"];
+    content.textProperties.numberOfLines = 0;
+    view.contentConfiguration = content;
+    view.accessories = @[];
     NSDictionary *menu = group[@"headerMenu"];
-    if (![menu isKindOfClass:NSDictionary.class]) return nil;
-    NSHListMenuHeader *header = (NSHListMenuHeader *)[table dequeueReusableHeaderFooterViewWithIdentifier:@"menuHeader"];
-    if (!header) header = [[NSHListMenuHeader alloc] initWithReuseIdentifier:@"menuHeader"];
-    header.heading.text = group[@"title"];
-    UIButtonConfiguration *config = header.button.configuration;
+    if (!header || ![menu isKindOfClass:NSDictionary.class]) return view;
+
+    UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
     config.attributedTitle = [[NSAttributedString alloc] initWithString:menu[@"title"] attributes:@{
         NSFontAttributeName: [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline]
     }];
-    header.button.configuration = config;
-    header.button.enabled = ![menu[@"disabled"] boolValue];
-    header.button.accessibilityValue = menu[@"selected"];
-    header.button.menu = [self menu:menu[@"items"] key:key kind:@"headerMenu"];
-    return header;
+    config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:
+        [UIImageSymbolConfiguration configurationWithTextStyle:UIFontTextStyleCaption2]];
+    config.imagePadding = 4;
+    config.imagePlacement = NSDirectionalRectEdgeTrailing;
+    config.contentInsets = NSDirectionalEdgeInsetsZero;
+    config.titleLineBreakMode = NSLineBreakByTruncatingTail;
+    UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:nil];
+    button.showsMenuAsPrimaryAction = YES;
+    button.enabled = ![menu[@"disabled"] boolValue];
+    button.accessibilityValue = menu[@"selected"];
+    button.menu = [self menu:menu[@"items"] key:group[@"id"] kind:@"headerMenu"];
+    CGFloat maxW = self.collectionView.bounds.size.width * 0.5;
+    CGSize fit = [button sizeThatFits:CGSizeMake(maxW, 44)];
+    button.bounds = CGRectMake(0, 0, MIN(fit.width, maxW), 44);
+    view.accessories = @[NSHTrailingView(button)];
+    return view;
 }
-- (UIContextMenuConfiguration *)tableView:(UITableView *)table contextMenuConfigurationForRowAtIndexPath:(NSIndexPath *)path point:(CGPoint)point {
+- (UIContextMenuConfiguration *)collectionView:(UICollectionView *)list contextMenuConfigurationForItemAtIndexPath:(NSIndexPath *)path point:(CGPoint)point {
     NSString *key = [self.source itemIdentifierForIndexPath:path];
     NSDictionary *row = self.source.rows[key];
     if (![row[@"menu"] count] || [row[@"disabled"] boolValue] || [row[@"kind"] isEqual:@"select"]) return nil;
-    UIView *input = [table cellForRowAtIndexPath:path].accessoryView;
+    UIView *input = [(NSHListCell *)[list cellForItemAtIndexPath:path] accessoryView];
     if (([input isKindOfClass:UITextField.class] || [input isKindOfClass:UITextView.class]) &&
-        CGRectContainsPoint(input.bounds, [table convertPoint:point toView:input])) return nil;
+        CGRectContainsPoint(input.bounds, [list convertPoint:point toView:input])) return nil;
     __weak typeof(self) weak = self;
     return [UIContextMenuConfiguration configurationWithIdentifier:key previewProvider:nil actionProvider:^UIMenu *(__unused NSArray *suggestions) {
         return [weak menu:row[@"menu"] key:key kind:@"menu"];
     }];
 }
-- (UITableViewCell *)cell:(NSString *)key {
-    UITableViewCell *cell = [self.tableView dequeueReusableCellWithIdentifier:@"row"];
-    if (!cell) cell = [[NSHListCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"row"];
+- (NSHListCell *)cell:(NSString *)key path:(NSIndexPath *)path {
+    NSHListCell *cell = [self.collectionView dequeueReusableCellWithReuseIdentifier:@"row" forIndexPath:path];
     NSDictionary *r = self.source.rows[key];
     NSString *kind = r[@"kind"];
     BOOL disabled = [r[@"disabled"] boolValue], checked = [r[@"checked"] boolValue];
@@ -247,9 +238,8 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
     cell.accessibilityIdentifier = key;
     cell.accessibilityTraits = UIAccessibilityTraitNone;
     cell.userInteractionEnabled = !disabled;
-    cell.selectionStyle = NSHListCanHighlight(r) ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
     cell.accessoryView = nil;
-    cell.accessoryType = UITableViewCellAccessoryNone;
+    NSMutableArray *accessories = [NSMutableArray array];
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
     content.text = r[@"title"];
     content.secondaryText = r[@"subtitle"];
@@ -269,13 +259,15 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
     if ([r[@"symbol"] length]) content.image = [UIImage systemImageNamed:r[@"symbol"]];
     __weak typeof(self) weak = self;
     if ([kind isEqual:@"open"]) {
-        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        [accessories addObject:[UICellAccessoryDisclosureIndicator new]];
+    } else if ([kind isEqual:@"select"] && !disabled && [r[@"selectable"] boolValue]) {
+        [accessories addObject:[UICellAccessoryMultiselect new]];
     } else if ([kind isEqual:@"switch"]) {
         UISwitch *toggle = [UISwitch new];
         toggle.on = checked;
         toggle.enabled = !disabled;
         toggle.accessibilityLabel = r[@"title"];
-        toggle.onTintColor = self.tableView.tintColor;
+        toggle.onTintColor = self.collectionView.tintColor;
         [toggle addAction:[UIAction actionWithHandler:^(UIAction *a) {
             [weak send:key kind:@"switch" value:@([(UISwitch *)a.sender isOn])];
         }] forControlEvents:UIControlEventValueChanged];
@@ -283,7 +275,7 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
     } else if ([kind isEqual:@"choose"] || [kind isEqual:@"dropdown"] || [kind isEqual:@"wheel"]) {
         UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
         config.title = r[@"value"];
-        config.baseForegroundColor = self.tableView.tintColor;
+        config.baseForegroundColor = self.collectionView.tintColor;
         config.contentInsets = NSDirectionalEdgeInsetsMake(0, 8, 0, 0);
         UIImageSymbolConfiguration *sym = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightMedium scale:UIImageSymbolScaleSmall];
         config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:sym];
@@ -306,7 +298,7 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
         button.enabled = !disabled && [r[@"options"] count] > 0;
         button.accessibilityLabel = r[@"title"];
         button.accessibilityValue = r[@"value"];
-        CGFloat maxW = self.tableView.bounds.size.width > 0 ? self.tableView.bounds.size.width * 0.5 : 180;
+        CGFloat maxW = self.collectionView.bounds.size.width > 0 ? self.collectionView.bounds.size.width * 0.5 : 180;
         CGSize fit = [button sizeThatFits:CGSizeMake(maxW, 44)];
         button.bounds = CGRectMake(0, 0, MIN(fit.width, maxW), 44);
         cell.accessoryView = button;
@@ -315,8 +307,8 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
         [color update:r];
         cell.accessoryView = color;
     } else if ([kind isEqual:@"input"] || [kind isEqual:@"area"]) {
-        CGFloat tableWidth = self.tableView.bounds.size.width > 0 ? self.tableView.bounds.size.width : 360.0;
-        CGFloat inputWidth = MAX(120.0, MIN(220.0, tableWidth * 0.45));
+        CGFloat listWidth = self.collectionView.bounds.size.width > 0 ? self.collectionView.bounds.size.width : 360.0;
+        CGFloat inputWidth = MAX(120.0, MIN(220.0, listWidth * 0.45));
         CGRect frame = CGRectMake(0, 0, inputWidth, 38);
         if ([kind isEqual:@"input"]) {
             UITextField *field = [[UITextField alloc] initWithFrame:frame];
@@ -342,7 +334,9 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
             area.delegate = self;
             cell.accessoryView = area;
         }
-    } else if (checked && [kind isEqual:@"press"]) cell.accessoryType = UITableViewCellAccessoryCheckmark;
+    } else if (checked && [kind isEqual:@"press"]) {
+        [accessories addObject:[UICellAccessoryCheckmark new]];
+    }
     if ([r[@"value"] length] && !cell.accessoryView) {
         UILabel *label = [UILabel new];
         label.text = r[@"value"];
@@ -350,69 +344,106 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
         [label sizeToFit];
         cell.accessoryView = label;
     }
+    if (cell.accessoryView) [accessories addObject:NSHTrailingView(cell.accessoryView)];
+    cell.accessories = accessories;
     if (disabled) content.textProperties.color = content.secondaryTextProperties.color = UIColor.tertiaryLabelColor;
     cell.contentConfiguration = content;
     return cell;
 }
-- (CGFloat)tableView:(UITableView *)table heightForRowAtIndexPath:(NSIndexPath *)path {
-    return [self.source.rows[[self.source itemIdentifierForIndexPath:path]][@"kind"] isEqual:@"area"] ? 110 : UITableViewAutomaticDimension;
+- (void)loadView {
+    __weak typeof(self) weak = self;
+    UICollectionViewCompositionalLayout *layout = [[UICollectionViewCompositionalLayout alloc]
+        initWithSectionProvider:^NSCollectionLayoutSection *(NSInteger index, id<NSCollectionLayoutEnvironment> environment) {
+            NSDictionary *group = [weak.source groupAtIndex:index];
+            UICollectionLayoutListConfiguration *config = [[UICollectionLayoutListConfiguration alloc]
+                initWithAppearance:weak.plain ? UICollectionLayoutListAppearancePlain : UICollectionLayoutListAppearanceInsetGrouped];
+            if ([group[@"title"] length] || [group[@"headerMenu"] isKindOfClass:NSDictionary.class])
+                config.headerMode = UICollectionLayoutListHeaderModeSupplementary;
+            if ([group[@"footer"] length]) config.footerMode = UICollectionLayoutListFooterModeSupplementary;
+            NSCollectionLayoutSection *section = [NSCollectionLayoutSection sectionWithListConfiguration:config layoutEnvironment:environment];
+            // 通栏保留标题吸顶，但不让下一组的说明悬在当前组的内容上。
+            if (weak.plain && config.footerMode == UICollectionLayoutListFooterModeSupplementary) {
+                NSArray *items = section.boundarySupplementaryItems;
+                for (NSCollectionLayoutBoundarySupplementaryItem *item in items) {
+                    if ([item.elementKind isEqual:UICollectionElementKindSectionFooter]) item.pinToVisibleBounds = NO;
+                }
+                section.boundarySupplementaryItems = items;
+            }
+            return section;
+        }];
+    self.collectionView = [[UICollectionView alloc] initWithFrame:CGRectZero collectionViewLayout:layout];
+    self.view = self.collectionView;
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.clearsSelectionOnViewWillAppear = NO;
-    self.tableView.allowsMultipleSelectionDuringEditing = YES;
+    self.collectionView.delegate = self;
+    self.collectionView.backgroundColor = self.plain ? UIColor.systemBackgroundColor : UIColor.systemGroupedBackgroundColor;
+    self.collectionView.alwaysBounceVertical = YES;
+    self.collectionView.allowsMultipleSelectionDuringEditing = YES;
+    [self.collectionView registerClass:NSHListCell.class forCellWithReuseIdentifier:@"row"];
+    for (NSString *kind in @[UICollectionElementKindSectionHeader, UICollectionElementKindSectionFooter]) {
+        [self.collectionView registerClass:UICollectionViewListCell.class forSupplementaryViewOfKind:kind withReuseIdentifier:@"section"];
+    }
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
     tap.delegate = self;
     tap.cancelsTouchesInView = NO;
-    [self.tableView addGestureRecognizer:tap];
-    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
+    [self.collectionView addGestureRecognizer:tap];
+    self.collectionView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
     __weak typeof(self) weak = self;
-    self.source = [[NSHListData alloc] initWithTableView:self.tableView cellProvider:^UITableViewCell *(__unused UITableView *table,__unused NSIndexPath *path,NSString *key){
-        return [weak cell:key];
-    }];
+    self.source = [[NSHListData alloc] initWithCollectionView:self.collectionView
+        cellProvider:^UICollectionViewCell *(__unused UICollectionView *list, NSIndexPath *path, NSString *key) {
+            return [weak cell:key path:path];
+        }];
+    self.source.supplementaryViewProvider = ^UICollectionReusableView *(__unused UICollectionView *list, NSString *kind, NSIndexPath *path) {
+        return [weak supplementary:kind path:path];
+    };
 }
 - (void)restore {
     if (self.returning) return;
-    if (self.tableView.isEditing) {
+    if (self.collectionView.isEditing) {
         // 仅校正受控状态的差异，避免反复设置选中打断系统连续拖选。
-        NSSet *selected = [NSSet setWithArray:self.tableView.indexPathsForSelectedRows ?: @[]];
+        NSSet *selected = [NSSet setWithArray:self.collectionView.indexPathsForSelectedItems ?: @[]];
         for (NSIndexPath *path in selected) {
             NSDictionary *row = self.source.rows[[self.source itemIdentifierForIndexPath:path]];
-            if (![row[@"checked"] boolValue] || ![row[@"selectable"] boolValue])
-                [self.tableView deselectRowAtIndexPath:path animated:NO];
+            if (![row[@"checked"] boolValue] || [row[@"disabled"] boolValue] || ![row[@"selectable"] boolValue])
+                [self.collectionView deselectItemAtIndexPath:path animated:NO];
         }
         for (NSString *key in self.source.rows) {
             NSDictionary *row = self.source.rows[key];
-            if (![row[@"checked"] boolValue] || ![row[@"selectable"] boolValue]) continue;
+            if (![row[@"checked"] boolValue] || [row[@"disabled"] boolValue] || ![row[@"selectable"] boolValue]) continue;
             NSIndexPath *path = [self.source indexPathForItemIdentifier:key];
             if (path && ![selected containsObject:path])
-                [self.tableView selectRowAtIndexPath:path animated:NO scrollPosition:UITableViewScrollPositionNone];
+                [self.collectionView selectItemAtIndexPath:path animated:NO scrollPosition:UICollectionViewScrollPositionNone];
         }
         return;
     }
     NSIndexPath *target = self.opened ? [self.source indexPathForItemIdentifier:self.opened] : nil;
-    NSIndexPath *old = self.tableView.indexPathForSelectedRow;
-    if (old && ![old isEqual:target]) [self.tableView deselectRowAtIndexPath:old animated:YES];
-    if (target) [self.tableView selectRowAtIndexPath:target animated:NO scrollPosition:UITableViewScrollPositionNone];
+    NSArray *selected = self.collectionView.indexPathsForSelectedItems;
+    for (NSIndexPath *path in selected) {
+        if (!target && [self.tapped isEqual:[self.source itemIdentifierForIndexPath:path]]) continue;
+        if (![path isEqual:target]) [self.collectionView deselectItemAtIndexPath:path animated:YES];
+    }
+    if (target && ![selected containsObject:target])
+        [self.collectionView selectItemAtIndexPath:target animated:NO scrollPosition:UICollectionViewScrollPositionNone];
 }
 - (void)syncScrollInsets {
-    UITableView *table = self.tableView;
+    UICollectionView *list = self.collectionView;
     UIEdgeInsets target = UIEdgeInsetsZero;
-    if (table.contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentNever) {
+    if (list.contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentNever) {
         UIEdgeInsets safe = self.view.safeAreaInsets;
         target = UIEdgeInsetsMake(safe.top, 0, safe.bottom, 0);
     }
-    UIEdgeInsets current = table.contentInset;
+    UIEdgeInsets current = list.contentInset;
     if (fabs(current.top - target.top) < 0.5 && fabs(current.bottom - target.bottom) < 0.5) {
         return;
     }
-    BOOL atTop = table.contentOffset.y <= -table.adjustedContentInset.top + 0.5;
-    table.contentInset = target;
-    table.verticalScrollIndicatorInsets = target;
+    BOOL atTop = list.contentOffset.y <= -list.adjustedContentInset.top + 0.5;
+    list.contentInset = target;
+    list.verticalScrollIndicatorInsets = target;
     if (atTop) {
-        CGPoint offset = table.contentOffset;
-        offset.y = -table.adjustedContentInset.top;
-        table.contentOffset = offset;
+        CGPoint offset = list.contentOffset;
+        offset.y = -list.adjustedContentInset.top;
+        list.contentOffset = offset;
     }
 }
 - (void)viewSafeAreaInsetsDidChange {
@@ -430,8 +461,8 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
     self.returning = YES;
     __weak typeof(self) weak = self;
     void (^clear)(id<UIViewControllerTransitionCoordinatorContext>) = ^(__unused id<UIViewControllerTransitionCoordinatorContext> ctx){
-        NSIndexPath *path = weak.tableView.indexPathForSelectedRow;
-        if (path) [weak.tableView deselectRowAtIndexPath:path animated:animated];
+        NSIndexPath *path = weak.collectionView.indexPathsForSelectedItems.firstObject;
+        if (path) [weak.collectionView deselectItemAtIndexPath:path animated:animated];
     };
     void (^finish)(id<UIViewControllerTransitionCoordinatorContext>) = ^(id<UIViewControllerTransitionCoordinatorContext> ctx){
         weak.returning = NO;
@@ -449,31 +480,41 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
         self.colorAnchor = nil;
     }
 }
-- (BOOL)tableView:(UITableView *)table shouldHighlightRowAtIndexPath:(NSIndexPath *)path {
+- (BOOL)collectionView:(UICollectionView *)list shouldHighlightItemAtIndexPath:(NSIndexPath *)path {
     return NSHListCanHighlight(self.source.rows[[self.source itemIdentifierForIndexPath:path]]);
 }
-- (NSIndexPath *)tableView:(UITableView *)table willSelectRowAtIndexPath:(NSIndexPath *)path {
-    return [self tableView:table shouldHighlightRowAtIndexPath:path] ? path : nil;
+- (BOOL)collectionView:(UICollectionView *)list shouldSelectItemAtIndexPath:(NSIndexPath *)path {
+    return [self collectionView:list shouldHighlightItemAtIndexPath:path];
 }
-- (BOOL)tableView:(UITableView *)table shouldBeginMultipleSelectionInteractionAtIndexPath:(NSIndexPath *)path {
-    return table.isEditing && [self tableView:table shouldHighlightRowAtIndexPath:path];
+- (BOOL)collectionView:(UICollectionView *)list shouldBeginMultipleSelectionInteractionAtIndexPath:(NSIndexPath *)path {
+    return list.isEditing && [self collectionView:list shouldHighlightItemAtIndexPath:path];
 }
-- (void)tableView:(UITableView *)table didDeselectRowAtIndexPath:(NSIndexPath *)path {
-    if (table.isEditing) [self send:[self.source itemIdentifierForIndexPath:path] kind:@"select" value:@NO];
+- (void)collectionView:(UICollectionView *)list didDeselectItemAtIndexPath:(NSIndexPath *)path {
+    if (list.isEditing) [self send:[self.source itemIdentifierForIndexPath:path] kind:@"select" value:@NO];
 }
-- (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
-    [table endEditing:YES];
+- (void)collectionView:(UICollectionView *)list didSelectItemAtIndexPath:(NSIndexPath *)path {
+    [list endEditing:YES];
     NSString *key = [self.source itemIdentifierForIndexPath:path];
     NSDictionary *r = self.source.rows[key];
-    if (table.isEditing) {
+    if (list.isEditing) {
         [self send:key kind:@"select" value:@YES];
         return;
     }
-    if (![r[@"kind"] isEqual:@"open"]) [table deselectRowAtIndexPath:path animated:YES];
+    if (![r[@"kind"] isEqual:@"open"]) {
+        // 快速点按时同一轮取消选中会跳过高亮。只在确认点按后短暂保留系统选中态。
+        self.tapped = key;
+        NSUInteger generation = ++self.tapGeneration;
+        __weak typeof(self) weak = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 65 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+            if (weak.tapGeneration != generation || !weak.tapped) return;
+            weak.tapped = nil;
+            [weak restore];
+        });
+    }
     if ([r[@"kind"] isEqual:@"color"]) {
-        UITableViewCell *cell = [table cellForRowAtIndexPath:path];
+        NSHListCell *cell = [list cellForItemAtIndexPath:path];
         UIView *anchor = cell.accessoryView ?: cell;
-        CGRect rect = [anchor convertRect:anchor.bounds toView:table.superview];
+        CGRect rect = [anchor convertRect:anchor.bounds toView:list.superview];
         self.colorAnchor = key;
         [self send:key kind:@"color" value:@[@(rect.origin.x), @(rect.origin.y), @(rect.size.width), @(rect.size.height)]];
         return;
@@ -487,7 +528,7 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
                                 @"prompt":[@"选择" stringByAppendingString:r[@"title"]]};
         __weak typeof(self) weak = self;
         self.wheelKey = key;
-        self.wheelPanel = NSHShowSelectPanel(self, state, table.tintColor, ^(NSString *value) {
+        self.wheelPanel = NSHShowSelectPanel(self, state, list.tintColor, ^(NSString *value) {
             if ([weak.source.rows[key][@"kind"] isEqual:@"wheel"]) [weak send:key kind:@"choose" value:value];
         });
         return;
@@ -501,15 +542,44 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
     BOOL nextChecked = ![r[@"checked"] boolValue];
     [self send:key kind:r[@"kind"] value:@(nextChecked)];
 }
+- (void)refreshPulled:(UIRefreshControl *)sender {
+    if (!self.emit || sender != self.collectionView.refreshControl) return;
+    static const uint8_t event[] = "\"refresh\"";
+    self.emit(self.context, event, sizeof(event) - 1);
+}
+- (void)syncRefresh:(NSDictionary *)model {
+    UIRefreshControl *control = self.collectionView.refreshControl;
+    if (![model[@"refreshable"] boolValue]) {
+        if (control) {
+            [control endRefreshing];
+            self.collectionView.refreshControl = nil;
+        }
+        return;
+    }
+    if (!control) {
+        control = [UIRefreshControl new];
+        [control addTarget:self action:@selector(refreshPulled:) forControlEvents:UIControlEventValueChanged];
+        self.collectionView.refreshControl = control;
+        // 退出编辑后重新挂载时，系统可能把指示器放到列表背景后面。
+        [self.collectionView bringSubviewToFront:control];
+    }
+    BOOL refreshing = [model[@"refreshing"] boolValue];
+    if (control.isRefreshing == refreshing) return;
+    if (refreshing) [control beginRefreshing];
+    else [control endRefreshing];
+}
 - (void)update:(NSDictionary *)model {
     self.overrideUserInterfaceStyle = [model[@"dark"] boolValue] ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
     unsigned color = [model[@"color"] unsignedIntValue];
     UIColor *tint = [UIColor colorWithRed:(color>>24)/255. green:((color>>16)&255)/255. blue:((color>>8)&255)/255. alpha:(color&255)/255.];
     if (![self.view.tintColor isEqual:tint]) self.view.tintColor = tint;
+    NSNumber *delay = model[@"delaysContentTouches"];
+    if ([delay isKindOfClass:NSNumber.class]) self.collectionView.delaysContentTouches = delay.boolValue;
+    [self syncRefresh:model];
     BOOL editing = [model[@"editing"] boolValue];
-    if (editing != self.tableView.isEditing) {
-        [self.tableView endEditing:YES];
-        [self.tableView setEditing:editing animated:NO];
+    if (editing != self.collectionView.isEditing) {
+        [self.collectionView endEditing:YES];
+        self.collectionView.editing = editing;
     }
     NSDiffableDataSourceSnapshot *snapshot = [NSDiffableDataSourceSnapshot new];
     NSMutableDictionary *rows = [NSMutableDictionary dictionary], *groups = [NSMutableDictionary dictionary];
@@ -529,36 +599,37 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
             [snapshot appendItemsWithIdentifiers:@[key] intoSectionWithIdentifier:section];
             NSIndexPath *path = [self.source indexPathForItemIdentifier:key];
             if (!path || refreshHeader) continue;
-            UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:path];
+            NSHListCell *cell = [self.collectionView cellForItemAtIndexPath:path];
             UIView *control = cell.accessoryView;
-            if (control.isFirstResponder && [r[@"kind"] isEqual:self.source.rows[key][@"kind"]] && ![r[@"disabled"] boolValue]) {
-                if ([control conformsToProtocol:@protocol(UITextInput)] && ![(id<UITextInput>)control markedTextRange] && ![[(UITextField *)control text] isEqual:r[@"value"]])
-                    [(UITextField *)control setText:r[@"value"]];
-                continue;
-            }
             // 只变更受控值时保留原 cell，避免打断拖选、开关和取消高亮动画。
             NSDictionary *old = self.source.rows[key];
             BOOL colorRow = [r[@"kind"] isEqual:@"color"];
+            BOOL inputRow = [r[@"kind"] isEqual:@"input"] || [r[@"kind"] isEqual:@"area"];
             BOOL checked = [r[@"checked"] boolValue];
             if (![r isEqual:old]) {
                 NSMutableDictionary *updated = [old mutableCopy];
                 updated[@"checked"] = r[@"checked"];
                 // 触觉选项只影响下次点击，无需重载行。
                 updated[@"haptics"] = r[@"haptics"];
-                if (colorRow) {
-                    updated[@"swatch"] = r[@"swatch"];
-                    updated[@"value"] = r[@"value"];
-                }
+                if (colorRow) updated[@"swatch"] = r[@"swatch"];
+                if (colorRow || inputRow) updated[@"value"] = r[@"value"];
                 if (![r isEqual:updated]) {
                     [reload addObject:key];
                     continue;
                 }
                 if (colorRow) [(NSHListColorAccessory *)control update:r];
                 if ([r[@"kind"] isEqual:@"press"] && !control)
-                    cell.accessoryType = checked ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+                    cell.accessories = checked ? @[[UICellAccessoryCheckmark new]] : @[];
             }
-            // 即使宿主拒绝本次变更，也要把 UISwitch 还原到受控值。
-            if ([control isKindOfClass:UISwitch.class]) {
+            // 菜单收起时 UIKit 需要原 cell 还原预览。未聚焦的输入框也只同步文本。
+            // 宿主拒绝变更时同样要回写受控值，保留输入法组合文本和相同文本的光标。
+            if ([control isKindOfClass:UITextField.class]) {
+                UITextField *field = (UITextField *)control;
+                if (!field.markedTextRange && ![field.text isEqual:r[@"value"]]) field.text = r[@"value"];
+            } else if ([control isKindOfClass:UITextView.class]) {
+                UITextView *area = (UITextView *)control;
+                if (!area.markedTextRange && ![area.text isEqual:r[@"value"]]) area.text = r[@"value"];
+            } else if ([control isKindOfClass:UISwitch.class]) {
                 UISwitch *toggle = (UISwitch *)control;
                 // iOS 26 即使写入相同颜色也会中断滑块正在播放的玻璃动画。
                 if (![toggle.onTintColor isEqual:tint]) toggle.onTintColor = tint;
@@ -585,6 +656,7 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
     }
     if (structural || reload.count || snapshot.reloadedSectionIdentifiers.count)
         [self.source applySnapshot:snapshot animatingDifferences:NO];
+    if (editing || self.opened || (self.tapped && !NSHListCanHighlight(rows[self.tapped]))) self.tapped = nil;
     [self restore];
 }
 @end
@@ -610,15 +682,15 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
         if (!page || !page.isViewLoaded) return;
         CGRect frameInPage = [self convertRect:self.bounds toView:page.view];
         BOOL atTop = CGRectGetHeight(frameInPage) > 0 && CGRectGetMinY(frameInPage) <= 0.5;
-        UITableView *table = self.controller.tableView;
+        UICollectionView *list = self.controller.collectionView;
         if (atTop) {
-            if ([page contentScrollViewForEdge:NSDirectionalRectEdgeTop] != table) {
-                [page setContentScrollView:table forEdge:NSDirectionalRectEdgeTop];
+            if ([page contentScrollViewForEdge:NSDirectionalRectEdgeTop] != list) {
+                [page setContentScrollView:list forEdge:NSDirectionalRectEdgeTop];
                 if (!page.transitionCoordinator) {
                     [page.navigationController.navigationBar setNeedsLayout];
                 }
             }
-        } else if ([page contentScrollViewForEdge:NSDirectionalRectEdgeTop] == table) {
+        } else if ([page contentScrollViewForEdge:NSDirectionalRectEdgeTop] == list) {
             [page setContentScrollView:nil forEdge:NSDirectionalRectEdgeTop];
         }
     }
@@ -627,7 +699,7 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
     [self.controller.wheelPanel dismissViewControllerAnimated:NO completion:nil];
     if (@available(iOS 15.0, *)) {
         UIViewController *page = [self navigationContentController];
-        if (page && [page contentScrollViewForEdge:NSDirectionalRectEdgeTop] == self.controller.tableView) {
+        if (page && [page contentScrollViewForEdge:NSDirectionalRectEdgeTop] == self.controller.collectionView) {
             [page setContentScrollView:nil forEdge:NSDirectionalRectEdgeTop];
         }
     }
@@ -667,7 +739,7 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
 
 void *nsh_table_create(void *ctx, NSHListEmit emit) {
     NSHListHost *host = [NSHListHost new];
-    host.controller = [[NSHListController alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    host.controller = [NSHListController new];
     host.controller.context = ctx;
     host.controller.emit = emit;
     return (__bridge_retained void *)host;
@@ -678,7 +750,8 @@ void nsh_table_update(NSHListHost *host,const uint8_t *bytes,size_t length) {
     if (plain != host.plain) {
         [host unlink];
         NSHListController *old = host.controller;
-        host.controller = [[NSHListController alloc] initWithStyle:plain ? UITableViewStylePlain : UITableViewStyleInsetGrouped];
+        host.controller = [NSHListController new];
+        host.controller.plain = plain;
         host.controller.context = old.context;
         host.controller.emit = old.emit;
         old.emit = NULL;

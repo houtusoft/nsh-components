@@ -1,10 +1,11 @@
 //! 受控分组列表（`NativeList`）。行 ID 在列表内全局唯一，分组 ID 在同级唯一。
-//! iOS 默认使用 UIKit `UITableViewController`（含原生导航高亮转场）；
+//! iOS 默认使用 UIKit `UICollectionView List`（含原生导航高亮转场）；
 //! Android、桌面端及 `basic = true` 使用遵循 `nsh-longbridge` 视觉风格的共享分组列表。
 
 use crate::{theme::theme, ui};
 use nsh_core::prelude::*;
 use std::collections::BTreeSet;
+use ui::ScrollTouchExt;
 
 mod color;
 pub use color::ListColorPresentation;
@@ -344,12 +345,70 @@ impl ListModel {
     }
 }
 
-/// iOS 默认使用 UIKit `UITableViewController`。`basic` 为 `true` 或非 iOS 平台使用遵循 `nsh-longbridge` 风格的共享分组布局。
+type RefreshTask = std::pin::Pin<Box<dyn Future<Output = ()>>>;
+
+/// 可选的滚动行为。默认沿用系统触摸延迟，不启用下拉刷新。
+#[derive(Default)]
+pub struct NativeListOptions {
+    delays: Option<Reactive<bool>>,
+    refresh: Option<Box<dyn Fn() -> RefreshTask>>,
+}
+
+impl NativeListOptions {
+    /// iOS 上设为 false 可让按下反馈更早出现，起手拖动时也可能高亮。
+    pub fn delays_content_touches(mut self, delays: impl IntoReactive<bool>) -> Self {
+        self.delays = Some(delays.into_reactive());
+        self
+    }
+
+    /// 下拉时运行异步任务。任务结束自动收起指示器，执行期间忽略重复请求。
+    pub fn on_refresh<F: Future<Output = ()> + 'static>(
+        mut self,
+        refresh: impl Fn() -> F + 'static,
+    ) -> Self {
+        self.refresh = Some(Box::new(move || Box::pin(refresh())));
+        self
+    }
+}
+
+/// iOS 默认使用 UIKit `UICollectionView List`。`basic` 为 `true` 或非 iOS 平台使用遵循 `nsh-longbridge` 风格的共享分组布局。
 pub fn native_list(
     model: Signal<ListModel>,
     basic: bool,
     on: impl Fn(&str, ListAction) + Copy + 'static,
 ) -> AnyElement {
+    native_list_with_options(model, basic, NativeListOptions::default(), on)
+}
+
+/// 带触摸和下拉刷新选项的受控列表，行事件与 `native_list` 相同。
+pub fn native_list_with_options(
+    model: Signal<ListModel>,
+    basic: bool,
+    options: NativeListOptions,
+    on: impl Fn(&str, ListAction) + Copy + 'static,
+) -> AnyElement {
+    let NativeListOptions { delays, refresh } = options;
+    let refreshing = signal(false);
+    let on_refresh = refresh.map(|refresh| {
+        move || {
+            if refreshing.get_untracked() {
+                return;
+            }
+            // 共享滚动容器在松手时已显示指示器。即使任务同步结束或请求过期，
+            // 也要让开始和结束分属两帧，以便平台收到关闭指令。
+            refreshing.set(true);
+            let task = model
+                .with_untracked(|m| !m.disabled && !m.editing)
+                .then(&refresh);
+            spawn(async move {
+                let _ = next_frame().await;
+                if let Some(task) = task {
+                    task.await;
+                }
+                refreshing.set(false);
+            });
+        }
+    });
     let send = move |id: &str, a: ListAction| {
         if model.with_untracked(|m| m.accepts(id, &a)) {
             if (basic || !cfg!(target_os = "ios"))
@@ -366,7 +425,7 @@ pub fn native_list(
     };
     #[cfg(target_os = "ios")]
     if !basic {
-        return ios::table(model, send);
+        return ios::table(model, send, delays, refreshing, on_refresh);
     }
     // 输入与取色时避免整树重建导致丢失焦点或关闭弹窗。
     let structure = computed(move || {
@@ -382,8 +441,16 @@ pub fn native_list(
         }
         m
     });
-    scroll()
-        .flex_1()
+    let mut list = scroll();
+    if let Some(delays) = delays {
+        list = list.delays_content_touches(delays);
+    }
+    if let Some(refresh) = on_refresh {
+        list = list
+            .refreshing(refreshing)
+            .on_refresh(move |_: &()| refresh());
+    }
+    list.flex_1()
         .child(dynamic(move || {
             let m = structure.get();
             let mut body = view().gap_4().p_3();
