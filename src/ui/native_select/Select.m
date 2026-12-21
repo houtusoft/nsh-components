@@ -98,6 +98,7 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
 @interface NSHCSelect : UIButton
 @property(nonatomic,copy) void (^emit)(const char *);
 @property(nonatomic,copy) void (^visibility)(int);
+@property(nonatomic,copy) void (^tap)(void);
 @property(nonatomic,strong) UILongPressGestureRecognizer *panelHold;
 @property(nonatomic,copy) NSDictionary *selectionState;
 @property(nonatomic,weak) UINavigationController *panel;
@@ -137,13 +138,13 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
     return [self customPreview] ?: preview;
 }
 - (void)holdPanel:(UILongPressGestureRecognizer *)hold {
-    if (hold.state == UIGestureRecognizerStateBegan) [self openPanel];
+    if (hold.state == UIGestureRecognizerStateBegan && !self.showsMenuAsPrimaryAction) [self presentPanel:NO];
 }
 - (void)openPanel {
     if (self.showsMenuAsPrimaryAction) return;
-    [self presentPanel];
+    [self presentPanel:YES];
 }
-- (void)presentPanel {
+- (void)presentPanel:(BOOL)tapped {
     if (!self.enabled || !self.window || self.panel) return;
     [self.window endEditing:YES];
     UIResponder *owner = self;
@@ -151,6 +152,7 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
     UIViewController *vc = (UIViewController *)owner;
     if (!vc || vc.presentedViewController) return;
     __weak NSHCSelect *weak = self;
+    if (tapped && self.tap && [self.selectionState[@"mode"] isEqual:@"Wheel"]) self.tap();
     self.panel = NSHShowSelectPanel(vc, self.selectionState, self.tintColor, ^(NSString *key) {
         [weak choose:key];
     });
@@ -160,10 +162,11 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
 }
 @end
 
-void *nsh_select_create(void (^emit)(const char *), void (^visibility)(int)) {
+void *nsh_select_create(void (^emit)(const char *), void (^visibility)(int), void (^tap)(void)) {
     NSHCSelect *button = [NSHCSelect buttonWithType:UIButtonTypeCustom];
     button.emit = emit;
     button.visibility = visibility;
+    button.tap = tap;
     button.panelHold = [[UILongPressGestureRecognizer alloc] initWithTarget:button action:@selector(holdPanel:)];
     [button addGestureRecognizer:button.panelHold];
     [button addTarget:button action:@selector(openPanel) forControlEvents:UIControlEventTouchUpInside];
@@ -232,11 +235,12 @@ void nsh_select_open(NSHCSelect *button) {
             return;
         }
     }
-    [button presentPanel];
+    [button presentPanel:YES];
 }
 void nsh_select_close(NSHCSelect *button) {
     button.emit = nil;
     button.visibility = nil;
+    button.tap = nil;
     button.menu = nil;
     [button.panel dismissViewControllerAnimated:NO completion:nil];
 }

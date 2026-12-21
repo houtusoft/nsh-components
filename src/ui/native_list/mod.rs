@@ -352,6 +352,8 @@ type RefreshTask = std::pin::Pin<Box<dyn Future<Output = ()>>>;
 #[derive(Default)]
 pub struct NativeListOptions {
     native_controls: Option<Reactive<bool>>,
+    separator_left: Option<Reactive<Points>>,
+    separator_right: Option<Reactive<Points>>,
     delays: Option<Reactive<bool>>,
     refresh: Option<Box<dyn Fn() -> RefreshTask>>,
 }
@@ -361,6 +363,18 @@ impl NativeListOptions {
     /// 设为 false 使用 NSH 开关与菜单，不改变 UIKit 列表及独立的取色方式。
     pub fn native_controls(mut self, enabled: impl IntoReactive<bool>) -> Self {
         self.native_controls = Some(enabled.into_reactive());
+        self
+    }
+
+    /// Basic 分割线距分组左边缘的留白，默认与上一行标题对齐。传入 px(0.) 可贴边。
+    pub fn separator_inset_left(mut self, inset: impl IntoReactive<Points>) -> Self {
+        self.separator_left = Some(inset.into_reactive());
+        self
+    }
+
+    /// Basic 分割线距分组右边缘的留白，默认与行右内边距一致。
+    pub fn separator_inset_right(mut self, inset: impl IntoReactive<Points>) -> Self {
+        self.separator_right = Some(inset.into_reactive());
         self
     }
 
@@ -400,6 +414,8 @@ pub fn native_list_with_options(
     let _ = basic;
     let NativeListOptions {
         native_controls,
+        separator_left,
+        separator_right,
         delays,
         refresh,
     } = options;
@@ -438,7 +454,13 @@ pub fn native_list_with_options(
         if let Some(delays) = &delays {
             list = list.delays_content_touches(delays.clone());
         }
-        list.child(basic::body(model, native_controls.clone(), send))
+        list.child(basic::body(
+            model,
+            native_controls.clone(),
+            separator_left.clone(),
+            separator_right.clone(),
+            send,
+        ))
     };
     let Some(refresh) = on_refresh else {
         return make_list().into_element();

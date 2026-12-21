@@ -4,14 +4,19 @@ use super::*;
 pub(super) fn body(
     model: Signal<ListModel>,
     native_controls: Option<Reactive<bool>>,
+    separator_left: Option<Reactive<Points>>,
+    separator_right: Option<Reactive<Points>>,
     send: impl Fn(&str, ListAction) + Copy + 'static,
 ) -> impl IntoElement {
-    // 导航、输入、开关和取色只更新绑定，保留滚动位置、焦点和控件实例。
+    // 导航、对勾、输入、开关和取色只更新绑定，保留滚动位置、焦点和控件实例。
     let structure = computed(move || {
         let mut m = model.get();
         m.validate();
         m.opened = None;
         for r in m.sections.iter_mut().flat_map(|s| &mut s.rows) {
+            if r.kind == ListKind::Action {
+                r.checked = false;
+            }
             match &mut r.kind {
                 ListKind::Input(_) => r.value.clear(),
                 ListKind::Color(hex) => {
@@ -52,11 +57,27 @@ pub(super) fn body(
                 || s.rows.iter().all(|r| symbol(&r.symbol).is_some());
             for (index, r) in s.rows.iter().enumerate() {
                 if index > 0 {
+                    let previous = &s.rows[index - 1];
+                    let icon = show_icons && symbol(&previous.symbol).is_some();
+                    let marker =
+                        m.editing && !m.disabled && !previous.disabled && previous.selectable;
+                    let left = separator_left.clone();
+                    let right = separator_right.clone();
                     card = card.child(
                         view()
-                            .h(|| px(1. / nsh_core::element::pixel_ratio().max(1.)))
-                            .mx_4()
-                            .bg(|| theme().border),
+                            .h(|| {
+                                // 约半个逻辑点，取整后再布局，避免 3 倍屏交替出现 1、2 像素。
+                                let scale = nsh_core::element::pixel_ratio().max(1.);
+                                px((0.5 * scale).round().max(1.) / scale)
+                            })
+                            .ml(move || {
+                                let title = 16.
+                                    + if icon { 40. } else { 0. }
+                                    + if marker { 32. } else { 0. };
+                                left.as_ref().map_or(px(title), Reactive::get).max(px(0.))
+                            })
+                            .mr(move || right.as_ref().map_or(px(16.), Reactive::get).max(px(0.)))
+                            .bg(|| theme().muted_foreground.opacity(0.30)),
                     );
                 }
                 let actions = m.actions(s, r);
@@ -318,17 +339,26 @@ fn row(
                         send,
                     )
                 };
+                let pulse = animated_value(0.);
+                let trigger = view().child(row).child(tap_layer(pulse));
                 return if sheet {
                     view()
                         .child(
                             nsh_base::button()
-                                .on_press(move || open.set(true))
-                                .child(row),
+                                .on_press(move || {
+                                    play_tap(pulse);
+                                    open.set(true);
+                                })
+                                .child(trigger),
                         )
                         .child(when(open, panel))
                         .into_element()
                 } else {
-                    ui::popover().trigger(row).child(panel()).into_element()
+                    ui::popover()
+                        .trigger(trigger)
+                        .on_open(move || play_tap(pulse))
+                        .child(panel())
+                        .into_element()
                 };
             }
             ListKind::Picker(items) | ListKind::Dropdown(items) | ListKind::Wheel(items) => {
@@ -343,14 +373,13 @@ fn row(
                             .text_color(|| theme().muted_foreground),
                     );
                 }
-                if r.checked {
-                    row = row.child(
-                        ui::icon()
-                            .name(ui::IconName::Check)
-                            .w(px(22.))
-                            .h(px(22.))
-                            .text_color(|| theme().primary),
-                    );
+                if r.kind == ListKind::Action {
+                    row = row.child(when(
+                        move || model.with(|m| m.find(&id).is_some_and(|(_, r)| r.checked)),
+                        checkmark,
+                    ));
+                } else if r.checked {
+                    row = row.child(checkmark());
                 } else if r.kind == ListKind::Navigation {
                     row = row.child(
                         ui::icon()
@@ -366,38 +395,25 @@ fn row(
     }
     let key = r.id.clone();
     // 仅确认整行轻点后补足反馈，拖动、长按菜单和直接操作开关都不走这里。
-    let pulse = (!m.editing && matches!(r.kind, ListKind::Switch(_))).then(|| animated_value(0.));
+    let pulse = (!m.editing && matches!(r.kind, ListKind::Action | ListKind::Switch(_)))
+        .then(|| animated_value(0.));
     let mut button = nsh_base::button()
         .hover(|v| v.bg(|| theme().accent))
         .active(|v| v.bg(|| theme().card_foreground.opacity(0.14)))
         .focus_visible(|v| v.border_2().border_color(|| theme().ring))
         .on_press(move || {
             if let Some(action) = model.with_untracked(|m| m.press(&key)) {
+                if let Some(pulse) = pulse {
+                    play_tap(pulse);
+                }
                 if matches!(action, ListAction::Switch(_)) {
-                    if let Some(pulse) = pulse {
-                        pulse.set(1.);
-                        pulse.timing_with(
-                            0.,
-                            Timing {
-                                delay_ms: 65.,
-                                ..Timing::new(160., Easing::EaseOut)
-                            },
-                        );
-                    }
                     switch_feedback(model, &key);
                 }
                 send(&key, action);
             }
         });
     if let Some(pulse) = pulse {
-        button = button.child(
-            view()
-                .absolute()
-                .inset_0()
-                .pointer_events(PointerEvents::None)
-                .bg(|| theme().card_foreground.opacity(0.14))
-                .bind_opacity(&pulse),
-        );
+        button = button.child(tap_layer(pulse));
     }
     if !m.editing && r.kind == ListKind::Navigation {
         let key = r.id.clone();
@@ -421,6 +437,34 @@ fn row(
         }
     }
     button.child(row).into_element()
+}
+
+fn checkmark() -> impl IntoElement {
+    ui::icon()
+        .name(ui::IconName::Check)
+        .w(px(22.))
+        .h(px(22.))
+        .text_color(|| theme().primary)
+}
+
+fn tap_layer(pulse: AnimatedValue) -> View {
+    view()
+        .absolute()
+        .inset_0()
+        .pointer_events(PointerEvents::None)
+        .bg(|| theme().card_foreground.opacity(0.14))
+        .bind_opacity(&pulse)
+}
+
+fn play_tap(pulse: AnimatedValue) {
+    pulse.set(1.);
+    pulse.timing_with(
+        0.,
+        Timing {
+            delay_ms: 65.,
+            ..Timing::new(160., Easing::EaseOut)
+        },
+    );
 }
 
 fn switch_feedback(model: Signal<ListModel>, id: &str) {
@@ -586,7 +630,7 @@ fn choice_row(
     }
     let id = r.id.clone();
     let dropdown = matches!(r.kind, ListKind::Dropdown(_));
-    let mode = if cfg!(target_os = "ios") && matches!(r.kind, ListKind::Wheel(_)) {
+    let mode = if matches!(r.kind, ListKind::Wheel(_)) {
         ui::SelectMode::Wheel
     } else {
         ui::SelectMode::Auto
@@ -633,10 +677,17 @@ fn choice(
     let selected = value.map(|s| SharedString::from(s.clone()));
     let open = signal(false);
     let header = trigger.row.is_none();
+    let pulse = (mode == ui::SelectMode::Wheel).then(|| animated_value(0.));
+    let tap = move || {
+        if let Some(pulse) = pulse {
+            play_tap(pulse);
+        }
+    };
     let wrap = |content: AnyElement| match trigger.row {
         Some(row) => row
             .opacity(move || if open.get() { 0.6_f32 } else { 1. })
             .child(view().max_w(relative(0.55)).child(content))
+            .when_some(pulse, |row, pulse| row.child(tap_layer(pulse)))
             .into_element(),
         None => content,
     };
@@ -650,7 +701,11 @@ fn choice(
                 .collect(),
         )
         .actions_only(value.is_none())
-        .mode(mode)
+        .mode(if cfg!(target_os = "ios") {
+            mode
+        } else {
+            ui::SelectMode::Auto
+        })
         .placeholder(title.to_owned())
         .bind_content(
             #[cfg(any(target_os = "ios", target_os = "android"))]
@@ -659,6 +714,7 @@ fn choice(
                 content: trigger.content,
                 target,
                 open,
+                on_tap: pulse.map(|_| Box::new(tap) as Box<dyn Fn()>),
                 label: trigger.label.clone(),
                 header,
             }),
@@ -686,7 +742,12 @@ fn choice(
     let trigger = wrap(
         view()
             .on_long_press(move || open.set(true))
-            .on_press(move || open.set(true))
+            .on_press(move || {
+                if !open.get_untracked() {
+                    tap();
+                    open.set(true);
+                }
+            })
             .child(trigger.content)
             .into_element(),
     );
@@ -695,7 +756,13 @@ fn choice(
         .open(move || Some(open.get()))
         .trigger(trigger)
         .on_open_change(move |event: &nsh_longbridge::DropdownMenuEvent| {
-            if let nsh_longbridge::DropdownMenuEvent::OpenChange(next, _) = event {
+            if let nsh_longbridge::DropdownMenuEvent::OpenChange(next, reason) = event {
+                if *next
+                    && !open.get_untracked()
+                    && *reason == nsh_base::OpenChangeReason::TriggerPress
+                {
+                    tap();
+                }
                 open.set(*next);
             }
         });

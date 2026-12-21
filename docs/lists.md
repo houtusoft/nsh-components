@@ -33,14 +33,21 @@ iOS 的 Basic 系统菜单使用整行作为长按预览，标题、输入值和
 
 Picker、Dropdown 和 Wheel 行可轻点整行，也可长按右侧的值或箭头展开。配置了行菜单时，长按正文打开行菜单。分组标题右侧的选择器同样支持轻点和长按。下拉菜单展开时，当前行内容变为 60% 不透明度，取消、选值或关闭后恢复。iOS 26 由系统隐藏和恢复右侧按钮。Basic 在 iOS 15 到 17.3 轻点正文时使用选择面板，直接操作按钮仍使用系统菜单。
 
-Basic 的组内分割线按屏幕倍率取一个物理像素，单行和双行内容均垂直居中。编辑时保留输入框占用的行高。普通单选行的对勾为 22 pt，编辑选择圈使用独立尺寸。
+Basic 单行和双行内容均垂直居中。编辑时保留输入框占用的行高。普通单选行的对勾为 22 pt，编辑选择圈使用独立尺寸。
+
+Basic 分割线默认从上一行的标题起笔，右侧留 16 pt。普通行左侧留 16 pt，显示图标时增加 40 pt，编辑模式下显示选择标记时再增加 32 pt。线宽以 0.5 pt 为目标，四舍五入到物理像素且至少为 1 像素，1 倍和 2 倍屏为 1 像素，3 倍屏为 2 像素。颜色取主题 `muted_foreground` 的 30% 不透明度。
+
+通过 `separator_inset_left` 和 `separator_inset_right` 可分别指定距分组边缘的距离，接受 `px(...)`、信号或闭包。显式指定左侧距离后不再追加图标与选择标记的宽度。未设置的一侧保留默认规则，零或负值表示贴边。UIKit 原生列表沿用系统分割线。Gallery 的「Basic → 选项 → 分割线右侧贴边」可直接对照右端位置。
 
 ```rust
 use nsh_components::{core::prelude::*, ui::*};
 
 fn basic_settings(model: Signal<ListModel>, prefer_native: Signal<bool>,
                   on_action: impl Fn(&str, ListAction) + Copy + 'static) -> impl IntoElement {
-    let options = NativeListOptions::default().native_controls(prefer_native);
+    let options = NativeListOptions::default()
+        .native_controls(prefer_native)
+        .separator_inset_left(px(16.))
+        .separator_inset_right(px(0.));
     native_list_with_options(model, true, options, on_action)
 }
 ```
@@ -86,9 +93,11 @@ iOS 最低支持 15.0。列表使用系统的 `UICollectionLayoutListConfigurati
 
 Picker 和 Dropdown 轻点整行打开选项，分别发送 `Choose` 和 `Dropdown`。配置行菜单后，长按正文触发独立的 `Menu`，长按右侧按钮打开选项。iOS 17.4 起轻点正文使用原生按钮菜单，iOS 15 到 17.3 轻点正文使用系统操作表。
 
-开关行默认开启触觉反馈，使用 `.switch_haptics(false)` 关闭。iOS 点击行标题时使用轻触反馈，直接拨动原生 UISwitch 时由系统处理触感与滑块动画。只更新受控值或触觉设置时保留原开关。Basic 确认整行点击后，背景保持高亮 65 毫秒，再用 160 毫秒淡出。连续点击会重新开始计时，滚动取消点击或直接拨动开关不会触发这段动画。该反馈独立于 `delays_content_touches`。
+开关行默认开启触觉反馈，使用 `.switch_haptics(false)` 关闭。iOS 点击行标题时使用轻触反馈，直接拨动原生 UISwitch 时由系统处理触感与滑块动画。只更新受控值或触觉设置时保留原开关。
 
-普通行点击后取消高亮。收到 Open 时由宿主决定是否推入详情页，接受时设置 opened 为行 ID，拒绝时保持 None。示例在 nav_stack 中条件挂载带 key 的 nav_page，并在 on_dismiss 和自定义返回按钮中清空 opened。Basic 版根据 opened 绑定行背景与无障碍选中状态。iOS 上，系统确认返回且详情页剩余可见宽度不超过 20% 时，Basic 提前隐藏高亮。手指仍按住时保留高亮，无法读取转场时随 opened 清空。返回时清空 opened，取消返回时保持原值。重排分组或行不会将高亮转移到其他 ID。UIKit 子控制器通过自身响应链寻找所属页面，跟随返回转场取消选中，侧滑中止时按原 ID 恢复。卸载先断开事件桥再脱离父控制器。
+Basic 在普通模式下确认轻点后，行背景保持高亮 65 毫秒，再用 160 毫秒淡出。适用于普通操作行（含对勾）、开关行、Wheel 和取色行（浮窗与 Sheet）。只更新普通行的 `checked` 时保留行实例和动画。连续轻点会重新计时，滚动取消、长按行菜单和直接拨动开关不会触发这段动画。该反馈独立于 `delays_content_touches`。
+
+收到 Open 时由宿主决定是否推入详情页，接受时设置 opened 为行 ID，拒绝时保持 None。示例在 nav_stack 中条件挂载带 key 的 nav_page，并在 on_dismiss 和自定义返回按钮中清空 opened。Basic 版根据 opened 绑定行背景与无障碍选中状态。iOS 上，系统确认返回且详情页剩余可见宽度不超过 20% 时，Basic 提前隐藏高亮。手指仍按住时保留高亮，无法读取转场时随 opened 清空。返回时清空 opened，取消返回时保持原值。重排分组或行不会将高亮转移到其他 ID。UIKit 子控制器通过自身响应链寻找所属页面，跟随返回转场取消选中，侧滑中止时按原 ID 恢复。卸载先断开事件桥再脱离父控制器。
 
 ## 验证
 

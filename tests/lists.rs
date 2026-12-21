@@ -271,7 +271,7 @@ mod gallery_test {
     }
 
     #[test]
-    fn basic_separators_are_one_device_pixel() {
+    fn basic_separators_use_consistent_whole_pixels() {
         for ratio in [1., 2., 3.] {
             let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<BasicRows>());
             cfg.environment.pixel_ratio = ratio;
@@ -285,26 +285,144 @@ mod gallery_test {
                 .filter(|s| s.width > px(100.) && s.height > px(0.) && s.height <= px(1.))
                 .map(|s| s.height.0 * ratio)
                 .collect::<Vec<_>>();
-            assert_eq!(heights, vec![1.; 4]);
+            assert_eq!(heights, vec![if ratio == 3. { 2. } else { 1. }; 4]);
+        }
+    }
+
+    #[component]
+    fn FeedbackRows() -> impl IntoElement {
+        use super::{ListModel, ListRow, ListSection};
+        let model = signal(
+            ListModel::default().section(
+                ListSection::new("group", "")
+                    .row(ListRow::new("sync", "自动同步").switch(false))
+                    .row(ListRow::new("action", "普通操作"))
+                    .row(ListRow::new("daily", "每天"))
+                    .row(ListRow::new("wheel", "频率").wheel(&["每周", "每月"], "每周"))
+                    .row(ListRow::new("color", "颜色").color(0x2563eb)),
+            ),
+        );
+        native_list_with_options(model, true, NativeListOptions::default(), move |id, _| {
+            if id == "daily" {
+                model.update(|m| {
+                    let row = m.row_mut(id).unwrap();
+                    row.checked = !row.checked;
+                });
+            }
+        })
+    }
+
+    #[test]
+    fn basic_taps_keep_feedback_after_release_and_check_changes() {
+        use std::time::{Duration, SystemTime};
+        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<FeedbackRows>());
+        cfg.clock = nsh_core::time::Clock::manual(SystemTime::UNIX_EPOCH);
+        let mut app = Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        let daily = "text:每天";
+        let row = app.screen().press_target(daily).unwrap().unwrap();
+        let checks = |app: &Headless| {
+            let y = app.screen().layout(daily).unwrap().unwrap().bounds.origin.y;
+            app.screen()
+                .layout_nodes()
+                .into_iter()
+                .filter(|n| n.kind == nsh_core::ViewKind::Canvas && n.bounds.origin.y == y)
+                .count()
+        };
+        assert_eq!(checks(&app), 0);
+        // Headless 运行平台动画到结束，用手动时钟核对行反馈的总时长。
+        for (target, expected) in [
+            ("text:自动同步", 0),
+            ("text:普通操作", 0),
+            (daily, 1),
+            (daily, 0),
+        ] {
+            let before = app.clock().now();
+            app.press(target).unwrap();
+            let elapsed = app.clock().now().saturating_duration_since(before);
+            assert_eq!(app.screen().press_target(daily).unwrap().unwrap(), row);
+            assert_eq!(checks(&app), expected);
+            assert!(
+                (Duration::from_millis(220)..Duration::from_millis(270)).contains(&elapsed),
+                "{target} {elapsed:?}"
+            );
         }
     }
 
     #[test]
-    fn basic_switch_tap_keeps_feedback_after_release() {
+    fn basic_picker_rows_keep_feedback_while_opening() {
         use std::time::{Duration, SystemTime};
-        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<RefreshList>());
-        cfg.environment.os = nsh_core::platform::Os::Ios;
-        cfg.clock = nsh_core::time::Clock::manual(SystemTime::UNIX_EPOCH);
+        for (target, popup) in [
+            ("频率", "text:每月"),
+            ("每周", "text:每月"),
+            ("颜色", "label:饱和度和亮度"),
+        ] {
+            let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<FeedbackRows>());
+            cfg.clock = nsh_core::time::Clock::manual(SystemTime::UNIX_EPOCH);
+            let mut app = Headless::start(cfg).unwrap();
+            app.first_render().unwrap();
+            let before = app.clock().now();
+            app.press(&format!("text:{target}")).unwrap();
+            let elapsed = app.clock().now().saturating_duration_since(before);
+            assert!(
+                elapsed >= Duration::from_millis(220),
+                "{target} {elapsed:?}"
+            );
+            app.wait_for(popup).unwrap();
+        }
+    }
+
+    #[component]
+    fn SeparatorRows() -> impl IntoElement {
+        use super::{ListModel, ListRow, ListSection};
+        let model = signal(
+            ListModel::default().section(
+                ListSection::new("group", "")
+                    .row(ListRow::new("icon", "有图标").symbol("info.circle"))
+                    .row(ListRow::new("plain", "无图标"))
+                    .row(ListRow::new("last", "末行")),
+            ),
+        );
+        let flush = signal(false);
+        view()
+            .flex_1()
+            .child(view().on_press(move || flush.set(true)).child(text("贴边")))
+            .child(super::native_list(model, true, |_, _| {}))
+            .child(native_list_with_options(
+                model,
+                true,
+                NativeListOptions::default()
+                    .separator_inset_left(move || if flush.get() { px(0.) } else { px(8.) })
+                    .separator_inset_right(move || if flush.get() { px(0.) } else { px(24.) }),
+                |_, _| {},
+            ))
+    }
+
+    #[test]
+    fn basic_separators_align_with_titles_and_accept_independent_insets() {
+        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<SeparatorRows>());
+        cfg.viewport = nsh_core::Size::new(px(400.), px(800.));
         let mut app = Headless::start(cfg).unwrap();
         app.first_render().unwrap();
-        // Headless 运行平台动画到结束，用手动时钟核对行反馈的总时长。
-        let before = app.clock().now();
-        app.press("text:自动同步").unwrap();
-        let elapsed = app.clock().now().saturating_duration_since(before);
-        assert!(
-            (Duration::from_millis(220)..Duration::from_millis(270)).contains(&elapsed),
-            "{elapsed:?}"
-        );
+        let insets = |app: &Headless| {
+            let mut lines = app
+                .screen()
+                .layout_nodes()
+                .into_iter()
+                .map(|n| n.bounds)
+                .filter(|b| {
+                    b.size.width > px(100.) && b.size.height > px(0.) && b.size.height <= px(1.)
+                })
+                .collect::<Vec<_>>();
+            lines.sort_by(|a, b| a.origin.y.0.total_cmp(&b.origin.y.0));
+            lines
+                .into_iter()
+                .map(|b| (b.origin.x.0 - 16., 384. - b.origin.x.0 - b.size.width.0))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(insets(&app), [(56., 16.), (16., 16.), (8., 24.), (8., 24.)]);
+        app.press("text:贴边").unwrap();
+        assert_eq!(insets(&app), [(56., 16.), (16., 16.), (0., 0.), (0., 0.)]);
     }
 
     #[test]

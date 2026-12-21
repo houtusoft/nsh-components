@@ -85,6 +85,7 @@ pub(super) struct ListSelectTrigger {
     pub label: String,
     pub header: bool,
     pub open: Signal<bool>,
+    pub on_tap: Option<Box<dyn Fn()>>,
 }
 
 // 共享 Select 的轻点由内部触发器处理。观察同一触摸序列，滚动或多指时放弃，
@@ -205,7 +206,7 @@ impl NativeSelect {
     // 列表已提供完整的标题、值和边距，使用行自身的点击事件。
     pub(super) fn bind_content(
         mut self,
-        #[cfg(any(target_os = "ios", target_os = "android"))] row: Option<ListSelectTrigger>,
+        #[cfg(any(target_os = "ios", target_os = "android"))] mut row: Option<ListSelectTrigger>,
         value: impl Fn() -> Option<SharedString> + Copy + 'static,
         change: impl Fn(SharedString) + 'static,
     ) -> AnyElement {
@@ -278,6 +279,7 @@ impl NativeSelect {
             let system = data.native_trigger;
             #[cfg(not(target_os = "ios"))]
             let plain = false;
+            let on_tap = row.as_mut().and_then(|r| r.on_tap.take());
             let row_open = row.as_ref().map(|r| r.open);
             let label = row.as_ref().map(|r| r.label.clone());
             let header = row.as_ref().is_some_and(|r| r.header);
@@ -317,6 +319,11 @@ impl NativeSelect {
                         "change" => {
                             if let Some(id) = e.data.as_str() {
                                 choose(id.to_owned().into());
+                            }
+                        }
+                        "tap" => {
+                            if let Some(tap) = &on_tap {
+                                tap();
                             }
                         }
                         "open" => {

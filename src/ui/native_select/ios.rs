@@ -12,6 +12,7 @@ unsafe extern "C" {
     fn nsh_select_create(
         callback: &DynBlock<dyn Fn(*const c_char)>,
         visibility: &DynBlock<dyn Fn(i32)>,
+        tap: &DynBlock<dyn Fn()>,
     ) -> *mut UIView;
     fn nsh_select_update(view: &UIView, state: &NSString);
     fn nsh_select_open(view: &UIView);
@@ -49,6 +50,10 @@ pub(crate) fn register_ios(c: &Components) {
             let visibility = RcBlock::new(move |open: i32| {
                 events.emit("open", JsonValue::Bool(open != 0));
             });
+            let taps = ctx.clone();
+            let tap = RcBlock::new(move || {
+                taps.emit("tap", JsonValue::Null);
+            });
             let block = RcBlock::new(move |id: *const c_char| {
                 // 字符串由当前回调的 NSString 持有，返回前复制。
                 if !id.is_null() {
@@ -58,7 +63,7 @@ pub(crate) fn register_ios(c: &Components) {
                     )
                 }
             });
-            let view = unsafe { Retained::from_raw(nsh_select_create(&block, &visibility)) }
+            let view = unsafe { Retained::from_raw(nsh_select_create(&block, &visibility, &tap)) }
                 .expect("创建选择器");
             Box::new(Anchor(view))
         }),

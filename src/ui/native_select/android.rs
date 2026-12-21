@@ -244,6 +244,9 @@ impl Anchor {
                     {
                         let popup = show(env, &anchor, &state, &listener)?;
                         *current.lock().unwrap() = Some(popup);
+                        if method == "onClick" {
+                            ctx.emit("tap", JsonValue::Null);
+                        }
                         ctx.emit("open", true.into());
                     }
                 }

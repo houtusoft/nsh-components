@@ -121,6 +121,7 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
     let model = signal(initial_list_model());
     let basic = signal(!cfg!(target_os = "ios"));
     let native_controls = signal(true);
+    let flush_right = signal(false);
     let reject = signal(false);
     let delays = signal(true);
     let refresh_count = signal(0u32);
@@ -283,6 +284,12 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
                     .child("优先原生控件")
             }))
         })
+        .child(when(basic, move || {
+            ui::dropdown_menu_checkbox_item()
+                .checked(flush_right)
+                .on_change(move |v: &bool| flush_right.set(*v))
+                .child("分割线右侧贴边")
+        }))
         .child(when(basic, move || {
             ui::dropdown_menu_checkbox_item()
                 .checked(move || model.with(|m| m.square_selection))
@@ -499,6 +506,7 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
         .child(dynamic(move || {
             let options = ui::NativeListOptions::default()
                 .native_controls(native_controls)
+                .separator_inset_right(move || px(if flush_right.get() { 0. } else { 16. }))
                 .delays_content_touches(delays)
                 .on_refresh(move || async move {
                     last.set("正在刷新…".into());
