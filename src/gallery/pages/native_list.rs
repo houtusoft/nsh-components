@@ -409,24 +409,18 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
             view()
                 .when(cfg!(target_os = "ios"), |v| {
                     v.child(
-                        ui::toggle_group()
-                            .size(ui::Size::Sm)
-                            .variant(ui::ToggleVariant::Outline)
-                            .value(move || {
-                                Some(vec![SharedString::from(if basic.get() {
-                                    "basic"
-                                } else {
-                                    "ios"
-                                })])
+                        ui::tabs()
+                            .value(move || Some(if basic.get() { "basic" } else { "ios" }.into()))
+                            .on_change(move |mode: &SharedString| {
+                                basic.set(mode.as_str() == "basic")
                             })
-                            .on_change(move |items: &Vec<SharedString>| {
-                                if let Some(mode) = items.first() {
-                                    basic.set(mode.as_str() == "basic");
-                                }
-                            })
-                            .accessibility_label("列表实现")
-                            .child(ui::toggle_group_item().value("ios").child("原生"))
-                            .child(ui::toggle_group_item().value("basic").child("Basic")),
+                            .child(
+                                ui::tabs_list()
+                                    .size(ui::Size::Sm)
+                                    .accessibility_label("列表实现")
+                                    .child(ui::tabs_trigger().value("ios").child("原生"))
+                                    .child(ui::tabs_trigger().value("basic").child("Basic")),
+                            ),
                     )
                 })
                 .when(!cfg!(target_os = "ios"), |v| {

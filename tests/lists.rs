@@ -717,20 +717,43 @@ mod gallery_test {
         app.wait_for("text:最近动作：强调色 · #22c55e").unwrap();
         // 编辑多选与取消选择
         app.press("text:编辑").unwrap();
+        let background = |app: &Headless, label: &str| {
+            app.screen()
+                .view_style(label)
+                .unwrap()
+                .and_then(|style| style.background_color)
+        };
+        let nav = "label:导航";
+        let member = "label:成员";
+        let normal = background(&app, nav);
+        let id = app.screen().id(nav).unwrap();
         app.press("text:成员").unwrap();
         app.wait_for("text:已选 1 项").unwrap();
+        let selected = background(&app, member);
+        assert_ne!(selected, normal);
+        assert_eq!(background(&app, nav), normal);
         app.press("text:导航").unwrap();
         app.wait_for("text:已选 2 项").unwrap();
+        assert!(app.screen().selected(nav).unwrap());
+        assert_eq!(background(&app, nav), selected);
+        assert_eq!(background(&app, member), selected);
         app.press("text:全选").unwrap();
         app.wait_for("text:已选 14 项").unwrap();
+        assert_eq!(background(&app, "label:详情"), selected);
         app.press("text:导航").unwrap();
         app.wait_for("text:已选 13 项").unwrap();
+        assert!(!app.screen().selected(nav).unwrap());
+        assert_eq!(background(&app, nav), normal);
+        assert_eq!(background(&app, member), selected);
         app.press("text:全选").unwrap();
         app.press("text:取消全选").unwrap();
         app.wait_for("text:已选 0 项").unwrap();
+        assert_eq!(app.screen().id(nav).unwrap(), id);
+        assert_eq!(background(&app, member), normal);
         app.press("text:成员").unwrap();
         app.wait_for("text:已选 1 项").unwrap();
         app.press("text:完成").unwrap();
+        assert_eq!(background(&app, member), normal);
         app.press("text:编辑").unwrap();
         app.wait_for("text:已选 0 项").unwrap();
     }

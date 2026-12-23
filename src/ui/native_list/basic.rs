@@ -8,11 +8,12 @@ pub(super) fn body(
     separator_right: Option<Reactive<Points>>,
     send: impl Fn(&str, ListAction) + Copy + 'static,
 ) -> impl IntoElement {
-    // 导航、对勾、输入、开关和取色只更新绑定，保留滚动位置、焦点和控件实例。
+    // 导航、编辑选中、对勾、输入、开关和取色只更新绑定，保留滚动位置、焦点和控件实例。
     let structure = computed(move || {
         let mut m = model.get();
         m.validate();
         m.opened = None;
+        m.selected.clear();
         for r in m.sections.iter_mut().flat_map(|s| &mut s.rows) {
             if r.kind == ListKind::Action {
                 r.checked = false;
@@ -63,22 +64,35 @@ pub(super) fn body(
                         m.editing && !m.disabled && !previous.disabled && previous.selectable;
                     let left = separator_left.clone();
                     let right = separator_right.clone();
-                    card = card.child(
-                        view()
-                            .h(|| {
-                                // 约半个逻辑点，取整后再布局，避免 3 倍屏交替出现 1、2 像素。
-                                let scale = nsh_core::element::pixel_ratio().max(1.);
-                                px((0.5 * scale).round().max(1.) / scale)
-                            })
-                            .ml(move || {
-                                let title = 16.
-                                    + if icon { 40. } else { 0. }
-                                    + if marker { 32. } else { 0. };
-                                left.as_ref().map_or(px(title), Reactive::get).max(px(0.))
-                            })
-                            .mr(move || right.as_ref().map_or(px(16.), Reactive::get).max(px(0.)))
-                            .bg(|| theme().muted_foreground.opacity(0.30)),
-                    );
+                    let divider = view()
+                        .h(|| {
+                            // 约半个逻辑点，取整后再布局，避免 3 倍屏交替出现 1、2 像素。
+                            let scale = nsh_core::element::pixel_ratio().max(1.);
+                            px((0.5 * scale).round().max(1.) / scale)
+                        })
+                        .ml(move || {
+                            let title =
+                                16. + if icon { 40. } else { 0. } + if marker { 32. } else { 0. };
+                            left.as_ref().map_or(px(title), Reactive::get).max(px(0.))
+                        })
+                        .mr(move || right.as_ref().map_or(px(16.), Reactive::get).max(px(0.)))
+                        .bg(|| theme().muted_foreground.opacity(0.30));
+                    // 相邻已选行的底色贯穿分割线两端的留白。
+                    card = if marker && !r.disabled && r.selectable {
+                        let above = previous.id.clone();
+                        let below = r.id.clone();
+                        card.child(
+                            view()
+                                .bg(move || {
+                                    edit_background(model.with(|m| {
+                                        m.selected.contains(&above) && m.selected.contains(&below)
+                                    }))
+                                })
+                                .child(divider),
+                        )
+                    } else {
+                        card.child(divider)
+                    };
                 }
                 let actions = m.actions(s, r);
                 let has_menu = !m.editing && !m.disabled && !r.disabled && !actions.is_empty();
@@ -215,8 +229,12 @@ fn row(
         }))
         .min_h(px(minimum.max(input_height + 16.)))
         .when(disabled, |v| v.opacity(0.45_f32));
-    if m.editing && !disabled {
-        row = row.child(selection(m.selected.contains(&r.id), m.square_selection));
+    let edit_selected = (m.editing && !disabled).then(|| {
+        let key = r.id.clone();
+        computed(move || model.with(|m| m.selected.contains(&key)))
+    });
+    if let Some(selected) = edit_selected {
+        row = row.child(selection(selected, m.square_selection));
     }
     if show_icons && let Some(icon) = symbol(&r.symbol) {
         row = row.child(
@@ -415,7 +433,12 @@ fn row(
     if let Some(pulse) = pulse {
         button = button.child(tap_layer(pulse));
     }
-    if !m.editing && r.kind == ListKind::Navigation {
+    if let Some(selected) = edit_selected {
+        button = button
+            .accessibility_label(r.title.clone())
+            .selected(selected)
+            .bg(move || edit_background(selected.get()));
+    } else if r.kind == ListKind::Navigation {
         let key = r.id.clone();
         let selected = computed(move || model.with(|m| m.opened.as_ref() == Some(&key)));
         button = button
@@ -490,7 +513,15 @@ fn basic_switch(
         .on_change(move |v: &bool| send(&id, ListAction::Switch(*v)))
 }
 
-fn selection(selected: bool, square: bool) -> impl IntoElement {
+fn edit_background(selected: bool) -> AdaptiveColor {
+    if selected {
+        theme().card_foreground.opacity(0.19)
+    } else {
+        AdaptiveColor::TRANSPARENT
+    }
+}
+
+fn selection(selected: Memo<bool>, square: bool) -> impl IntoElement {
     view()
         .size(px(20.))
         .items_center()
@@ -499,27 +530,28 @@ fn selection(selected: bool, square: bool) -> impl IntoElement {
         .when(square, |v| v.rounded(px(5.)))
         .when(!square, |v| v.rounded_full())
         .border_color(move || {
-            if selected {
+            if selected.get() {
                 theme().primary
             } else {
                 theme().input
             }
         })
         .bg(move || {
-            if selected {
+            if selected.get() {
                 theme().primary
             } else {
                 AdaptiveColor::TRANSPARENT
             }
         })
-        .when(selected, |v| {
-            v.child(
+        .child(when(
+            move || selected.get(),
+            move || {
                 ui::icon()
                     .name(ui::IconName::Check)
                     .size(ui::Size::Xs)
-                    .text_color(|| theme().primary_foreground),
-            )
-        })
+                    .text_color(|| theme().primary_foreground)
+            },
+        ))
 }
 
 // 仅使用有对应含义的 NSH 图标，无法映射的 SF Symbol 留空。
