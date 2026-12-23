@@ -17,7 +17,7 @@ pub fn render() -> impl IntoElement {
             "name",
             ["nsh-components", "nsh-longbridge", "nsh-core", "nsh-base"],
         )
-        .texts("version", ["0.1.0", "0.1.0", "0.10.1", "0.10.1"])
+        .texts("version", ["0.1.0", "0.1.0", "0.11.0", "0.11.0"])
         .texts("status", ["就绪", "已接入", "最新", "最新"]);
 
     view().gap_4().child(

@@ -1,5 +1,12 @@
 # 进度与验收
 
+## 2026-12-24 升级 NSH 0.11.0
+
+- 主库和 Gallery 的 NSH 依赖统一到 0.11.0。官方 `nsh-platform-ios` 已包含 [#6855 的修复](https://github.com/longbridge/nsh/issues/6855)，移除了临时 Git 补丁。工作区、CLI 描述工程及两端入口均只解析到一套来自 crates.io 的 NSH 框架包。
+- `nsh-longbridge` 上游仍依赖 NSH 0.10。暂用[原锁定提交的源码](../vendor/nsh-longbridge/README.md)，只调整构建清单，保留原组件和图标。工作区外的路径依赖示例编译通过，发布到 crates.io 前需换回支持 0.11 的正式依赖。
+- 默认 20 项、Gallery 73 项、示例配置和格式检查通过。`full`、示例应用、iOS 真机目标编译检查、工作区与移动端严格 Clippy、发布文件清单检查均通过。
+- `nsh-build` 在 CLI 0.11.0 下通过两端预检与自有工程 Debug 构建。iOS 模拟器 arm64 产物最低版本为 15.0，Android arm64-v8a APK 含原生库和 NSH 资源。未安装到设备，未复测 iOS 18 真机侧滑返回。
+
 ## 2026-12-22 NativeList Basic 快速点击与分割线留白
 
 - 普通操作、带对勾的操作、Wheel 和取色行沿用开关行的轻点反馈，保持 65 毫秒后用 160 毫秒淡出。切换对勾按行 ID 局部更新。导航、编辑、输入、Picker 和 Dropdown 保留原交互。

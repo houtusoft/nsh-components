@@ -1,6 +1,6 @@
 # nsh-components
 
-面向 [NSH](https://github.com/longbridge/nsh)（0.10.1）的跨平台 Rust 组件库，定位为 [nsh-longbridge](https://github.com/longbridge/nsh-longbridge) 的薄封装与移动端原生扩展层：
+面向 [NSH](https://github.com/longbridge/nsh) 的跨平台 Rust 组件库，定位为 [nsh-longbridge](https://github.com/longbridge/nsh-longbridge) 的薄封装与移动端原生扩展层：
 
 - **样式与动效底座**：完整接入 `nsh-longbridge` 的全部 56 个标准组件（`Button`、`Dialog`、`Sheet`、`Select`、`DataTable`、`Command`、`Tree`、`Toaster`、`ResizablePanelGroup`、`Stepper` 等），沿用其语义令牌、交互动效与设计规范，不重复造轮子。
 - **核心原生与扩展能力**：在 `nsh-longbridge` 之外提供 6 项专属组件/预设，以及移动端原生控件扩展：
@@ -36,7 +36,7 @@ iOS Gallery 的 Button 页面底部可切换「延迟内容触摸」，默认开
 
 [Gallery 示例应用](examples/gallery/src/lib.rs) 使用自有 Xcode 和 Gradle 工程，通过相对路径依赖主库，启用 `gallery` 和 `full`。可嵌入的[示例页面](src/gallery/mod.rs) 随主库发布，应用及原生工程只保留在仓库内。
 
-准备 Rust nightly、NSH CLI 0.10.1、支持模板 3 和 native 协议 2 的 [nsh-build](https://github.com/houtusoft/nsh-build) 及平台 SDK。在仓库根目录检查环境，再选择目标平台运行：
+准备 Rust nightly、NSH CLI、支持模板 3 和 native 协议 2 的 [nsh-build](https://github.com/ploytoy-org/nsh-build) 及平台 SDK。在仓库根目录检查环境，再选择目标平台运行：
 
 ```sh
 nsh-build --project-root examples/gallery doctor

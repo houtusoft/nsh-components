@@ -2,16 +2,22 @@
 
 ## 准备与启动
 
-库开发需要支持 Edition 2024 的 Rust 工具链。示例以 [NSH CLI 0.10.1](https://github.com/longbridge/nsh) 和 [nsh-build 0.1.0](https://github.com/houtusoft/nsh-build) 为基线。移动端使用 Rust nightly。只构建库时无需安装移动端 SDK、JS 工具链或检出其他业务仓库。
+库开发需要支持 Edition 2024 的 Rust 工具链。示例以 [NSH CLI 0.11.0](https://github.com/longbridge/nsh) 和 [nsh-build 0.1.0](https://github.com/ploytoy-org/nsh-build) 为基线。移动端使用 Rust nightly。只构建库时无需安装移动端 SDK、JS 工具链或检出其他业务仓库。
 
 以下命令从仓库根目录执行。唯一示例应用位于 `examples/gallery`，移动端使用自有 Xcode 和 Gradle 工程，桌面使用官方 NSH CLI。
+
+## NSH 0.11 依赖
+
+[上游修复 #6855](https://github.com/longbridge/nsh/issues/6855) 已包含在 crates.io 的 `nsh-platform-ios 0.11.0` 中。升级到 0.11 的应用可以移除原有的 iOS 18 导航栏补丁。已有 Gallery 工程的 `nshVersion` 记录初始化时的 CLI 版本，保留原值。
+
+`nsh-longbridge` 暂用[仓库内的兼容副本](../vendor/nsh-longbridge/README.md)，确保应用和组件共享同一套 `nsh-core` 类型。通过路径或 Git 引用时需保留整个仓库。单独打包主库不会包含路径依赖，发布到 crates.io 前需换回支持 0.11 的已发布版本。
 
 ## Gallery 示例应用
 
 已安装 nsh-build 时可以跳过第一条。
 
 ```sh
-cargo +nightly install --locked --git https://github.com/houtusoft/nsh-build.git
+cargo +nightly install --locked --git https://github.com/ploytoy-org/nsh-build.git
 nsh --version
 nsh-build --version
 rustup target list --installed --toolchain nightly
@@ -32,7 +38,6 @@ nsh-build --project-root examples/gallery dev ios
 - 用方向键选择真机或模拟器，回车确认后构建、安装并启动 Debug 应用，默认跟随日志。按 Esc 或 q 取消。只需启动可追加 `--no-logs`。
 - 真机需要在 Xcode 中完成配对，按系统要求打开开发者模式，准备 Debug 标识 `com.houtusoft.nshcomponents.example.nshdebug` 的签名和描述文件。可通过本机环境变量 `NSH_IOS_TEAM` 指定团队，或在已忽略的 `examples/gallery/platform/ios/Local.xcconfig` 中写入 `DEVELOPMENT_TEAM = 你的团队ID`。不要把本地团队信息写入共享工程。
 - 从 Xcode 打开 `examples/gallery/platform/ios/nsh-components-example.xcodeproj`，使用同名 Scheme。真机架构的无签名构建仅验证编译和链接，无法验证安装、启动、手势和系统外观。
-- **临时补丁说明**：为规避 iOS 18 真机交互侧滑返回时大标题导航栏异常（[longbridge/nsh#6855](https://github.com/longbridge/nsh/issues/6855)），根 [Cargo.toml](../Cargo.toml) 通过 `[patch.crates-io]` 将 `nsh-platform-ios` 指向 `https://github.com/houtusoft/nsh.git` 的 `patch/v0.10.1-ios18-nav` 分支。由于 Cargo 仅在顶层工作区根 `Cargo.toml` 生效 `[patch.crates-io]`，外部消费应用（如 LonaNote）若在 iOS 18 真机上需要同样修复，需在其根 `Cargo.toml` 复用同一条补丁；待上游修复发版后一并移除。
 
 ### Android
 
@@ -60,7 +65,7 @@ nsh-build --project-root examples/gallery build android --no-install
 (cd examples/gallery && nsh run --target ios)
 ```
 
-第一条生成应用描述和资源，不能证明最终链接或界面交互正确。第二条在桌面运行，也可使用 `nsh-build --project-root examples/gallery dev`。第三条在 NSH 0.10.1 使用 iOS 模拟器。官方 CLI 使用自己的构建流程，验证自有工程时请走 nsh-build 或 IDE。切换构建方式前等待上一轮结束，避免同时生成同一应用的描述文件。
+第一条生成应用描述和资源，不能证明最终链接或界面交互正确。第二条在桌面运行，也可使用 `nsh-build --project-root examples/gallery dev`。第三条在 NSH 0.11.0 使用 iOS 模拟器。官方 CLI 使用自己的构建流程，验证自有工程时请走 nsh-build 或 IDE。切换构建方式前等待上一轮结束，避免同时生成同一应用的描述文件。
 
 启动后检查窗口出现「组件示例」，进入 Switch 后点击 SM，检查 MD 和 LG 同步切换，返回后可再次进入，切换系统明暗外观后文字仍可读。
 

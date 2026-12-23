@@ -4,8 +4,9 @@
 
 ```text
 nsh-components/
-├── Cargo.toml                 库清单、功能开关和 workspace（NSH 0.10 + nsh-longbridge）
+├── Cargo.toml                 库清单、功能开关和 workspace（NSH 0.11 + nsh-longbridge）
 ├── Cargo.lock                 开发与示例共用的解析结果
+├── vendor/nsh-longbridge/     上游库源码与许可，清单适配 NSH 0.11，不作为工作区成员
 ├── build.rs                   iOS Objective-C 静态编译（table.m / basic.m / Select.m / launch.m）
 ├── src/
 │   ├── lib.rs                 公开入口、上游重导出（core/base/longbridge）、NSH 模块注册
@@ -54,7 +55,7 @@ Gallery 示例应用或业务应用
 
 - 页面与少量示例数据放在 `src/gallery/`。该模块通过库公开 API 组合内容，使用原生 `nsh_base::nav_stack` + `nav_page` 与 `ui::native_list` 构建首页导航。窗口、应用级偏好和大资源留在应用侧。
 - 根包的模块入口声明为 `#[native_module("nsh-components")]`，按编译目标在 iOS / Android 上注册平台原生组件（`nsh-components/list`、`nsh-components/switch`、`nsh-components/slider`、`nsh-components/button`、`nsh-components/select`、`nsh-components/toast`）。
-- 根包只向下依赖 NSH 与 `nsh-longbridge`。核心模块不能引用 gallery。发布包内保留 gallery 源码，使 crates.io、Git 和路径引用具有同样的功能。
+- 根包只向下依赖 NSH 与 `nsh-longbridge`。核心模块不能引用 gallery。当前通过路径或 Git 使用整个仓库。切回兼容的官方依赖后再发布到 crates.io。
 - 项目源码与公开文档均在本仓库维护。技能和开发说明不作为构建输入。
 
 ## 示例宿主
@@ -68,5 +69,5 @@ Gallery 示例应用或业务应用
 ## 后续扩展
 
 - 原生 Toast（`ui::native_toast_banner` / `nsh-components/toast`）目前保留桥接入口与占位实现，后续计划对标 Burnt 实现系统级 iOS / Android 原生 Toast。
-- 桌面系统菜单可通过 NSH 0.10 原生能力 `nsh_core::element::menus` 与 `nsh_core::element::desktop::set_menu_bar` 直接接入。
+- 桌面系统菜单可通过 NSH 0.11 原生能力 `nsh_core::element::menus` 与 `nsh_core::element::desktop::set_menu_bar` 直接接入。
 - Rust 组件、示例与平台回归稳定后，再在同一主包增加可选 TSX 适配。未实现的能力见[完整设计](superpowers/specs/2026-12-17-nsh-components-design.md)。

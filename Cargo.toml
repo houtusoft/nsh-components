@@ -1,5 +1,6 @@
 [workspace]
 members = ["examples/gallery"]
+exclude = ["vendor/nsh-longbridge"]
 default-members = ["."]
 resolver = "3"
 
@@ -8,7 +9,7 @@ name = "nsh-components"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/houtusoft/nsh-components"
+repository = "https://github.com/ploytoy-org/nsh-components"
 description = "基于 NSH 的跨平台 Rust 组件库和可嵌入示例"
 readme = "README.md"
 include = ["/src/**", "/tests/**", "/LICENSE", "/README.md", "/native/**", "/build.rs"]
@@ -26,24 +27,25 @@ emoji-picker = ["nsh-base/emoji-picker"]
 math = ["nsh-base/math"]
 
 [dependencies]
-nsh-core = "0.10"
-nsh-base = { version = "0.10", default-features = false }
-nsh-longbridge = { git = "https://github.com/longbridge/nsh-longbridge" }
+nsh-core = "0.11"
+nsh-base = { version = "0.11", default-features = false }
+# 上游支持 NSH 0.11 后切回官方依赖，见 vendor/nsh-longbridge/README.md。
+nsh-longbridge = { path = "vendor/nsh-longbridge" }
 
 [target.'cfg(target_os = "ios")'.dependencies]
-nsh-platform-ios = { version = "0.10", default-features = false }
+nsh-platform-ios = { version = "0.11", default-features = false }
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSString"] }
 objc2-ui-kit = { version = "0.3", default-features = false, features = ["UILabel", "UIActivityIndicatorView", "UIFont", "NSText", "UISwitch", "UISlider", "UIButton", "UIButtonConfiguration", "UIColor", "UIImage", "UIControl", "UIAction", "UIAccessibility", "UIResponder", "UIView", "UIWindow", "UIScrollView", "objc2-core-foundation", "UIMenuElement", "block2"] }
 block2 = "0.6"
 
 [target.'cfg(target_os = "android")'.dependencies]
-nsh-platform-android = { version = "0.10", default-features = false }
+nsh-platform-android = { version = "0.11", default-features = false }
 ndk-context = "0.1"
 
 [dev-dependencies]
-nsh-engine = { version = "0.10", default-features = false }
-nsh-testing = { version = "0.10", default-features = false }
+nsh-engine = { version = "0.11", default-features = false }
+nsh-testing = { version = "0.11", default-features = false }
 
 [target.'cfg(any(target_os = "ios", target_os = "android"))'.dependencies]
 serde_json = "1"
@@ -54,7 +56,3 @@ features = ["CFCGTypes"]
 
 [build-dependencies]
 cc = "1"
-
-[patch.crates-io]
-# 规避 iOS 18 真机交互返回大标题导航栏异常（longbridge/nsh#6855），待上游修复发版后移除。
-nsh-platform-ios = { git = "https://github.com/houtusoft/nsh.git", branch = "patch/v0.10.1-ios18-nav" }

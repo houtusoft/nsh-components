@@ -259,7 +259,7 @@ pub(super) fn about_page() -> impl IntoElement {
                     .row(
                         ListRow::new("nsh", "底层框架")
                             .symbol("cpu")
-                            .value("NSH 0.10.1"),
+                            .value("NSH 0.11.0"),
                     ),
             )
             .section(
