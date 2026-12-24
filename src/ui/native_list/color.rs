@@ -1,6 +1,6 @@
 use super::*;
 
-/// 颜色行的弹出方式。默认 iOS 原生表格使用 Sheet，Basic 列表使用浮窗。
+/// 颜色行的弹出方式。默认 iOS 和 Android 使用 Sheet，桌面使用浮窗。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ListColorPresentation {
     #[default]
@@ -10,8 +10,13 @@ pub enum ListColorPresentation {
 }
 
 impl ListColorPresentation {
-    pub(super) fn sheet(self, native: bool) -> bool {
-        self == Self::Sheet || (self == Self::Auto && native)
+    pub(super) fn sheet(self, os: nsh_core::platform::Os) -> bool {
+        self == Self::Sheet
+            || (self == Self::Auto
+                && matches!(
+                    os,
+                    nsh_core::platform::Os::Ios | nsh_core::platform::Os::Android
+                ))
     }
 }
 

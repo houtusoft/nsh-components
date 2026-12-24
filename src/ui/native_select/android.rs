@@ -20,7 +20,7 @@ struct Anchor {
     listeners: Vec<proxy::Proxy>,
 }
 
-use crate::ui::android_drawable::{density, rounded};
+use crate::ui::android_drawable::{density, ripple, rounded};
 use nsh::jni::objects::JValueGen::{Bool, Float, Int, Object};
 
 fn argb(value: &JsonValue) -> i32 {
@@ -111,32 +111,12 @@ fn style_option(
         let selected = state["actionsOnly"] != true && row["id"] == state["value"];
         env.call_method(text, "setSelected", "(Z)V", &[Bool(selected.into())])?;
         let primary = argb(&state["color"]) & 0xffffff;
-        let surface = rounded(env, if selected { 0x30000000 | primary } else { 0 }, 0.)?;
-        let ripple_color = env
-            .call_static_method(
-                "android/content/res/ColorStateList",
-                "valueOf",
-                "(I)Landroid/content/res/ColorStateList;",
-                &[Int(0x30000000 | primary)],
-            )?
-            .l()?;
-        let ripple = env.new_object(
-            "android/graphics/drawable/RippleDrawable",
-            concat!(
-                "(Landroid/content/res/ColorStateList;Landroid/graphics/drawable/Drawable;",
-                "Landroid/graphics/drawable/Drawable;)V"
-            ),
-            &[
-                Object(&ripple_color),
-                Object(&surface),
-                Object(&JObject::null()),
-            ],
-        )?;
-        env.call_method(
+        ripple(
+            env,
             text,
-            "setBackground",
-            "(Landroid/graphics/drawable/Drawable;)V",
-            &[Object(&ripple)],
+            if selected { 0x30000000 | primary } else { 0 },
+            0x38000000 | (argb(&state["foreground"]) & 0xffffff),
+            0.,
         )?;
     }
     if header || row["disabled"] == true {
@@ -349,7 +329,7 @@ fn show(
         "(Landroid/widget/PopupWindow$OnDismissListener;)V",
         &[Object(listener.as_obj())],
     )?;
-    // 行菜单相对整行居中；选择器沿触发器末端对齐。PopupWindow 在底部空间不足时向上展开。
+    // 行菜单相对整行居中，选择器按自身锚点对齐。PopupWindow 在底部空间不足时向上展开。
     let anchor_width = env.call_method(anchor, "getWidth", "()I", &[])?.i()?;
     let inset = dp(state["edgeOffset"].as_f64().unwrap_or_default() as f32).min(anchor_width);
     let rtl = env

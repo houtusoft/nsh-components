@@ -24,7 +24,7 @@ pub fn render() -> impl IntoElement {
                 .action("share", "分享")
                 .destructive("delete", "删除"),
         };
-        let answer = opts.close_on_escape(true).show();
+        let answer = ui::show_native_dialog(opts.close_on_escape(true));
         spawn(async move {
             let reply = match answer.await {
                 Ok(reply) => match reply.action.as_deref() {
@@ -46,7 +46,7 @@ pub fn render() -> impl IntoElement {
             ui::card_content()
                 .gap_3()
                 .child(note(
-                    "底层直接调用 NSH `nsh_base::alert_dialog()` 原生接口。",
+                    "按操作 ID 接收结果。Android 操作菜单将取消单独放在底部。",
                 ))
                 .child(
                     row()

@@ -38,8 +38,8 @@ pub fn appearance() -> impl IntoElement {
 
 - `swatch(value, rgb)` 按选项 ID 绑定 24 位 RGB 值。展开列表和收起后的默认触发器都显示色点，未配置的选项保留纯文字。NativeList 的 `ListRow::swatch` 使用对应选项文字作键。
 - 连续同名的组共用标题。iOS 滚轮显示文字和色点，过滤禁用项，点「完成」才提交。其他模式将禁用项留在原位置。全部禁用或空列表时触发器不可用。
-- Android 的原生下拉菜单使用 PopupWindow 和可滚动的系统视图。Dialog 使用 AlertDialog。单选项用浅主色背景标识，操作菜单没有选中态。Basic 和共享 Sheet 在 Android 上也采用背景标记。展开期间触发器变淡，选值和取消后恢复。直接调用上游 `ui::select()` 时沿用其样式。
-- `dropdown_align(nsh_core::overlay::Align::Center)` 可改为居中，也可选 `Start` 或 `End`。移动端原生菜单默认以尾端为锚点，Basic 默认使用起始端。UIKit 决定最终菜单位置。`dropdown_edge_offset(px(8.))` 设置原生首尾锚点向内偏移量。Android 的 `android_dropdown_width(px(248.))` 指定原生下拉菜单宽度，默认 208 dp，受窗口宽度限制。
+- Android 的原生下拉菜单使用 PopupWindow 和可滚动的系统视图。Dialog 使用 AlertDialog。单选项用浅主色背景标识，操作菜单没有选中态。原生 Select、Dropdown 和列表长按菜单的可用项使用独立遮罩显示系统按压水波纹。Basic 和共享 Sheet 在 Android 上也采用背景标记。展开期间触发器变淡，选值和取消后恢复。直接调用上游 `ui::select()` 时沿用其样式。
+- `dropdown_align(nsh_core::overlay::Align::Center)` 可改为居中，也可选 `Start` 或 `End`。Android 独立原生菜单默认居中，列表内的选择器和分组标题仍对齐尾端。iOS 原生菜单和桌面回退默认对齐尾端，移动端显式选用 Basic 时保留起始对齐。UIKit 决定最终菜单位置。`dropdown_edge_offset(px(8.))` 设置原生首尾锚点向内偏移量。Android 的 `android_dropdown_width(px(248.))` 指定原生下拉菜单宽度，默认 208 dp，受窗口宽度限制。
 - `SelectMode::CustomSheet` 在 iOS 也使用共享面板。`sheet_max_height(px(260.))` 设置共享面板的选项滚动区上限，默认 360 pt。枚举穷举匹配需增加 `CustomSheet` 分支。
 
 启用 gallery 后打开 `gallery::page("select")`。示例覆盖搜索、清除、空值和禁用状态，并用同一个受控颜色对照各平台的默认触发器、系统按钮、分组菜单、Sheet、Wheel 和 Dialog。桌面通过 Tab 聚焦 Basic，方向键移动，Enter 提交，Esc 取消。运行 `cargo test --features gallery --test selection` 验证示例初值、模式回退、共享 Sheet 和桌面键盘交互。

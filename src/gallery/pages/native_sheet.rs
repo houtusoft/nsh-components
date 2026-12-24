@@ -93,12 +93,11 @@ pub fn render() -> impl IntoElement {
                                                     .size(ui::Size::Sm)
                                                     .on_press(move |_: &_| {
                                                         spawn(async move {
-                                                            let answer = ui::native_dialog()
+                                                            let answer = ui::show_native_dialog(ui::native_dialog()
                                                                 .title("NativeSheet 内弹窗")
                                                                 .description("验证在 NativeSheet 之上弹出系统弹窗。")
                                                                 .cancel("cancel", "取消")
-                                                                .action("ok", "确认")
-                                                                .show()
+                                                                .action("ok", "确认"))
                                                                 .await;
                                                             dialog_answer.set(format!("{answer:?}"));
                                                         });

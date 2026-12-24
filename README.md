@@ -94,7 +94,9 @@ pub fn App() -> impl IntoElement {
 
 `native_list(model, true, on_action)` 使用 NSH Item 排版。Basic 列表默认优先使用移动端原生开关、选择器和上下文菜单。可通过 `native_list_with_options` 传入 `NativeListOptions::default().native_controls(false)`，或在移动端示例中关闭「选项 → 优先原生控件」。导航行按 `ListModel::opened` 的行 ID 保持高亮，返回时由宿主清空。
 
-Android 的 Basic 行长按菜单按整行居中，选择器仍靠右展开。系统开关默认使用胶囊样式，可用 `.android_switch_style(ui::AndroidSwitchStyle::Compact)` 切换为紧凑轨道。查看[开关与按钮](docs/controls.md)和[列表配置](docs/lists.md)。
+Android 的 Basic 行长按菜单按整行居中，行尾选择器仍靠右展开，独立原生 Select 默认居中。系统开关默认使用胶囊样式，可用 `.android_switch_style(ui::AndroidSwitchStyle::Compact)` 切换为紧凑轨道。轨道颜色跟随滑块位置变化。
+
+移动端 `system_slider` 默认按数值分档提供触感。`system_slider_with_haptics` 支持自定义档距和关闭反馈。将 `native_dialog()` 生成的选项传给 `ui::show_native_dialog(options).await` 可在 Android 使用圆角按压反馈与纵向操作菜单。查看[弹窗](docs/dialogs.md)、[开关与按钮](docs/controls.md)和[列表配置](docs/lists.md)。
 
 ### Select 色点和弹出方式
 
@@ -131,7 +133,7 @@ iOS 原生列表在编辑时使用 UIKit 系统多选。可从选择圈单指拖
 - `.picker(&["浅色", "深色"], "浅色")` 和 `.wheel(&["每天", "每周"], "每天")` 都通过 `ListAction::Choose` 通知宿主更新行的 `value`。iOS 原生列表和开启原生控件的 Basic 列表的 Wheel 与独立 `SelectMode::Wheel` 共用原生滚轮，确认才提交。iOS 16 起默认高度 264 pt，旧系统使用中档高度。非 iOS 列表回退单选菜单。
 - `.dropdown(&["立即同步", "查看同步记录"]).value("更多")` 用固定文案打开操作菜单，点击只发出 `ListAction::Dropdown`，不保存选择。Picker 和 Dropdown 均可点按整行。穷举匹配需补上新增的 ListKind 和 ListAction 分支。
 
-通过 `ListModel::color_presentation` 选择颜色行的弹出方式。默认 `ListColorPresentation::Auto` 在 iOS 原生表格使用 Sheet，在 Basic 列表使用浮窗。两种列表均可显式选择 `Sheet` 或 `Popover`。Gallery 在「选项 → 取色方式」中提供切换。Sheet 并排预览原色和新色，点「完成」才发送 `ListAction::Color`，取消或下拉关闭会放弃修改。浮窗即时回传颜色。使用完整结构体字面量的调用方需补上该字段或使用 `..Default::default()`。
+通过 `ListModel::color_presentation` 选择颜色行的弹出方式。默认 `ListColorPresentation::Auto` 在 iOS 和 Android 使用 Sheet，在桌面使用尾端对齐的浮窗。两种列表均可显式选择 `Sheet` 或 `Popover`。Gallery 在「选项 → 取色方式」中提供切换。Sheet 并排预览原色和新色，点「完成」才发送 `ListAction::Color`，取消或下拉关闭会放弃修改。浮窗即时回传颜色。使用完整结构体字面量的调用方需补上该字段或使用 `..Default::default()`。
 
 ```rust
 use nsh_components::ui::{ListColorPresentation, ListModel, ListRow, ListSection};

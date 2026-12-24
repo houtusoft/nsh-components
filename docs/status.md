@@ -1,5 +1,12 @@
 # 进度与验收
 
+## 2026-12-24 Android 原生交互与移动端取色、滑块
+
+- Android Basic 导航按返回位移清除背景。独立原生 Select 默认居中，行尾菜单保持尾端对齐。原生选择器与行菜单补齐水波纹遮罩。Switch 轨道随滑块位置变色。新增 `show_native_dialog`，普通弹窗使用圆角按压反馈，操作菜单纵向排列。
+- NativeList 取色默认移动端 Sheet，桌面和显式浮窗沿尾端展开。系统滑块按数值跨档提供触感，支持关闭和自定义档距。Android 保留 SeekBar。
+- Android API 35 模拟器录屏检查返回和开关拖动，截图检查菜单按住状态、弹窗按钮、ActionSheet 排列及操作 ID。Android 与 iPhone 17 Pro 模拟器（iOS 26.4.1）验证 Basic 取色 Sheet、浮窗右对齐、两种系统滑块和快捷更新。未验证实体设备触感、厂商系统差异和 iOS 15 运行时。
+- 默认测试 23 项，Gallery 测试 78 项。检查包括示例配置、格式、full、示例包、工作区与两端严格 Clippy、发布清单、Android arm64 和 iOS 模拟器 Debug 构建。
+
 ## 2026-12-24 Android Basic 列表与跨平台选择器
 
 - Android 导航行合并按压和导航选中背景，行菜单按整行居中，输入行标题支持长按。标题栏使用应用主题，Basic 行首图标使用主色。示例编辑操作与列表取色面板只在 iOS 使用系统按钮。

@@ -350,6 +350,24 @@ mod gallery_test {
     }
 
     #[test]
+    fn mobile_color_rows_default_to_a_confirmable_sheet() {
+        use nsh_core::platform::{Idiom, Os};
+        for os in [Os::Ios, Os::Android] {
+            let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<FeedbackRows>());
+            cfg.environment.os = os;
+            cfg.environment.idiom = Idiom::Phone;
+            cfg.viewport = nsh_core::Size::new(px(390.), px(850.));
+            let mut app = Headless::start(cfg).unwrap();
+            app.first_render().unwrap();
+            app.press("text:颜色").unwrap();
+            app.wait_for("text:完成").unwrap();
+            app.press("text:取消").unwrap();
+            app.wait_for_gone("text:完成", std::time::Duration::from_secs(2))
+                .unwrap();
+        }
+    }
+
+    #[test]
     fn basic_picker_rows_keep_feedback_while_opening() {
         use std::time::{Duration, SystemTime};
         for (target, popup) in [

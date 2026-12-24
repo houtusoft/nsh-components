@@ -7,6 +7,8 @@ use nsh_core::prelude::*;
 use std::collections::BTreeSet;
 use ui::ScrollTouchExt;
 
+#[cfg(target_os = "android")]
+mod android;
 mod basic;
 mod color;
 pub use color::ListColorPresentation;

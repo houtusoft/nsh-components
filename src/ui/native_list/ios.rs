@@ -246,7 +246,7 @@ pub(super) fn table(
                     .find(&id)
                     .map(|(_, r)| r.title.clone())
                     .unwrap_or_default();
-                (title, m.color_presentation.sheet(true))
+                (title, m.color_presentation.sheet(nsh_core::element::os()))
             });
             let close = move || picking_color.set(None);
             let panel = color::picker(model, id, title, sheet, close, send);
@@ -260,6 +260,7 @@ pub(super) fn table(
                 .top(px(y))
                 .child(
                     ui::popover()
+                        .align(nsh_core::overlay::Align::End)
                         .trigger(view().w(px(w)).h(px(h)))
                         .open(Some(true))
                         .on_open_change(move |event: &ui::PopoverEvent| {

@@ -468,7 +468,7 @@ fn row(
                     return row.into_element();
                 }
                 let open = signal(false);
-                let sheet = m.color_presentation.sheet(false);
+                let sheet = m.color_presentation.sheet(nsh_core::element::os());
                 let title = r.title.clone();
                 let panel = move || {
                     color::picker(
@@ -496,6 +496,7 @@ fn row(
                         .into_element()
                 } else {
                     ui::popover()
+                        .align(nsh_core::overlay::Align::End)
                         .trigger(trigger)
                         .on_open(move || play_tap(pulse))
                         .child(panel())
@@ -582,6 +583,8 @@ fn row(
             let pressed = signal(false);
             #[cfg(target_os = "android")]
             {
+                let anchor = element_ref();
+                let highlighted = android::highlight(anchor, selected);
                 let release = stored(None::<Spawned<()>>);
                 let clear = move || {
                     if let Some(timer) = release.replace(None) {
@@ -602,6 +605,7 @@ fn row(
                     .on_press_up(clear);
                 // 长按菜单会取消 press，NSH 不再分发 PressUp，仍可观察原始触摸序列结束。
                 return view()
+                    .element_ref(&anchor)
                     .on_touch(move |event: &nsh_core::TouchEvent| match event.phase {
                         nsh_core::TouchPhase::End => clear(),
                         nsh_core::TouchPhase::Cancel => pressed.set(false),
@@ -609,7 +613,7 @@ fn row(
                     })
                     .child(
                         button
-                            .bg(move || nav_background(selected.get() || pressed.get()))
+                            .bg(move || nav_background(highlighted.get() || pressed.get()))
                             .child(row),
                     )
                     .into_element();

@@ -197,6 +197,29 @@ pub(super) fn switch_control(
         })
 }
 
+/// 系统滑块的触感以数值分档。快速跨越多档只反馈一次。
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum SliderHaptics {
+    #[default]
+    Auto,
+    Off,
+    /// 自定义档距，非正数或非有限值使用自动档距。
+    Interval(f64),
+}
+
+#[cfg(any(test, target_os = "android", target_os = "ios"))]
+impl SliderHaptics {
+    fn crossed(self, previous: f64, next: f64, step: f64) -> bool {
+        let interval = match self {
+            Self::Off => return false,
+            Self::Interval(n) if n.is_finite() && n > 0. => n,
+            _ => step.max(1.),
+        };
+        let bucket = |v: f64| (v.clamp(0., 100.) / interval).floor();
+        bucket(previous) != bucket(next)
+    }
+}
+
 /// 移动端原生单值横向滑块（iOS `UISlider` / Android `SeekBar`，范围 0..=100，步长 0 表示连续）。
 /// 桌面端回退为 `nsh-longbridge` 的 `slider()`。
 pub fn system_slider(
@@ -206,8 +229,21 @@ pub fn system_slider(
     disabled: bool,
     change: impl Fn(f64) + 'static,
 ) -> impl IntoElement {
+    system_slider_with_haptics(label, value, step, disabled, SliderHaptics::Auto, change)
+}
+
+/// 指定移动端系统滑块的触感档距，桌面回退不额外震动。
+pub fn system_slider_with_haptics(
+    label: &'static str,
+    value: impl Fn() -> f64 + Copy + 'static,
+    step: f64,
+    disabled: bool,
+    feedback: SliderHaptics,
+    change: impl Fn(f64) + 'static,
+) -> impl IntoElement {
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {
+        let _ = feedback;
         nsh_longbridge::slider()
             .accessibility_label(label)
             .value(move || Some(nsh_longbridge::SliderValue::Single(value())))
@@ -218,7 +254,12 @@ pub fn system_slider(
     #[cfg(any(target_os = "ios", target_os = "android"))]
     {
         let revision = signal(0u32);
-        control("slider", label, disabled)
+        let slider = control("slider", label, disabled);
+        #[cfg(target_os = "android")]
+        let anchor = element_ref();
+        #[cfg(target_os = "android")]
+        let slider = slider.element_ref(&anchor);
+        slider
             .w_full()
             .h(px(44.))
             .prop("value", move || {
@@ -236,7 +277,14 @@ pub fn system_slider(
                         v
                     };
                     let next = next.clamp(0., 100.);
-                    if next != value() {
+                    let previous = value();
+                    if next != previous {
+                        if feedback.crossed(previous, next, step) {
+                            #[cfg(target_os = "ios")]
+                            haptic(Haptic::Selection);
+                            #[cfg(target_os = "android")]
+                            anchor.command("tick", nsh_core::JsonValue::Null);
+                        }
                         change(next)
                     }
                 }
@@ -299,4 +347,38 @@ pub fn system_button_with_size(
                 }
             })
     }
+}
+
+#[cfg(test)]
+#[test]
+fn slider_haptics_follow_value_buckets() {
+    use SliderHaptics::*;
+    assert!(!Auto.crossed(5.1, 5.9, 0.));
+    assert!(Auto.crossed(5.9, 6., 0.));
+    assert!(!Auto.crossed(15., 19., 5.));
+    assert!(Auto.crossed(55., 10., 5.));
+    assert!(!Off.crossed(0., 100., 0.));
+    assert!(!Interval(10.).crossed(12., 19., 1.));
+    assert!(Interval(10.).crossed(20., 19., 1.));
+    assert!(Interval(f64::NAN).crossed(4., 5., 5.));
+}
+
+#[cfg(any(test, target_os = "android"))]
+fn blend_track(primary: i32, progress: f32) -> i32 {
+    let mut result = 0;
+    for shift in [0, 8, 16, 24] {
+        let from = ((0x66808088 >> shift) & 255) as f32;
+        let to = ((primary >> shift) & 255) as f32;
+        result |= ((from + (to - from) * progress).round() as i32) << shift;
+    }
+    result
+}
+
+#[cfg(test)]
+#[test]
+fn switch_track_follows_thumb() {
+    let primary = 0xff2288eeu32 as i32;
+    assert_eq!(blend_track(primary, 0.), 0x66808088);
+    assert_eq!(blend_track(primary, 0.5), 0xb35184bbu32 as i32);
+    assert_eq!(blend_track(primary, 1.), primary);
 }

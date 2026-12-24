@@ -152,7 +152,7 @@ pub fn render() -> impl IntoElement {
         .child(
             section_desc(
                 "移动端系统原生滑块",
-                "保留连续拖动、步进、触感与外部快捷更新。",
+                "连续滑块每 1 格反馈，步进滑块每 10 格反馈。快捷设值不震动。",
             )
             .child(
                 ui::card_content()
@@ -168,11 +168,12 @@ pub fn render() -> impl IntoElement {
                         move |v| sys_continuous.set(v),
                     ))
                     .child(text(move || format!("原生步进值 {:.0}", sys_step.get())))
-                    .child(ui::system_slider(
+                    .child(ui::system_slider_with_haptics(
                         "原生步进滑块",
                         move || sys_step.get(),
                         5.,
                         false,
+                        ui::SliderHaptics::Interval(10.),
                         move |v| sys_step.set(v),
                     ))
                     .child(

@@ -20,19 +20,172 @@ use std::{
     },
 };
 
-fn track_colors<'a>(env: &mut JNIEnv<'a>, primary: i32) -> Result<JObject<'a>> {
-    let states = env.new_object_array(2, "[I", JObject::null())?;
-    let checked = env.new_int_array(1)?;
-    env.set_int_array_region(&checked, 0, &[16842912])?; // android.R.attr.state_checked
-    env.set_object_array_element(&states, 0, checked)?;
-    env.set_object_array_element(&states, 1, env.new_int_array(0)?)?;
-    let colors = env.new_int_array(2)?;
-    env.set_int_array_region(&colors, 0, &[primary, 0x66808088])?;
-    env.new_object(
-        "android/content/res/ColorStateList",
-        "([[I[I)V",
-        &[Object(&states), Object(&colors)],
-    )
+use super::blend_track;
+// Switch 在 draw 时给滑块设置实际边界，使用上一帧的位置兼顾手势拖动和系统回弹。
+// 仅在布局、触摸或受控值变化后采样，静止的列表不需要逐帧调用 JNI。
+struct Track {
+    frame: proxy::Proxy,
+    touch: proxy::Proxy,
+    state: Arc<std::sync::Mutex<Motion>>,
+}
+
+#[derive(Default)]
+struct Motion {
+    tint: Option<GlobalRef>,
+    primary: i32,
+    inset: i32,
+    last: Option<i32>,
+    remaining: u8,
+    deadline: Option<std::time::Instant>,
+    dragging: bool,
+}
+
+impl Motion {
+    fn sample(&mut self, env: &mut JNIEnv<'_>, view: &GlobalRef) -> Result<()> {
+        let Some(tint) = &self.tint else {
+            return Ok(());
+        };
+        let bounds = |env: &mut JNIEnv<'_>, method: &str| -> Result<(i32, i32)> {
+            let drawable = env
+                .call_method(view, method, "()Landroid/graphics/drawable/Drawable;", &[])?
+                .l()?;
+            let rect = env
+                .call_method(drawable, "getBounds", "()Landroid/graphics/Rect;", &[])?
+                .l()?;
+            Ok((
+                env.get_field(&rect, "left", "I")?.i()?,
+                env.get_field(&rect, "right", "I")?.i()?,
+            ))
+        };
+        let (left, right) = bounds(env, "getTrackDrawable")?;
+        let (x, end) = bounds(env, "getThumbDrawable")?;
+        let travel = right - left - 2 * self.inset - (end - x);
+        if travel <= 0 || end <= x {
+            return Ok(());
+        }
+        let mut fraction = ((x - left - self.inset) as f32 / travel as f32).clamp(0., 1.);
+        if env
+            .call_method(view, "getLayoutDirection", "()I", &[])?
+            .i()?
+            == 1
+        {
+            fraction = 1. - fraction;
+        }
+        let color = blend_track(self.primary, fraction);
+        if self.last != Some(color) {
+            env.call_method(tint, "setTint", "(I)V", &[Int(color)])?;
+            env.call_method(view, "invalidate", "()V", &[])?;
+            self.last = Some(color);
+        }
+        Ok(())
+    }
+}
+
+fn schedule(
+    env: &mut JNIEnv<'_>,
+    view: &GlobalRef,
+    frame: &JObject<'_>,
+    motion: &std::sync::Mutex<Motion>,
+) -> Result<()> {
+    let mut state = motion.lock().unwrap();
+    if state.remaining == 0 {
+        env.call_method(
+            view,
+            "postOnAnimation",
+            "(Ljava/lang/Runnable;)V",
+            &[Object(frame)],
+        )?;
+    }
+    state.remaining = 4;
+    state.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
+    Ok(())
+}
+
+impl Track {
+    fn new(env: &mut JNIEnv<'_>, view: &GlobalRef) -> Result<Self> {
+        let state = Arc::new(std::sync::Mutex::new(Motion::default()));
+        let motion = state.clone();
+        let target = view.clone();
+        let callback = Arc::new(std::sync::OnceLock::<GlobalRef>::new());
+        let runnable = callback.clone();
+        let frame = proxy::implement(env, &["java.lang.Runnable"], move |env, _, _| {
+            let mut s = motion.lock().unwrap();
+            let previous = s.last;
+            s.sample(env, &target)?;
+            s.remaining = if s.last != previous {
+                4
+            } else {
+                s.remaining.saturating_sub(1)
+            };
+            // 动画放慢或高刷新率时，前几帧可能还没有跨过一个像素。
+            // 手指停驻时等待下次触摸，松手后跟到目标端点。
+            if s.remaining == 0
+                && s.deadline
+                    .is_some_and(|end| std::time::Instant::now() < end)
+                && env.call_method(&target, "isShown", "()Z", &[])?.z()?
+                && !s.dragging
+            {
+                let checked = env.call_method(&target, "isChecked", "()Z", &[])?.z()?;
+                let goal = if checked { s.primary } else { 0x66808088 };
+                if s.last != Some(goal) {
+                    s.remaining = 4;
+                }
+            }
+            if s.remaining > 0
+                && let Some(frame) = runnable.get()
+            {
+                env.call_method(
+                    &target,
+                    "postOnAnimation",
+                    "(Ljava/lang/Runnable;)V",
+                    &[Object(frame)],
+                )?;
+            }
+            Ok(None)
+        })?;
+        let task = env.new_global_ref(frame.as_obj())?;
+        let _ = callback.set(task.clone());
+        let target = view.clone();
+        let motion = state.clone();
+        let pass = env
+            .get_static_field("java/lang/Boolean", "FALSE", "Ljava/lang/Boolean;")?
+            .l()?;
+        let pass = env.new_global_ref(pass)?;
+        let touch = proxy::implement(
+            env,
+            &[
+                "android.view.View$OnTouchListener",
+                "android.view.View$OnLayoutChangeListener",
+            ],
+            move |env, method, args| {
+                // Switch 短按松手后仍可能保持 pressed，只有真实的触摸序列才暂停追踪。
+                if method == "onTouch" {
+                    let event = env.get_object_array_element(args, 1)?;
+                    let action = env.call_method(event, "getActionMasked", "()I", &[])?.i()?;
+                    motion.lock().unwrap().dragging = !matches!(action, 1 | 3); // UP / CANCEL
+                }
+                schedule(env, &target, task.as_obj(), &motion)?;
+                Ok((method == "onTouch").then(|| pass.clone()))
+            },
+        )?;
+        env.call_method(
+            view,
+            "setOnTouchListener",
+            "(Landroid/view/View$OnTouchListener;)V",
+            &[Object(touch.as_obj())],
+        )?;
+        env.call_method(
+            view,
+            "addOnLayoutChangeListener",
+            "(Landroid/view/View$OnLayoutChangeListener;)V",
+            &[Object(touch.as_obj())],
+        )?;
+        Ok(Self {
+            frame,
+            touch,
+            state,
+        })
+    }
 }
 
 fn layer<'a>(
@@ -67,8 +220,8 @@ fn switch_style(
     view: &JObject<'_>,
     capsule: bool,
     primary: i32,
+    motion: &mut Motion,
 ) -> Result<()> {
-    // 两种外观均使用真正的 Switch。颜色由 checked 状态驱动，保留系统滑动与回弹动画。
     let scale = density(env, view)?;
     let dp = |n: f32| (n * scale).round() as i32;
     let thumb = rounded(env, if capsule { -1 } else { primary }, 14. * scale)?;
@@ -77,7 +230,12 @@ fn switch_style(
     // Switch 会从轨道尺寸中减去滑块的 opticalInsets，直接包 InsetDrawable
     // 会把胶囊也缩小。只在图层内部留白，轨道的左右 padding 限定滑块行程。
     let thumb = layer(env, &thumb, dp(if capsule { 3. } else { 5. }), 0)?;
-    let track = rounded(env, primary, 15. * scale)?;
+    let checked = env.call_method(view, "isChecked", "()Z", &[])?.z()?;
+    let initial = if checked { primary } else { 0x66808088 };
+    let track = rounded(env, -1, 15. * scale)?;
+    motion.primary = primary;
+    motion.last = Some(initial);
+    motion.inset = if capsule { dp(3.) } else { 0 };
     let width = dp(if capsule { 52. } else { 40. });
     env.call_method(
         &track,
@@ -113,17 +271,28 @@ fn switch_style(
         "(Landroid/graphics/drawable/Drawable;)V",
         &[Object(&track)],
     )?;
-    let track_tint = track_colors(env, primary)?;
+
     env.call_method(
         view,
         "setTrackTintList",
         "(Landroid/content/res/ColorStateList;)V",
-        &[Object(&track_tint)],
+        &[Object(&JObject::null())],
     )?;
+    let installed = env
+        .call_method(
+            view,
+            "getTrackDrawable",
+            "()Landroid/graphics/drawable/Drawable;",
+            &[],
+        )?
+        .l()?;
+    env.call_method(&installed, "setTint", "(I)V", &[Int(initial)])?;
+    motion.tint = Some(env.new_global_ref(installed)?);
     Ok(())
 }
 
 struct Control {
+    track: Option<Track>,
     view: GlobalRef,
     writing: Arc<AtomicBool>,
     _listener: proxy::Proxy,
@@ -162,13 +331,29 @@ impl Control {
         if kind == "button" {
             env.call_method(&view, "setAllCaps", "(Z)V", &[JValue::Bool(0)])?;
         }
+        let track = (kind == "switch")
+            .then(|| Track::new(env, &view))
+            .transpose()?;
         let writing = Arc::new(AtomicBool::new(false));
         let updating = writing.clone();
+        let switch = if let Some(t) = &track {
+            Some((
+                view.clone(),
+                t.state.clone(),
+                env.new_global_ref(t.frame.as_obj())?,
+            ))
+        } else {
+            None
+        };
         let listener = proxy::implement(env, &[interface], move |env, method, args| {
             match method {
                 "onClick" => ctx.emit("press", JsonValue::Null),
                 "onCheckedChanged" => {
                     if !updating.load(Ordering::Relaxed) {
+                        // 键盘和无障碍操作没有触摸序列，也要启动轨道更新。
+                        if let Some((view, state, frame)) = &switch {
+                            schedule(env, view, frame.as_obj(), state)?;
+                        }
                         let checked = env.get_object_array_element(args, 1)?;
                         ctx.emit(
                             "change",
@@ -200,6 +385,7 @@ impl Control {
             &[JValue::Object(listener.as_obj())],
         )?;
         Ok(Self {
+            track,
             view,
             writing,
             _listener: listener,
@@ -251,6 +437,9 @@ impl Control {
                 )?;
             }
             "value" if self.kind == "switch" => {
+                if env.call_method(obj, "isChecked", "()Z", &[])?.z()? == (v[0] == true) {
+                    return Ok(());
+                }
                 // CompoundButton.setChecked 同步通知监听器，写回期间屏蔽这次通知。
                 self.writing.store(true, Ordering::Relaxed);
                 let result = env.call_method(
@@ -261,6 +450,9 @@ impl Control {
                 );
                 self.writing.store(false, Ordering::Relaxed);
                 result?;
+                if let Some(track) = &self.track {
+                    schedule(env, obj, track.frame.as_obj(), &track.state)?;
+                }
             }
             "capsule" | "color" if self.kind == "switch" => {
                 if name == "color" {
@@ -269,8 +461,15 @@ impl Control {
                 } else {
                     self.capsule = v == true;
                 }
-                if let Some(color) = self.primary {
-                    switch_style(env, obj, self.capsule, color)?;
+                if let (Some(color), Some(track)) = (self.primary, &self.track) {
+                    switch_style(
+                        env,
+                        obj,
+                        self.capsule,
+                        color,
+                        &mut track.state.lock().unwrap(),
+                    )?;
+                    schedule(env, obj, track.frame.as_obj(), &track.state)?;
                 }
             }
             "color" => {
@@ -308,6 +507,44 @@ impl Control {
     }
 }
 impl NativeComponent for Control {
+    fn command(&mut self, env: &mut JNIEnv<'_>, name: &str, _: &JsonValue) {
+        if self.kind == "slider" && name == "tick" {
+            // Android 14 起提供连续分档专用的轻触反馈，旧版与 NSH Selection 一致。
+            let mut tick = || -> Result<()> {
+                let sdk = env
+                    .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")?
+                    .i()?;
+                let kind = if sdk >= 34 { 27 } else { 4 }; // SEGMENT_FREQUENT_TICK / CLOCK_TICK
+                env.call_method(&self.view, "performHapticFeedback", "(I)Z", &[Int(kind)])?;
+                Ok(())
+            };
+            if tick().is_err() {
+                let _ = env.exception_clear();
+            }
+        }
+    }
+    fn destroy(&mut self, env: &mut JNIEnv<'_>) {
+        if let Some(track) = &self.track {
+            let _ = env.call_method(
+                &self.view,
+                "setOnTouchListener",
+                "(Landroid/view/View$OnTouchListener;)V",
+                &[Object(&JObject::null())],
+            );
+            let _ = env.call_method(
+                &self.view,
+                "removeOnLayoutChangeListener",
+                "(Landroid/view/View$OnLayoutChangeListener;)V",
+                &[Object(track.touch.as_obj())],
+            );
+            let _ = env.call_method(
+                &self.view,
+                "removeCallbacks",
+                "(Ljava/lang/Runnable;)Z",
+                &[Object(track.frame.as_obj())],
+            );
+        }
+    }
     fn view(&self) -> &GlobalRef {
         &self.view
     }

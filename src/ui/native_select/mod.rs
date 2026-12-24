@@ -193,7 +193,7 @@ impl NativeSelect {
         self
     }
 
-    /// 下拉菜单的水平对齐方式。原生默认贴尾端，Basic 沿用 NSH 的起始对齐。
+    /// 下拉菜单的水平对齐方式。Android 独立原生菜单默认居中，列表配件和桌面默认贴尾端。
     pub fn dropdown_align(mut self, align: Align) -> Self {
         self.dropdown_align = Some(align);
         self
@@ -312,8 +312,13 @@ impl NativeSelect {
         if mode == SelectMode::Basic {
             let item_data = data.clone();
             let value_data = data.clone();
-            let mut select =
-                nsh_longbridge::select().align(data.dropdown_align.unwrap_or(Align::Start));
+            let mut select = nsh_longbridge::select().align(data.dropdown_align.unwrap_or(
+                if cfg!(any(target_os = "android", target_os = "ios")) {
+                    Align::Start
+                } else {
+                    Align::End
+                },
+            ));
             if !data.swatches.is_empty() {
                 select = select
                     .render_item(move |e| item_data.entry(e))
@@ -397,6 +402,13 @@ impl NativeSelect {
             let on_tap = row.as_mut().and_then(|r| r.on_tap.take());
             let row_open = row.as_ref().map(|r| r.open);
             let label = row.as_ref().map(|r| r.label.clone());
+            let align = snapshot.dropdown_align.unwrap_or(
+                if cfg!(target_os = "android") && row.is_none() {
+                    Align::Center
+                } else {
+                    Align::End
+                },
+            );
             let header = row.as_ref().is_some_and(|r| r.header);
             let items: Vec<_> = snapshot
                 .items
@@ -429,7 +441,7 @@ impl NativeSelect {
                         "mode": format!("{mode:?}"),
                         "disabled": disabled,
                         "system": system,
-                        "align": match snapshot.dropdown_align.unwrap_or(Align::End) {
+                        "align": match align {
                             Align::Start => "start", Align::Center => "center", Align::End => "end",
                         },
                         "edgeOffset": snapshot.dropdown_edge_offset.map(|p| p.0),

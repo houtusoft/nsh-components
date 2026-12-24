@@ -33,7 +33,9 @@ Android 的行菜单按整行宽度居中，即使触摸的是「别名」或「
 
 `ListRow::new("accent", "主题色").picker(&["海洋", "森林"], "海洋").swatch("海洋", 0x2563eb).swatch("森林", 0x059669)` 在选项和当前值旁显示色点。Wheel 也支持色点。Android 系统开关行可用 `.android_switch_style(ui::AndroidSwitchStyle::Compact)` 选择紧凑外观。直接构造完整 `ListRow` 时需补上 `swatches` 和 `android_switch_style`，两者均可用 `Default::default()`。
 
-iOS 的 Basic 系统菜单使用整行作为长按预览，标题、输入值和尾部配件一起抬起。输入行使用 NSH 的平台输入框。显式配置行菜单后，长按左侧标题或说明打开行菜单，右侧输入区保留系统文本编辑手势。取色由 `ListModel::color_presentation` 独立控制。此选项不改变 UIKit 列表。
+iOS 的 Basic 系统菜单使用整行作为长按预览，标题、输入值和尾部配件一起抬起。输入行使用 NSH 的平台输入框。显式配置行菜单后，长按左侧标题或说明打开行菜单，右侧输入区保留系统文本编辑手势。
+
+`ListModel::color_presentation` 同时控制 UIKit 和 Basic 列表。`ListColorPresentation::Auto` 在 Android 与 iOS 默认用 Sheet，在桌面用浮窗。显式选择 `Sheet` 或 `Popover` 可覆盖默认值。浮窗靠触发器尾端对齐，空间不足时自动避让。Sheet 点完成才提交，浮窗即时回传。
 
 Picker、Dropdown 和 Wheel 行可轻点整行，也可长按右侧的值或箭头展开。配置了行菜单时，长按正文打开行菜单。分组标题右侧的选择器同样支持轻点和长按。下拉菜单展开时，当前行内容变为 60% 不透明度，取消、选值或关闭后恢复。iOS 26 由系统隐藏和恢复右侧按钮。Basic 在 iOS 15 到 17.3 轻点正文时使用选择面板，直接操作按钮仍使用系统菜单。
 
@@ -101,7 +103,7 @@ Picker 和 Dropdown 轻点整行打开选项，分别发送 `Choose` 和 `Dropdo
 
 Basic 在普通模式下确认轻点后，行背景保持高亮 65 毫秒，再用 160 毫秒淡出。适用于普通操作行（含对勾）、开关行、Wheel 和取色行（浮窗与 Sheet）。只更新普通行的 `checked` 时保留行实例和动画。连续轻点会重新计时，滚动取消、长按行菜单和直接拨动开关不会触发这段动画。该反馈独立于 `delays_content_touches`。
 
-收到 Open 时由宿主决定是否推入详情页，接受时设置 opened 为行 ID，拒绝时保持 None。示例在 nav_stack 中条件挂载带 key 的 nav_page，并在 on_dismiss 和自定义返回按钮中清空 opened。Basic 版根据 opened 绑定行背景与无障碍选中状态。Android 将按压和 opened 合并为同一背景，松手后再保留按压态 40 毫秒，避免等待宿主更新时高亮中断。iOS 上，系统确认返回且详情页剩余可见宽度不超过 20% 时，Basic 提前隐藏高亮。手指仍按住时保留高亮，无法读取转场时随 opened 清空。返回时清空 opened，取消返回时保持原值。重排分组或行不会将高亮转移到其他 ID。UIKit 子控制器通过自身响应链寻找所属页面，跟随返回转场取消选中，侧滑中止时按原 ID 恢复。卸载先断开事件桥再脱离父控制器。
+收到 Open 时由宿主决定是否推入详情页，接受时设置 opened 为行 ID，拒绝时保持 None。示例在 nav_stack 中条件挂载带 key 的 nav_page，并在 on_dismiss 和自定义返回按钮中清空 opened。Basic 版根据 opened 绑定行背景与无障碍选中状态。Android 将按压和 opened 合并为同一背景，松手后再保留按压态 40 毫秒，避免等待宿主更新时高亮中断。Android 收到返回通知后立即清空模型选中态，背景按 NSH 0.11 下层页面的水平位移保留到滑动约 80%，无动画时直接清除。iOS 上，系统确认返回且详情页剩余可见宽度不超过 20% 时，Basic 提前隐藏高亮。手指仍按住时保留高亮，无法读取转场时随 opened 清空。返回时清空 opened，取消返回时保持原值。重排分组或行不会将高亮转移到其他 ID。UIKit 子控制器通过自身响应链寻找所属页面，跟随返回转场取消选中，侧滑中止时按原 ID 恢复。卸载先断开事件桥再脱离父控制器。
 
 ## 验证
 
