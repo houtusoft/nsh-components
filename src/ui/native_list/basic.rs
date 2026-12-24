@@ -422,7 +422,6 @@ fn row(
                         .label(r.title.clone())
                         .disabled(disabled)
                         .readonly(disabled)
-                        .on_focus(move || feedback.tick())
                         .value(move || {
                             model.with(|m| {
                                 m.find(&key)

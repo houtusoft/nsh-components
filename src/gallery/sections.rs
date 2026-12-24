@@ -3,7 +3,7 @@
 use super::{catalog, detail_scroll, is_fill_page, page_bg, pages};
 use crate::{
     theme::{self, theme},
-    ui::{self, ListAction, ListModel, ListRow, ListSection},
+    ui::{ListAction, ListModel, ListRow, ListSection},
 };
 use nsh_core::{
     element::{idiom, os_version, platform_name, set_color_scheme},
@@ -178,7 +178,7 @@ pub(super) fn theme_page(
     view()
         .flex_1()
         .bg(page_bg)
-        .child(ui::native_list(model, false, on_action))
+        .child(super::navigation_list(model, on_action))
 }
 
 fn build_theme_model(accent: &str, custom_hex: u32, radius: &str, scheme: &str) -> ListModel {
@@ -293,7 +293,7 @@ pub(super) fn about_page() -> impl IntoElement {
     view()
         .flex_1()
         .bg(page_bg)
-        .child(ui::native_list(model, false, |_, _| {}))
+        .child(super::navigation_list(model, |_, _| {}))
 }
 
 /// 组件总览页面（对标 `rn-ui-kit` 的 UiComponentsDebugPage）：

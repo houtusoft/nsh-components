@@ -12,6 +12,8 @@
 
 `nsh-longbridge` 暂用[仓库内的兼容副本](../vendor/nsh-longbridge/README.md)，确保应用和组件共享同一套 `nsh-core` 类型。通过路径或 Git 引用时需保留整个仓库。单独打包主库不会包含路径依赖，发布到 crates.io 前需换回支持 0.11 的已发布版本。
 
+本地 `vendor/nsh-longbridge` 在 Git 忽略列表中。当前工作区已应用 [Dialog 与 Tabs 交互补丁](../patches/nsh-longbridge-interactions.patch)。从原始 `e5a0b3e` 重新建立兼容副本时，在仓库根执行一次 `patch -d vendor/nsh-longbridge -p1 < patches/nsh-longbridge-interactions.patch`。更新上游时复核 `dialog-from-press` 默认值、标签文字颜色和选中指示器的连续移动。
+
 ## Gallery 示例应用
 
 已安装 nsh-build 时可以跳过第一条。

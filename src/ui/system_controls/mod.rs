@@ -104,18 +104,44 @@ pub enum AndroidSwitchStyle {
     Compact,
 }
 
-/// 共享开关，移动端默认在用户切换时提供一次系统触感。
-pub fn switch() -> nsh_longbridge::SwitchElement {
-    switch_with_haptics(true)
+// 与 Switch 一样只监听变更请求，受控值回写、初始化和禁用状态均不触发。
+macro_rules! selection_control {
+    ($builder:ident, $configured:ident, $element:ident, $value:ty) => {
+        /// 移动端在用户更改选择时提供一次系统触感。
+        pub fn $builder() -> nsh_longbridge::$element {
+            $configured(true)
+        }
+
+        /// 选择是否在移动端更改选择时提供触感。
+        pub fn $configured(enabled: bool) -> nsh_longbridge::$element {
+            let control = nsh_longbridge::$builder();
+            if enabled && cfg!(any(target_os = "ios", target_os = "android")) {
+                control.on_change(|_: &$value| haptic(Haptic::Selection))
+            } else {
+                control
+            }
+        }
+    };
 }
 
-/// 保留原开关 Builder，额外控制触感，不影响业务的 on_change 回调。
-pub fn switch_with_haptics(enabled: bool) -> nsh_longbridge::SwitchElement {
-    let control = nsh_longbridge::switch();
+selection_control!(checkbox, checkbox_with_haptics, CheckboxElement, bool);
+selection_control!(
+    radio_group,
+    radio_group_with_haptics,
+    RadioGroupElement,
+    SharedString
+);
+selection_control!(toggle, toggle_with_haptics, ToggleElement, bool);
+selection_control!(tabs, tabs_with_haptics, TabsElement, SharedString);
+selection_control!(switch, switch_with_haptics, SwitchElement, bool);
+
+/// 普通按钮默认无触感。调用此入口可在确认点击时提供一次系统触感。
+pub fn button_with_haptics(enabled: bool) -> nsh_longbridge::ButtonElement {
+    let button = nsh_longbridge::button();
     if enabled && cfg!(any(target_os = "ios", target_os = "android")) {
-        control.on_change(|_: &bool| haptic(Haptic::Selection))
+        button.on_press(|_: &_| haptic(Haptic::Selection))
     } else {
-        control
+        button
     }
 }
 

@@ -145,7 +145,6 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
 - (void)textFieldDidEndEditing:(UITextField *)field { if (self.focusedInput == field) [self focusInput:nil]; }
 - (void)textViewDidEndEditing:(UITextView *)view { if (self.focusedInput == view) [self focusInput:nil]; }
 - (void)focusInput:(UIView *)input {
-    if (input && input != self.focusedInput) [self send:input.accessibilityIdentifier kind:@"activate" value:@YES];
     self.focusedInput = input;
     [self updateKeyboardAvoidance:YES];
 }

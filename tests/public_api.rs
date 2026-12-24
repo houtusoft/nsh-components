@@ -3,6 +3,11 @@ use nsh_components::{base, longbridge, theme, ui};
 #[test]
 fn public_types_match_upstream() {
     let _: fn() -> longbridge::ButtonElement = ui::button;
+    let _: fn(bool) -> longbridge::ButtonElement = ui::button_with_haptics;
+    let _: fn(bool) -> longbridge::CheckboxElement = ui::checkbox_with_haptics;
+    let _: fn(bool) -> longbridge::RadioGroupElement = ui::radio_group_with_haptics;
+    let _: fn(bool) -> longbridge::ToggleElement = ui::toggle_with_haptics;
+    let _: fn(bool) -> longbridge::TabsElement = ui::tabs_with_haptics;
     let _: fn() -> longbridge::DialogElement = ui::dialog;
     let _: fn() -> longbridge::SheetElement = ui::sheet;
     let _: fn() -> longbridge::AvatarElement = ui::avatar;

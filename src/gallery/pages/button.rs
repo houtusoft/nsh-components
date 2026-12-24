@@ -25,6 +25,13 @@ pub fn render() -> impl IntoElement {
         );
     }
 
+    variants = variants.child(
+        ui::button_with_haptics(true)
+            .variant(ButtonVariant::Outline)
+            .on_press(move |_: &_| increment())
+            .child("点击震动"),
+    );
+
     let mut sizes = row();
     for (label, size) in [
         ("极小 XS", Size::Xs),

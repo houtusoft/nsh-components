@@ -57,8 +57,12 @@ pub fn render() -> impl IntoElement {
             section("不确定进度（Indeterminate）").child(
                 ui::card_content()
                     .gap_3()
-                    .child(note("未传 value 时自动播放循环加载动画。"))
-                    .child(ui::progress().accessibility_label("加载中")),
+                    .child(note("总进度未知时循环播放，开启减少动态效果时静止。"))
+                    .child(
+                        ui::progress()
+                            .indeterminate(true)
+                            .accessibility_label("加载中"),
+                    ),
             ),
         )
 }

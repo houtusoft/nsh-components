@@ -432,6 +432,7 @@ type RefreshTask = std::pin::Pin<Box<dyn Future<Output = ()>>>;
 /// 控件与滚动行为。默认沿用系统触摸延迟，不启用下拉刷新。
 #[derive(Default)]
 pub struct NativeListOptions {
+    navigation_inset: bool,
     feedback: RowFeedback,
     native_controls: Option<Reactive<bool>>,
     separator_left: Option<Reactive<Points>>,
@@ -440,7 +441,23 @@ pub struct NativeListOptions {
     refresh: Option<Box<dyn Fn() -> RefreshTask>>,
 }
 
+// 仅在透明导航栏下的 Android 页面使用，避免在带工具栏的列表里重复避让。
+#[component]
+fn NavigationInset(cx: Scope<NoEvent>) -> impl IntoElement {
+    view().flex_shrink_0().h(move || {
+        let top = cx.insets().top;
+        // Android 首次回报覆盖范围前，先预留标准工具栏，避免首行短暂落在栏下。
+        if top == px(0.) { px(56.) } else { top }
+    })
+}
+
 impl NativeListOptions {
+    #[cfg(feature = "gallery")]
+    pub(crate) fn navigation_inset(mut self) -> Self {
+        self.navigation_inset = nsh_core::element::os() == nsh_core::platform::Os::Android;
+        self
+    }
+
     #[cfg(feature = "gallery")]
     pub(crate) fn demo_feedback(mut self, enabled: Signal<bool>) -> Self {
         self.feedback = RowFeedback(Some(enabled));
@@ -501,6 +518,7 @@ pub fn native_list_with_options(
     #[cfg(not(target_os = "ios"))]
     let _ = basic;
     let NativeListOptions {
+        navigation_inset: inset,
         feedback,
         native_controls,
         separator_left,
@@ -545,7 +563,9 @@ pub fn native_list_with_options(
         return ios::table(model, send, delays, refreshing, on_refresh, feedback);
     }
     let make_list = move || {
-        let mut list = scroll().flex_1();
+        let mut list = scroll()
+            .flex_1()
+            .when(inset, |v| v.child(navigation_inset()));
         if let Some(delays) = &delays {
             list = list.delays_content_touches(delays.clone());
         }

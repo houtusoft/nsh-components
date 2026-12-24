@@ -126,11 +126,11 @@ mod gallery_tests {
             cfg.viewport = Size::new(px(520.), px(1200.));
             let mut app = Headless::start(cfg).unwrap();
             app.first_render().unwrap();
-            app.wait_for("通用 Sheet 自动回退").unwrap();
-            app.press("打开 NativeSheet").unwrap();
-            app.wait_for("原生 PageSheet 内容").unwrap();
+            app.wait_for("多档调节").unwrap();
+            app.press("打开多档 Sheet").unwrap();
+            app.wait_for("当前高度 40%").unwrap();
             app.press("关闭").unwrap();
-            app.wait_for_gone("原生 PageSheet 内容", std::time::Duration::from_secs(2))
+            app.wait_for_gone("当前高度 40%", std::time::Duration::from_secs(2))
                 .unwrap();
         }
 
@@ -141,12 +141,58 @@ mod gallery_tests {
         cfg.viewport = Size::new(px(420.), px(1200.));
         let mut ios = Headless::start(cfg).unwrap();
         ios.first_render().unwrap();
-        ios.wait_for("iOS 原生 Sheet").unwrap();
-        ios.press("打开 NativeSheet").unwrap();
-        ios.wait_for("原生 PageSheet 内容").unwrap();
+        ios.wait_for("多档调节").unwrap();
+        ios.press("打开多档 Sheet").unwrap();
+        ios.wait_for("当前高度 40%").unwrap();
         ios.press("关闭").unwrap();
-        ios.wait_for_gone("原生 PageSheet 内容", std::time::Duration::from_secs(2))
+        ios.wait_for_gone("当前高度 40%", std::time::Duration::from_secs(2))
             .unwrap();
+    }
+
+    #[test]
+    fn dialog_origin_defaults_to_center_and_accepts_scope_override() {
+        use nsh_components::{longbridge::components::dialog::DIALOG_FROM_PRESS, theme};
+        #[component]
+        fn DialogOrigin() -> impl IntoElement {
+            let base = theme::longbridge_theme();
+            let custom =
+                theme::provide_theme_scope(theme::ScopeTokens::new().set("dialog-from-press", 1.0));
+            text(move || {
+                format!(
+                    "默认 {} 局部 {}",
+                    base.number(DIALOG_FROM_PRESS),
+                    custom.number(DIALOG_FROM_PRESS)
+                )
+            })
+        }
+        let app = mount::<DialogOrigin>();
+        assert!(app.screen().shows("默认 0 局部 1"));
+    }
+
+    #[test]
+    fn android_sheet_percentage_and_nested_back() {
+        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<NativeSheets>());
+        cfg.environment.os = Os::Android;
+        cfg.environment.idiom = Idiom::Phone;
+        cfg.viewport = Size::new(px(520.), px(1200.));
+        let mut app = Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        app.press("65%").unwrap();
+        app.press("打开百分比 Sheet").unwrap();
+        app.wait_for("当前高度 65%").unwrap();
+        app.press("调节面板高度").unwrap();
+        app.wait_for("当前高度 90%").unwrap();
+        app.back().unwrap();
+        let timeout = std::time::Duration::from_secs(2);
+        app.wait_for_gone("当前高度 90%", timeout).unwrap();
+        app.press("打开嵌套 Sheet").unwrap();
+        app.press("打开第二层").unwrap();
+        app.wait_for("第二层 FormSheet").unwrap();
+        app.back().unwrap();
+        app.wait_for_gone("第二层 FormSheet", timeout).unwrap();
+        app.wait_for("第一层 Sheet").unwrap();
+        app.back().unwrap();
+        app.wait_for_gone("第一层 Sheet", timeout).unwrap();
     }
 
     #[test]
@@ -157,7 +203,7 @@ mod gallery_tests {
         cfg.viewport = Size::new(px(520.), px(1200.));
         let mut app = Headless::start(cfg).unwrap();
         app.first_render().unwrap();
-        app.press("打开带导航栈的 NativeSheet").unwrap();
+        app.press("打开 Stack Sheet").unwrap();
         app.press("进入二级详情页").unwrap();
         app.wait_for("Sheet 内二级页").unwrap();
         app.back().unwrap();

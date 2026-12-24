@@ -67,3 +67,19 @@ fn interactions() {
         assert!(app.screen().shows("滚动条目 #01"));
     }
 }
+
+#[test]
+fn tabs_switch_in_both_directions_on_mobile() {
+    for os in [Os::Android, Os::Ios] {
+        let mut app = start::<TabsDemo>(os);
+        for (label, content) in [
+            ("设置", "管理项目偏好与成员权限。"),
+            ("设置", "管理项目偏好与成员权限。"),
+            ("概览", "项目整体状态与最近活动。"),
+            ("动态", "团队的最新操作记录会显示在这里。"),
+        ] {
+            app.press(&format!("text:{label} >> nth=0")).unwrap();
+            app.wait_for(content).unwrap();
+        }
+    }
+}

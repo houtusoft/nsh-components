@@ -63,7 +63,7 @@ pub struct NativeSheetProps {
     /// iOS 模态形态：`false` 为 `PageSheet`（默认），`true` 为 `FormSheet`（iPad 居中表单）。
     #[prop(default)]
     pub form: Prop<bool>,
-    /// 停靠高度档位（iOS 透传给 `UISheetPresentationController`；其他平台按目标档位映射通用 `Sheet` 高度）。
+    /// 可拖动切换的停靠高度档位。未指定初始档位时从最小档开始。
     #[prop(default)]
     pub detents: Prop<Vec<SheetDetent>>,
     /// 当前受控停靠档位（可选）。
@@ -78,6 +78,9 @@ pub struct NativeSheetProps {
     /// 非 iOS 回退通用 `Sheet` 时是否允许下滑手势关闭（默认 `true`）。
     #[prop(default = true)]
     pub close_on_swipe: Prop<bool>,
+    /// 通用 Sheet 由滚动内容自行处理底部安全区，让视口延伸至屏幕底部。
+    #[prop(default)]
+    pub edge_to_edge: Prop<bool>,
     /// 无障碍名称。
     pub accessibility_label: Prop<Option<SharedString>>,
     /// 面板内容。
@@ -92,49 +95,8 @@ pub enum NativeSheetEvent {
     OpenChange(bool),
     /// 用户取消关闭。
     Cancel,
-    /// iOS 停靠档位变化。
+    /// 用户拖动或操作抓手切换了停靠档位。
     DetentChange(SheetDetent),
-}
-
-fn target_fallback_detent(
-    detents: &[SheetDetent],
-    detent: Option<SheetDetent>,
-    default_detent: Option<SheetDetent>,
-) -> Option<SheetDetent> {
-    if detent.is_some() {
-        return detent;
-    }
-    if default_detent.is_some() {
-        return default_detent;
-    }
-    detents.iter().copied().max_by(|a, b| {
-        let rank = |d: SheetDetent| match d {
-            SheetDetent::Large => 1.0_f32,
-            SheetDetent::Medium => 0.55_f32,
-            SheetDetent::Fraction(f) => f.0.clamp(0.0, 1.0),
-            SheetDetent::Height(h) => (h.0 / 900.0).clamp(0.0, 1.0),
-        };
-        rank(*a)
-            .partial_cmp(&rank(*b))
-            .unwrap_or(std::cmp::Ordering::Equal)
-    })
-}
-
-fn apply_fallback_sheet_style(
-    s: StyleRefinement,
-    detents: &[SheetDetent],
-    detent: Option<SheetDetent>,
-    default_detent: Option<SheetDetent>,
-) -> StyleRefinement {
-    let available = (window().height - safe_area().top).max(px(280.));
-    let base = s.gap_0().overflow_hidden();
-    match target_fallback_detent(detents, detent, default_detent) {
-        Some(SheetDetent::Medium) => base.h(available * 0.55),
-        Some(SheetDetent::Large) => base.h(available * 0.90),
-        Some(SheetDetent::Fraction(f)) => base.h(available * f.0.clamp(0.2, 0.96)),
-        Some(SheetDetent::Height(h)) => base.h(h.min(available)),
-        None => base.max_h(available * 0.85),
-    }
 }
 
 // 共用 Base 的手势位移和退出时间线，松手后从当前偏移继续退出。
@@ -174,7 +136,7 @@ pub(super) fn handle() -> View {
 
 /// 跨平台原生底部表单组件：
 /// - **iOS**：使用系统原生 `UISheetPresentationController`（`PageSheet` / `FormSheet`），支持 `detents`、系统抓手、手势缩放与内部 `nav_stack`。
-/// - **Android / 桌面端 / Web**：自动回退为通用的 `nsh_base::Sheet`（底部弹出、背景遮罩、抓手与下滑关闭，并按 `detents` 映射面板高度）。
+/// - **Android / 桌面端 / Web**：自动回退为通用的 `nsh_base::Sheet`（底部弹出、背景遮罩、抓手与下滑关闭，支持拖动切换 `detents`）。
 #[component]
 pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl IntoElement {
     let open = props.open;
@@ -231,6 +193,17 @@ pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl
         bottom_sheet()
             .open(move || Some(open.get()))
             .close_on_swipe(move || close_on_swipe.get())
+            .detents(move || detents.get())
+            .detent(move || detent.get())
+            .default_detent(move || default_detent.get())
+            .on_detent_change(move |next: &SheetDetent| {
+                cx.emit(NativeSheetEvent::DetentChange(*next));
+            })
+            .grabber(move || {
+                grabber.get() && (close_on_swipe.get() || detents.with(|d| d.len() > 1))
+            })
+            .grabber_content(handle())
+            .grabber_accessibility_label("调节面板高度")
             .accessibility_label(move || accessibility_label.get())
             .on_open_change(move |e: &nsh_base::SheetEvent| {
                 if let nsh_base::SheetEvent::OpenChange(next, reason) = *e {
@@ -253,14 +226,18 @@ pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl
                 }
             })
             .popup_style(move |s| {
-                apply_fallback_sheet_style(
-                    panel_style(s),
-                    &detents.get(),
-                    detent.get(),
-                    default_detent.get(),
-                )
+                let s = panel_style(s).gap_0();
+                let s = if props.edge_to_edge.get() {
+                    s.pb_0()
+                } else {
+                    s
+                };
+                if detents.with(Vec::is_empty) {
+                    s.max_h((window().height - safe_area().top) * 0.85)
+                } else {
+                    s
+                }
             })
-            .child(when(move || grabber.get() && close_on_swipe.get(), handle))
             .child(children)
             .into_element()
     }

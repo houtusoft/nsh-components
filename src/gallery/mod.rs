@@ -272,9 +272,24 @@ pub(super) fn desktop_nav_header(
     bar
 }
 
-// 透明导航栏会让内容从屏幕顶部开始布局，Android 的 Basic 列表需要系统栏正常占位。
+// 滚动视口从屏幕顶部开始，内容通过各自的 inset 避让标题栏。
 fn transparent_header() -> bool {
-    nsh_core::element::os() == nsh_core::platform::Os::Ios
+    matches!(
+        nsh_core::element::os(),
+        nsh_core::platform::Os::Ios | nsh_core::platform::Os::Android
+    )
+}
+
+fn navigation_list(
+    model: Signal<ListModel>,
+    on: impl Fn(&str, ListAction) + Copy + 'static,
+) -> AnyElement {
+    ui::native_list_with_options(
+        model,
+        false,
+        ui::NativeListOptions::default().navigation_inset(),
+        on,
+    )
 }
 
 // 同一目录下的列表与详情必须同属一个导航栈，避免在 iOS 叠加两套系统导航栏。
@@ -343,11 +358,12 @@ fn component_examples_stack(
                     .into_element()
             }),
         ))
-        .child(view().flex_1().bg(page_bg).child(ui::native_list(
-            catalog_model,
-            false,
-            on_catalog_action,
-        )));
+        .child(
+            view()
+                .flex_1()
+                .bg(page_bg)
+                .child(navigation_list(catalog_model, on_catalog_action)),
+        );
 
     if let Some(close) = on_close_sheet {
         let close_ios = close.clone();
@@ -457,11 +473,12 @@ fn debug_panel_stack(
                 )
             },
         ))
-        .child(view().flex_1().bg(page_bg).child(ui::native_list(
-            home_model,
-            false,
-            on_home_action,
-        )));
+        .child(
+            view()
+                .flex_1()
+                .bg(page_bg)
+                .child(navigation_list(home_model, on_home_action)),
+        );
 
     if let Some(close) = on_close_panel {
         let close_ios = close.clone();
@@ -489,7 +506,7 @@ fn debug_panel_stack(
             "component-examples" => view()
                 .flex_1()
                 .bg(page_bg)
-                .child(ui::native_list(catalog_model, false, on_catalog_action))
+                .child(navigation_list(catalog_model, on_catalog_action))
                 .into_element(),
             "components" => sections::overview_page().into_element(),
             "about" => sections::about_page().into_element(),
@@ -538,7 +555,9 @@ fn debug_panel_stack(
         // 保留 Sheet 外壳，内容在每次打开时按当次分区创建，退出动画期间沿用原页面。
         .child(
             ui::native_sheet()
+                .edge_to_edge(nsh_core::element::os() == nsh_core::platform::Os::Android)
                 .open(move || sheet_section.get().is_some())
+                .default_detent(SheetDetent::Fraction(Percentage(0.85)))
                 .detents(vec![
                     SheetDetent::Medium,
                     SheetDetent::Fraction(Percentage(0.85)),
@@ -600,6 +619,7 @@ fn debug_panel_stack(
                 let dismiss = move || panel_sheet_open.set(false);
                 let close_rc: std::rc::Rc<dyn Fn()> = std::rc::Rc::new(dismiss);
                 ui::native_sheet()
+                    .edge_to_edge(nsh_core::element::os() == nsh_core::platform::Os::Android)
                     .open(panel_sheet_open)
                     .grabber(false)
                     .detents(vec![SheetDetent::Fraction(Percentage(0.85))])

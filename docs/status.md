@@ -1,5 +1,12 @@
 # 进度与验收
 
+## 2026-12-25 导航栏、NativeSheet 与控件交互
+
+- Android Gallery 的滚动页面启用透明标题栏和滚动背景，目录视口延伸到底部。NativeSheet 接入 NSH Base 多档拖动与档位事件，示例分为多档、百分比、嵌套和导航栈，Stack 支持固定和按内容测量两种高度。
+- Checkbox、RadioGroup、Toggle、Tabs 在移动端默认提供选择触感，普通按钮可显式开启。NativeList 单行和多行输入获焦不再触发示例震动。Progress 示例显式启用循环动画。Dialog 和 AlertDialog 默认居中展开。Tabs 统一选择指示器目标，取消标签文字的全属性过渡。重建兼容副本时参见[开发指南](development.md)。
+- Android API 35 模拟器验证普通与 Sheet 目录的标题栏、首行和底部，拖动 40% → 60% → 全高、指定 65% 起始档、嵌套与自动高度、Progress 循环。逐帧对照 Tabs 切换，核对三次切换、重复点按、禁用项和输入获焦的触感记录。iPhone 17 Pro 模拟器（iOS 26.4.1）验证系统背景材质、嵌套 FormSheet 与自动高度导航。
+- 默认 28 项、Gallery 92 项通过。示例配置、格式、full、示例包、工作区与双移动端严格 Clippy、打包清单、Android arm64 和 iOS 模拟器 Debug 构建通过。未测 iOS 15 运行时或真机震感。
+
 ## 2026-12-25 Dropdown 与 NativeList 交互
 
 - 新增 `ui::dropdown()`、`DropdownItem` 和 Gallery 的 `dropdown` 示例。原生扩展 13 项，官方示例 51 项，保留 `dropdown-menu`。NativeList 示例顶部选项复用 Dropdown，行震动开关仅扩展示例的反馈范围。
