@@ -1,5 +1,11 @@
 # 进度与验收
 
+## 2026-12-25 Dropdown 定位与旧版 iOS 取色按钮
+
+- 独立 Dropdown 在 iOS 和 Android 默认按触发器居中，桌面和 Web 默认尾部对齐。Basic 收回分隔线的负边距，保留纵向滚动与高度上限。Android 图标、子菜单和分组勾选共用原生 PopupWindow。
+- iOS 26 以下 Glass 回退时沿用 Standard 的文字按压动画。iPhone 16 Pro 模拟器（18.1）验证取色取消与完成的按压和颜色回写，iPhone 17 Pro 模拟器（26.4.1）确认玻璃外观。两个版本均验证原生与 Basic 菜单居中和 Basic 横拖后内容位置。
+- Android API 35 模拟器验证菜单定位、子菜单切换和回写、返回键、列表选项与纵向滚动到第 40 项。默认 28 项、Gallery 93 项通过。双端 Debug 构建、工作区及移动端严格 Clippy 通过。桌面定位使用 macOS 无界面测试，未测真机和 iOS 15 运行时。
+
 ## 2026-12-25 导航栏、NativeSheet 与控件交互
 
 - Android Gallery 的滚动页面启用透明标题栏和滚动背景，目录视口延伸到底部。NativeSheet 接入 NSH Base 多档拖动与档位事件，示例分为多档、百分比、嵌套和导航栈，Stack 支持固定和按内容测量两种高度。

@@ -22,7 +22,8 @@ pub struct DropdownProps {
     pub trigger: Prop<Option<Slot>>,
     #[prop(default)]
     pub placement: Prop<Placement>,
-    #[prop(default = Align::End)]
+    /// 移动端默认相对触发器居中，桌面端默认靠尾部。
+    #[prop(default = default_align())]
     pub align: Prop<Align>,
     /// Basic 菜单的最大高度。长列表使用可滚动的容器。
     #[prop(default = px(360.))]
@@ -33,6 +34,14 @@ pub struct DropdownProps {
     /// Basic 菜单在勾选或单选后是否关闭。
     #[prop(default = true)]
     pub close_on_check: Prop<bool>,
+}
+
+fn default_align() -> Align {
+    use nsh_core::platform::Os;
+    match nsh_core::element::try_os() {
+        Some(Os::Ios | Os::Android) => Align::Center,
+        _ => Align::End,
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Event)]
@@ -74,7 +83,8 @@ fn entries(
             let children = entries(&item.items, item.single_selection, disabled, close, select);
             if item.inline {
                 if index > 0 {
-                    rows = rows.child(ui::dropdown_menu_separator());
+                    // 上游分隔线默认向两侧延伸到浮层边缘，负边距会撑宽滚动内容。
+                    rows = rows.child(ui::dropdown_menu_separator().mx(px(0.)));
                 }
                 if !label.is_empty() {
                     rows = rows.child(ui::dropdown_menu_label().child(label));
@@ -216,42 +226,25 @@ pub fn Dropdown(props: DropdownProps, cx: Scope<DropdownEvent>) -> impl IntoElem
         if disabled.get() {
             return trigger.disabled(true).into_element();
         }
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "android", target_os = "ios"))]
         if props.native.get() {
             return menu_anchor(
                 trigger,
                 open,
                 {
                     let props = props.clone();
-                    move || ios_menu(&props)
+                    move || native_menu(&props)
                 },
                 select,
             );
-        }
-        #[cfg(target_os = "android")]
-        if props.native.get() {
-            if items.with(|v| themed_menu(v)) {
-                return menu_anchor(
-                    trigger,
-                    open,
-                    {
-                        let props = props.clone();
-                        move || android_menu(&props)
-                    },
-                    select,
-                );
-            }
-            return nsh_base::menu_button()
-                .accessibility_label(label.get())
-                .items(items)
-                .on_select(move |id: &SharedString| select(id.clone()))
-                .child(trigger)
-                .into_element();
         }
         let menu = ui::dropdown_menu()
             .trigger(trigger.on_long_press(move || open.set(true)))
             .placement(props.placement)
             .align(props.align)
+            .content_style(move |s| {
+                s.min_w(move || px(200.).min(nsh_core::element::window().width - px(24.)))
+            })
             .open(move || Some(open.get()))
             .on_open_change(move |e: &ui::DropdownMenuEvent| {
                 if let ui::DropdownMenuEvent::OpenChange(next, _) = e {
@@ -260,8 +253,17 @@ pub fn Dropdown(props: DropdownProps, cx: Scope<DropdownEvent>) -> impl IntoElem
             })
             .child(dynamic(move || {
                 let rows = items.get();
-                let content = entries(&rows, false, false, props.close_on_check.get(), select);
-                scroll().max_h(props.max_height.get()).child(content)
+                // 外层菜单按可用空间收缩，内层限制调用方指定的高度。
+                scroll()
+                    .bounces(false)
+                    .max_h(props.max_height.get())
+                    .child(entries(
+                        &rows,
+                        false,
+                        false,
+                        props.close_on_check.get(),
+                        select,
+                    ))
             }));
         crate::theme::theme_scope()
             .tokens(
@@ -274,48 +276,44 @@ pub fn Dropdown(props: DropdownProps, cx: Scope<DropdownEvent>) -> impl IntoElem
     })
 }
 
-// Android 的系统菜单将复选框固定为正文色。平铺勾选菜单复用选择器的原生
-// PopupWindow，子菜单仍交给系统处理其层级、返回和焦点。
+// MenuButton 根据触发器所在的屏幕半区选择左右边缘。所有层级改用
+// NativeSelect 的 PopupWindow，让分组、图标和子菜单也遵循相同的对齐设置。
 #[cfg(target_os = "android")]
-fn themed_menu(items: &[DropdownItem]) -> bool {
-    let leaf = |i: &DropdownItem| i.items.is_empty() && !i.inline && i.svg.is_none();
-    items
-        .iter()
-        .all(|i| leaf(i) || (i.inline && !i.disabled && i.items.iter().all(leaf)))
-        && items
-            .iter()
-            .any(|i| i.checked.is_some() || i.items.iter().any(|a| a.checked.is_some()))
-}
-
-#[cfg(target_os = "android")]
-fn android_menu(props: &DropdownProps) -> nsh_core::JsonValue {
+fn native_menu(props: &DropdownProps) -> nsh_core::JsonValue {
     use serde_json::json;
-    let mut rows = Vec::new();
-    let mut push = |item: &DropdownItem, group: &str, radio: bool| {
-        rows.push(json!({
-            "id": item.id.as_str(), "label": item.label.as_str(), "group": group,
-            "checked": item.checked, "radio": radio,
-            "disabled": item.disabled, "destructive": item.destructive,
-        }));
-    };
-    props.items.with(|items| {
+    fn level(items: &[DropdownItem], radio: bool, disabled: bool) -> Vec<nsh_core::JsonValue> {
+        let mut rows = Vec::new();
+        let mut after_section = false;
         for item in items {
-            if item.inline {
-                for child in &item.items {
-                    push(child, &item.label, item.single_selection);
+            let disabled = disabled || item.disabled;
+            if item.inline && !item.items.is_empty() {
+                let mut group = level(&item.items, item.single_selection, disabled);
+                if let Some(first) = group.first_mut() {
+                    first["divider"] = json!(!rows.is_empty());
+                    first["group"] = json!(item.label.as_str());
                 }
+                rows.extend(group);
+                after_section = true;
             } else {
-                push(item, "", false);
+                rows.push(json!({
+                    "id": item.id.as_str(), "label": item.label.as_str(),
+                    "svg": item.svg.as_deref(), "divider": after_section,
+                    "checked": item.checked, "radio": radio, "disabled": disabled,
+                    "destructive": item.destructive,
+                    "children": level(&item.items, item.single_selection, disabled),
+                }));
+                after_section = false;
             }
         }
-    });
+        rows
+    }
     let mut state = menu_state(props);
-    state["items"] = json!(rows);
+    state["items"] = props.items.with(|items| level(items, false, false).into());
     state
 }
 
 #[cfg(target_os = "ios")]
-fn ios_menu(props: &DropdownProps) -> nsh_core::JsonValue {
+fn native_menu(props: &DropdownProps) -> nsh_core::JsonValue {
     fn entry(item: &DropdownItem) -> nsh_core::JsonValue {
         serde_json::json!({
             "id": item.id.as_str(), "label": item.label.as_str(),

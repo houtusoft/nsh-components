@@ -45,7 +45,7 @@ impl ScrollTouchExt for Scroll {
 /// 移动端系统按钮外观：
 /// - `Standard`（默认）：iOS 使用无背景纯文字 `plainButtonConfiguration`，按下变淡、松开渐显，
 ///   Android 使用系统默认按钮，桌面端回退 `ButtonVariant::Ghost`。
-/// - `Glass`：iOS 26+ 使用 `glassButtonConfiguration`，iOS 26 以下默认回退为纯文字 `plainButtonConfiguration`，
+/// - `Glass`：iOS 26+ 使用 `glassButtonConfiguration`，iOS 26 以下回退为 `Standard` 并沿用其按压动画，
 ///   桌面端回退 `ButtonVariant::Outline`。
 /// - `ProminentGlass`：iOS 26+ 使用 `prominentGlassButtonConfiguration`，iOS 26 以下回退为实心 `filledButtonConfiguration`，
 ///   桌面端回退 `ButtonVariant::Default`。

@@ -33,19 +33,34 @@ fn dot(env: &mut JNIEnv<'_>, view: &JObject<'_>, color: &JsonValue, scale: f32) 
     };
     let shape = rounded(env, hex as i32 | (0xff000000u32 as i32), 8. * scale)?;
     let d = (16. * scale).round() as i32;
-    env.call_method(&shape, "setSize", "(II)V", &[Int(d), Int(d)])?;
+    env.call_method(
+        &shape,
+        "setBounds",
+        "(IIII)V",
+        &[Int(0), Int(0), Int(d), Int(d)],
+    )?;
     env.call_method(&shape, "setStroke", "(II)V", &[Int(1), Int(0x55808080)])?;
+    drawables(env, view, &shape, &JObject::null(), scale)
+}
+
+fn drawables(
+    env: &mut JNIEnv<'_>,
+    view: &JObject<'_>,
+    start: &JObject<'_>,
+    end: &JObject<'_>,
+    scale: f32,
+) -> Result<()> {
     env.call_method(
         view,
-        "setCompoundDrawablesRelativeWithIntrinsicBounds",
+        "setCompoundDrawablesRelative",
         concat!(
             "(Landroid/graphics/drawable/Drawable;Landroid/graphics/drawable/Drawable;",
             "Landroid/graphics/drawable/Drawable;Landroid/graphics/drawable/Drawable;)V"
         ),
         &[
-            Object(&shape),
+            Object(start),
             Object(&JObject::null()),
-            Object(&JObject::null()),
+            Object(end),
             Object(&JObject::null()),
         ],
     )?;
@@ -58,6 +73,58 @@ fn dot(env: &mut JNIEnv<'_>, view: &JObject<'_>, color: &JsonValue, scale: f32) 
     Ok(())
 }
 
+// 菜单图标只取 SVG 的透明通道，和系统的模板图标一样跟随文字颜色。
+fn menu_icon<'a>(env: &mut JNIEnv<'a>, svg: &str, size: i32, color: i32) -> Result<JObject<'a>> {
+    let Ok(image) = nsh_core::svg::rasterize(svg.as_bytes(), size as u32) else {
+        return Ok(JObject::null());
+    };
+    let pixels: Vec<_> = image
+        .pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|p| (i32::from(p[3]) << 24) | (color & 0xffffff))
+        .collect();
+    let data = env.new_int_array(pixels.len() as i32)?;
+    env.set_int_array_region(&data, 0, &pixels)?;
+    let config = env
+        .get_static_field(
+            "android/graphics/Bitmap$Config",
+            "ARGB_8888",
+            "Landroid/graphics/Bitmap$Config;",
+        )?
+        .l()?;
+    let bitmap = env
+        .call_static_method(
+            "android/graphics/Bitmap",
+            "createBitmap",
+            "([IIILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;",
+            &[
+                Object(&data),
+                Int(image.width as i32),
+                Int(image.height as i32),
+                Object(&config),
+            ],
+        )?
+        .l()?;
+    let icon = env.new_object(
+        "android/graphics/drawable/BitmapDrawable",
+        "(Landroid/graphics/Bitmap;)V",
+        &[Object(&bitmap)],
+    )?;
+    env.call_method(
+        &icon,
+        "setBounds",
+        "(IIII)V",
+        &[Int(0), Int(0), Int(size), Int(size)],
+    )?;
+    Ok(icon)
+}
+
+fn has_children(row: &JsonValue) -> bool {
+    row["children"].as_array().is_some_and(|v| !v.is_empty())
+}
+
 fn style_option(
     env: &mut JNIEnv<'_>,
     text: &JObject<'_>,
@@ -65,7 +132,7 @@ fn style_option(
     index: usize,
     header: bool,
     scale: f32,
-    listener: &GlobalRef,
+    listener: &JObject<'_>,
 ) -> Result<()> {
     let row = &state["items"][index];
     let dp = |n: f32| (n * scale).round() as i32;
@@ -111,7 +178,34 @@ fn style_option(
         &[Int(dp(if header { 36. } else { 48. }))],
     )?;
     if !header {
-        dot(env, text, &row["swatch"], scale)?;
+        if row["svg"].is_string() || has_children(row) {
+            let color = env
+                .call_method(text, "getCurrentTextColor", "()I", &[])?
+                .i()?;
+            let start = if let Some(svg) = row["svg"].as_str() {
+                menu_icon(env, svg, dp(20.), color)?
+            } else {
+                JObject::null()
+            };
+            let end = if has_children(row) {
+                use crate::ui::IconName;
+                let rtl = env
+                    .call_method(text, "getLayoutDirection", "()I", &[])?
+                    .i()?
+                    == 1;
+                let icon = if rtl {
+                    IconName::ChevronLeft
+                } else {
+                    IconName::ChevronRight
+                };
+                menu_icon(env, icon.markup(), dp(18.), color)?
+            } else {
+                JObject::null()
+            };
+            drawables(env, text, &start, &end, scale)?;
+        } else {
+            dot(env, text, &row["swatch"], scale)?;
+        }
         let selected = state["actionsOnly"] != true && row["id"] == state["value"];
         env.call_method(text, "setSelected", "(Z)V", &[Bool(selected.into())])?;
         if let Some(checked) = row["checked"].as_bool() {
@@ -181,11 +275,114 @@ fn style_option(
             text,
             "setOnClickListener",
             "(Landroid/view/View$OnClickListener;)V",
-            &[Object(listener.as_obj())],
+            &[Object(listener)],
         )?;
         env.call_method(text, "setFocusable", "(Z)V", &[Bool(1)])?;
     }
     Ok(())
+}
+
+fn fill(
+    env: &mut JNIEnv<'_>,
+    list: &JObject<'_>,
+    state: &JsonValue,
+    scale: f32,
+    listener: &JObject<'_>,
+) -> Result<Option<i32>> {
+    let context = env
+        .call_method(list, "getContext", "()Landroid/content/Context;", &[])?
+        .l()?;
+    let rows = state["items"].as_array().unwrap();
+    let mut group = "";
+    let mut selected_child = None;
+    let mut child_index = 0;
+    for (index, row) in rows.iter().enumerate() {
+        if row["divider"] == true {
+            env.with_local_frame(8, |env| {
+                let divider = env.new_object(
+                    "android/view/View",
+                    "(Landroid/content/Context;)V",
+                    &[Object(&context)],
+                )?;
+                env.call_method(
+                    &divider,
+                    "setBackgroundColor",
+                    "(I)V",
+                    &[Int(0x20000000 | (argb(&state["foreground"]) & 0xffffff))],
+                )?;
+                env.call_method(
+                    list,
+                    "addView",
+                    "(Landroid/view/View;II)V",
+                    &[Object(&divider), Int(-1), Int(1)],
+                )?;
+                Ok::<(), nsh::jni::errors::Error>(())
+            })?;
+            child_index += 1;
+            group = "";
+        }
+        let next = row["group"].as_str().unwrap_or_default();
+        let heading = next != group && !next.is_empty();
+        group = next;
+        for header in [true, false] {
+            if header && !heading {
+                continue;
+            }
+            if !header && state["actionsOnly"] != true && row["id"] == state["value"] {
+                selected_child = Some(child_index);
+            }
+            child_index += 1;
+            env.with_local_frame(24, |env| {
+                let text = env.new_object(
+                    if !header && row["checked"].is_boolean() {
+                        "android/widget/CheckedTextView"
+                    } else {
+                        "android/widget/TextView"
+                    },
+                    "(Landroid/content/Context;)V",
+                    &[Object(&context)],
+                )?;
+                style_option(env, &text, state, index, header, scale, listener)?;
+                env.call_method(
+                    list,
+                    "addView",
+                    "(Landroid/view/View;II)V",
+                    &[Object(&text), Int(-1), Int(-2)],
+                )?;
+                Ok::<(), nsh::jni::errors::Error>(())
+            })?;
+        }
+    }
+    Ok(selected_child)
+}
+
+fn measure_popup(
+    env: &mut JNIEnv<'_>,
+    anchor: &JObject<'_>,
+    popup: &JObject<'_>,
+    scroll: &JObject<'_>,
+    width: i32,
+    scale: f32,
+) -> Result<i32> {
+    let height = env
+        .call_method(
+            popup,
+            "getMaxAvailableHeight",
+            "(Landroid/view/View;)I",
+            &[Object(anchor)],
+        )?
+        .i()?;
+    env.call_method(
+        scroll,
+        "measure",
+        "(II)V",
+        &[
+            Int(width | 0x40000000),
+            Int(height.clamp(1, (480. * scale).round() as i32) | i32::MIN),
+        ],
+    )?;
+    env.call_method(scroll, "getMeasuredHeight", "()I", &[])?
+        .i()
 }
 
 // Dropdown、行菜单和 Dialog 共用原生滚动容器。单选用背景与 selected 语义，
@@ -194,7 +391,7 @@ fn show(
     env: &mut JNIEnv<'_>,
     anchor: &JObject<'_>,
     state: &JsonValue,
-    listener: &GlobalRef,
+    listener: &JObject<'_>,
 ) -> Result<GlobalRef> {
     let context = env
         .call_method(anchor, "getContext", "()Landroid/content/Context;", &[])?
@@ -220,43 +417,19 @@ fn show(
         "(Landroid/view/View;II)V",
         &[Object(&list), Int(-1), Int(-2)],
     )?;
-    let rows = state["items"].as_array().unwrap();
-    let mut group = "";
-    let mut selected_child = None;
-    let mut child_index = 0;
-    for (index, row) in rows.iter().enumerate() {
-        let next = row["group"].as_str().unwrap_or_default();
-        let heading = next != group && !next.is_empty();
-        group = next;
-        for header in [true, false] {
-            if header && !heading {
-                continue;
-            }
-            if !header && state["actionsOnly"] != true && row["id"] == state["value"] {
-                selected_child = Some(child_index);
-            }
-            child_index += 1;
-            env.with_local_frame(24, |env| {
-                let text = env.new_object(
-                    if !header && row["checked"].is_boolean() {
-                        "android/widget/CheckedTextView"
-                    } else {
-                        "android/widget/TextView"
-                    },
-                    "(Landroid/content/Context;)V",
-                    &[Object(&context)],
-                )?;
-                style_option(env, &text, state, index, header, scale, listener)?;
-                env.call_method(
-                    &list,
-                    "addView",
-                    "(Landroid/view/View;II)V",
-                    &[Object(&text), Int(-1), Int(-2)],
-                )?;
-                Ok::<(), nsh::jni::errors::Error>(())
-            })?;
-        }
+    if state["items"]
+        .as_array()
+        .is_some_and(|rows| rows.iter().any(has_children))
+    {
+        // 层级菜单在同一个列表中替换内容，保留原有点击监听器。
+        env.call_method(
+            &list,
+            "setTag",
+            "(Ljava/lang/Object;)V",
+            &[Object(listener)],
+        )?;
     }
+    let selected_child = fill(env, &list, state, scale, listener)?;
     if dialog {
         let builder = env.new_object(
             "android/app/AlertDialog$Builder",
@@ -305,7 +478,7 @@ fn show(
             &popup,
             "setOnDismissListener",
             "(Landroid/content/DialogInterface$OnDismissListener;)V",
-            &[Object(listener.as_obj())],
+            &[Object(listener)],
         )?;
         env.call_method(&popup, "show", "()V", &[])?;
         return env.new_global_ref(popup);
@@ -347,26 +520,7 @@ fn show(
     let width = dp(state["width"].as_f64().unwrap_or(208.) as f32)
         .max(dp(80.))
         .min((available - dp(24.)).max(1));
-    let height = env
-        .call_method(
-            &popup,
-            "getMaxAvailableHeight",
-            "(Landroid/view/View;)I",
-            &[Object(anchor)],
-        )?
-        .i()?;
-    env.call_method(
-        &scroll,
-        "measure",
-        "(II)V",
-        &[
-            Int(width | 0x40000000),
-            Int(height.clamp(1, dp(480.)) | i32::MIN),
-        ],
-    )?;
-    let measured = env
-        .call_method(&scroll, "getMeasuredHeight", "()I", &[])?
-        .i()?;
+    let measured = measure_popup(env, anchor, &popup, &scroll, width, scale)?;
     // 首次显示时让被裁掉的选中行进入视口。使用实测位置，包含组名和换行高度。
     if let Some(index) = selected_child {
         env.call_method(
@@ -395,7 +549,7 @@ fn show(
         &popup,
         "setOnDismissListener",
         "(Landroid/widget/PopupWindow$OnDismissListener;)V",
-        &[Object(listener.as_obj())],
+        &[Object(listener)],
     )?;
     // 行菜单相对整行居中，选择器按自身锚点对齐。PopupWindow 在底部空间不足时向上展开。
     let anchor_width = env.call_method(anchor, "getWidth", "()I", &[])?.i()?;
@@ -422,6 +576,39 @@ fn show(
     )?;
     env.new_global_ref(popup)
 }
+// 切层沿用同一个窗口。带锚点更新高度，向上展开时仍贴着触发器。
+fn show_submenu(
+    env: &mut JNIEnv<'_>,
+    anchor: &JObject<'_>,
+    popup: &JObject<'_>,
+    obj: &JObject<'_>,
+    state: &JsonValue,
+) -> Result<()> {
+    let list = env
+        .call_method(obj, "getParent", "()Landroid/view/ViewParent;", &[])?
+        .l()?;
+    let listener = env
+        .call_method(&list, "getTag", "()Ljava/lang/Object;", &[])?
+        .l()?;
+    let scale = density(env, &list)?;
+    env.call_method(&list, "removeAllViews", "()V", &[])?;
+    fill(env, &list, state, scale, &listener)?;
+    let scroll = env
+        .call_method(&list, "getParent", "()Landroid/view/ViewParent;", &[])?
+        .l()?;
+    env.call_method(&scroll, "scrollTo", "(II)V", &[Int(0), Int(0)])?;
+
+    let width = env.call_method(popup, "getWidth", "()I", &[])?.i()?;
+    let height = measure_popup(env, anchor, popup, &scroll, width, scale)?;
+    env.call_method(
+        popup,
+        "update",
+        "(Landroid/view/View;II)V",
+        &[Object(anchor), Int(width), Int(height)],
+    )?;
+    Ok(())
+}
+
 impl Anchor {
     fn dismiss(&mut self, env: &mut JNIEnv<'_>) -> Result<()> {
         let popup = self.popup.lock().unwrap().take();
@@ -453,7 +640,10 @@ impl Anchor {
         env.call_method(&self.button, "setBackgroundColor", "(I)V", &[Int(0)])?;
         let dialog = state["mode"] == "Dialog";
         let ctx = self.ctx.clone();
-        let items = state["items"].clone();
+        let button = self.button.clone();
+        let state = Arc::new(state);
+        let root = state.clone();
+        let level = Mutex::new(None::<JsonValue>);
         let current = self.popup.clone();
         let dismiss = if dialog {
             "android.content.DialogInterface$OnDismissListener"
@@ -464,18 +654,44 @@ impl Anchor {
             env,
             &["android.view.View$OnClickListener", dismiss],
             move |env, method, args| {
+                let selected = if method == "onClick" {
+                    let obj = env.get_object_array_element(args, 0)?;
+                    let index = env.call_method(&obj, "getId", "()I", &[])?.i()? - 1;
+                    let submenu = level.lock().unwrap();
+                    let state = submenu.as_ref().unwrap_or(&root);
+                    let Some(row) = state["items"].get(index as usize) else {
+                        return Ok(None);
+                    };
+                    if row["disabled"] == true {
+                        return Ok(None);
+                    }
+                    if has_children(row) {
+                        let popup = current.lock().unwrap().clone();
+                        let Some(popup) = popup else { return Ok(None) };
+                        let mut children = row["children"].clone();
+                        if let Some(first) = children.get_mut(0)
+                            && first["group"].as_str().is_none_or(str::is_empty)
+                        {
+                            first["group"] = row["label"].clone();
+                        }
+                        let mut next = state.clone();
+                        next["items"] = children;
+                        drop(submenu);
+                        show_submenu(env, button.as_obj(), popup.as_obj(), &obj, &next)?;
+                        *level.lock().unwrap() = Some(next);
+                        return Ok(None);
+                    }
+                    Some(row["id"].clone())
+                } else {
+                    None
+                };
+                *level.lock().unwrap() = None;
                 let popup = current.lock().unwrap().take();
                 let Some(popup) = popup else { return Ok(None) };
                 ctx.emit("open", false.into());
-                if method == "onClick" {
-                    let obj = env.get_object_array_element(args, 0)?;
-                    let index = env.call_method(obj, "getId", "()I", &[])?.i()? - 1;
+                if let Some(id) = selected {
                     env.call_method(popup, "dismiss", "()V", &[])?;
-                    if let Some(row) = items.get(index as usize)
-                        && row["disabled"] != true
-                    {
-                        ctx.emit("change", row["id"].clone());
-                    }
+                    ctx.emit("change", id);
                 }
                 Ok(None)
             },
@@ -501,7 +717,7 @@ impl Anchor {
                         if state["mode"] == "CustomSheet" {
                             ctx.emit("tap", JsonValue::Null);
                         } else {
-                            let popup = show(env, &anchor, &state, &listener)?;
+                            let popup = show(env, &anchor, &state, listener.as_obj())?;
                             *current.lock().unwrap() = Some(popup);
                             if method == "onClick" {
                                 ctx.emit("tap", JsonValue::Null);

@@ -124,7 +124,12 @@ impl Control {
             return;
         };
         let mtm = self.marker;
-        let (config, uses_accent_bg, uses_accent_fg, force_original_symbol) = match self.style {
+        // 先确定实际样式，旧系统回退的文字按钮也要复用 Standard 的按压动画。
+        let style = match self.style {
+            1 if !objc2::available!(ios = 26.0) => 0,
+            style => style,
+        };
+        let (config, uses_accent_bg, uses_accent_fg, force_original_symbol) = match style {
             // 0 = Standard：默认纯文字按钮
             0 => (
                 UIButtonConfiguration::plainButtonConfiguration(mtm),
@@ -133,17 +138,11 @@ impl Control {
                 false,
             ),
             // 1 = Glass：iOS 26+ 透明液态玻璃，iOS 26 以下默认回退为纯文字按钮
-            1 if objc2::available!(ios = 26.0) => (
+            1 => (
                 UIButtonConfiguration::glassButtonConfiguration(mtm),
                 false,
                 true,
                 true,
-            ),
-            1 => (
-                UIButtonConfiguration::plainButtonConfiguration(mtm),
-                false,
-                true,
-                false,
             ),
             // 2 = ProminentGlass：iOS 26+ 强调液态玻璃，iOS 26 以下回退为实心填充按钮
             2 if objc2::available!(ios = 26.0) => (
@@ -192,7 +191,7 @@ impl Control {
         // NSH 分批下发标题、样式与颜色。先让 UIKit 应用最新配置，再接管高亮。
         button.setAutomaticallyUpdatesConfiguration(true);
         button.setConfiguration(Some(&config));
-        configure_highlight(button, self.style == 0 && !self.disabled);
+        configure_highlight(button, style == 0 && !self.disabled);
     }
 }
 impl Drop for Control {

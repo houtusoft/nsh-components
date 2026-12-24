@@ -143,7 +143,7 @@ pub fn render() -> impl IntoElement {
         .child(
             section_desc(
                 "项目菜单",
-                "对照普通触发器与 NativeTrigger，试试「显示方式」子菜单。",
+                "手机默认居中，桌面默认靠右。试试「显示方式」子菜单。",
             )
             .child(
                 ui::card_content()
@@ -246,7 +246,11 @@ pub fn render() -> impl IntoElement {
             ),
         )
         .child(
-            section_desc("长菜单滚动", "40 个文档，菜单高度最多 280 点。").child(
+            section_desc(
+                "长菜单滚动",
+                "上下滚动浏览 40 个文档，菜单高度最多 280 点。",
+            )
+            .child(
                 ui::card_content()
                     .gap_2()
                     .child(

@@ -28,10 +28,12 @@ fn actions() -> impl IntoElement {
 
 `.native_trigger(true)` 使用主色文字与双箭头，`.trigger_arrow(false)` 隐藏箭头。也可通过 `.trigger(...)` 提供自己的内容，保留 `.label(...)` 作为原生按钮的无障碍名称。菜单渲染方式由 `.native(...)` 单独控制。
 
+独立 Dropdown 在 Android 和 iOS 上默认以触发器为中心展开，桌面和 Web 默认沿尾部对齐。可用 `.align(Align::Start)`、`.align(Align::Center)` 或 `.align(Align::End)` 覆盖，靠近窗口边缘时会避让。Basic 菜单仅纵向滚动。NativeList 行尾菜单保留自己的锚点。
+
 | 平台 | 默认行为 |
 | --- | --- |
 | iOS | 使用 NativeSelect 的原生 UIButton 展开 UIMenu，先结束窗口编辑。支持 SF Symbols 的 `.icon(...)` 和副标题。iOS 16 起固定从上往下的条目顺序。 |
-| Android | 使用 PopupWindow。无子菜单且无 SVG 的普通勾选分组复用 NativeSelect 的主题色指示器。层级菜单和含 SVG 的菜单由 NSH MenuButton 处理，沿用系统菜单配色。 |
+| Android | 统一使用 NativeSelect 的原生 PopupWindow，支持主题色勾选、SVG 图标和分组，子菜单在当前窗口内切换。 |
 | 桌面、Web、移动端 `.native(false)` | 使用 Basic DropdownMenu。支持 `.placement(...)`、`.align(...)`、`.max_height(px(280.))`、`.check_start(true)` 和 `.close_on_check(false)`。普通操作的 `.subtitle(...)` 显示在右侧，可作快捷键提示。 |
 
 Android 和 Basic 可使用 `.svg(ui::IconName::Download.markup())`。原生菜单的位置、关闭时机和动画遵循系统。快捷键文案不注册按键事件。

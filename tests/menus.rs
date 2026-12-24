@@ -168,3 +168,60 @@ fn dropdown_custom_trigger_respects_disabled_items_and_reports_id() {
     app.press("text:复制 >> nth=1").unwrap();
     app.wait_for("copy-link").unwrap();
 }
+
+#[test]
+fn dropdown_position_and_scroll() {
+    for os in [Os::Ios, Os::Android, Os::MacOs] {
+        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<DropdownPage>());
+        cfg.environment.os = os;
+        cfg.environment.idiom = if os == Os::MacOs {
+            Idiom::Desktop
+        } else {
+            Idiom::Phone
+        };
+        cfg.viewport = Size::new(px(402.), px(1500.));
+        let mut app = Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        app.press("text:打开菜单 >> nth=2").unwrap();
+        app.wait_for("text:新建文件").unwrap();
+        let menus = |app: &Headless| {
+            app.screen()
+                .layout_nodes()
+                .into_iter()
+                .filter_map(|node| {
+                    let scroll = node.scroll?;
+                    // 排除 Gallery 页面本身。
+                    let bounds = node.bounds;
+                    if bounds.size.width == px(402.) {
+                        return None;
+                    }
+                    let content = scroll.content_size.unwrap();
+                    assert!(!scroll.horizontal);
+                    assert!(
+                        content.width <= bounds.size.width,
+                        "{os:?} {content:?} {bounds:?}"
+                    );
+                    Some((bounds, content))
+                })
+                .collect::<Vec<_>>()
+        };
+        let short = menus(&app);
+        assert!(!short.is_empty());
+        for (bounds, _) in short {
+            let x = bounds.origin.x.0;
+            let width = bounds.size.width.0;
+            if os == Os::MacOs {
+                // 全宽按钮右缘在 361，滚动区还需扣掉菜单内边距。
+                assert!((x + width - 356.).abs() <= 1.);
+            } else {
+                assert!((x + width / 2. - 201.).abs() <= 1.);
+            }
+        }
+        app.press_key("escape").unwrap();
+        app.press("浏览全部文档").unwrap();
+        app.wait_for("项目文档 01").unwrap();
+        assert!(menus(&app).iter().any(|(bounds, content)| {
+            bounds.size.height <= px(280.) && content.height > bounds.size.height
+        }));
+    }
+}
