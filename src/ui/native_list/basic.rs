@@ -435,7 +435,11 @@ fn row(
                         checked,
                         disabled,
                         r.android_switch_style,
-                        move |v| send(&id, ListAction::Switch(v)),
+                        move |v| {
+                            #[cfg(target_os = "android")]
+                            switch_feedback(model, &id);
+                            send(&id, ListAction::Switch(v));
+                        },
                     ));
                 } else {
                     row = row.child(basic_switch(r, checked, disabled, send));

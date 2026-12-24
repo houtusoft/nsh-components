@@ -119,7 +119,7 @@ impl ListRow {
         self
     }
 
-    /// 点按开关行的触觉反馈。直接拨动 UISwitch 时由系统处理。
+    /// 控制点按整行和拨动 Android 原生开关的触觉反馈。UISwitch 的触感由 iOS 处理。
     pub fn switch_haptics(mut self, enabled: bool) -> Self {
         self.switch_haptics = enabled;
         self

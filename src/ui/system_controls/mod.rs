@@ -141,6 +141,11 @@ pub fn system_switch_with_style(
     }
     #[cfg(any(target_os = "ios", target_os = "android"))]
     {
+        #[cfg(target_os = "android")]
+        let change = move |next| {
+            haptic(Haptic::Selection);
+            change(next);
+        };
         view()
             .flex_row()
             .items_center()

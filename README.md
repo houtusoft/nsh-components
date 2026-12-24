@@ -129,7 +129,7 @@ iOS 原生列表在编辑时使用 UIKit 系统多选。可从选择圈单指拖
 
 示例在编辑时提供「全选 / 取消全选」，只统计可选且未禁用的行。普通模式下，除「工作区名称」外的可用行都支持长按或右键菜单。「别名」标题提供恢复默认名称和清空操作，输入区保留文本编辑菜单。
 
-- `.switch(true)` 默认在点按整行切换时提供触觉反馈，可用 `.switch_haptics(false)` 关闭，也可在示例「选项 → 开关行震动」中切换。iOS 整行点击使用轻触反馈，直接拨动 UISwitch 的反馈由系统控制。使用完整 ListRow 结构体字面量时需补充 `switch_haptics` 字段。
+- `.switch(true)` 默认在点按整行或直接切换 Android 原生开关时提供触觉反馈，可用 `.switch_haptics(false)` 关闭，也可在示例「选项 → 开关行震动」中切换。iOS 整行点击使用轻触反馈，直接拨动 UISwitch 的反馈由系统控制。使用完整 ListRow 结构体字面量时需补充 `switch_haptics` 字段。
 - `.picker(&["浅色", "深色"], "浅色")` 和 `.wheel(&["每天", "每周"], "每天")` 都通过 `ListAction::Choose` 通知宿主更新行的 `value`。iOS 原生列表和开启原生控件的 Basic 列表的 Wheel 与独立 `SelectMode::Wheel` 共用原生滚轮，确认才提交。iOS 16 起默认高度 264 pt，旧系统使用中档高度。非 iOS 列表回退单选菜单。
 - `.dropdown(&["立即同步", "查看同步记录"]).value("更多")` 用固定文案打开操作菜单，点击只发出 `ListAction::Dropdown`，不保存选择。Picker 和 Dropdown 均可点按整行。穷举匹配需补上新增的 ListKind 和 ListAction 分支。
 

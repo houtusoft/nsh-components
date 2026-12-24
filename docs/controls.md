@@ -10,6 +10,8 @@
 
 Android 的 `system_switch` 默认使用 `AndroidSwitchStyle::Capsule`，白色滑块配胶囊轨道。`ui::system_switch_with_style("同步", move || enabled.get(), false, ui::AndroidSwitchStyle::Compact, move |next| enabled.set(next))` 使用较窄的轨道，开启时主色覆盖整个轨道。两种外观都由 android.widget.Switch 处理滑动和状态切换。拖动、回弹和程序切换时，轨道颜色按系统滑块的实际位置在灰色与主题主色间插值。iOS 与桌面忽略此参数。
 
+Android 两种外观的系统开关默认使用系统选择触感，遵循设备的触觉反馈设置。点击开关、拖动切换或点击标签时反馈一次。初始化和程序回写不会触发反馈。
+
 系统开关与滑块接收读取当前值的闭包及变更回调。即使宿主拒绝新值，事件序号也会触发原生属性回写。Android 只处理用户发出的进度事件，布尔值回写期间屏蔽同步监听通知。iOS 在卸载时移除 UIAction，Android 释放 NSH Proxy。
 
 系统滑块为 0 到 100 的横向单值控件，步长为 0 表示连续，Android 精度为 0.01。区间、竖向或需要结束回调时使用共享滑块。系统按钮在 iOS 默认（`Standard`）使用无背景纯文字 `plainButtonConfiguration`，另提供实心 `Filled`；`Glass` 与 `ProminentGlass` 仅在 iOS 26 及以上生效，iOS 26 以下 `Glass` 默认回退为纯文字、`ProminentGlass` 回退为 `Filled`。可选 SF Symbol 仅在 UIKit 上显示。原生控件的标签、禁用参数和按钮配置在创建时传入。
