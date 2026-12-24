@@ -31,6 +31,7 @@ NSAttributedString *NSHSelectTitle(NSString *title, id hex) {
 @property(nonatomic,copy) NSArray<NSDictionary *> *rows;
 @property(nonatomic,copy) NSArray<NSArray<NSDictionary *> *> *sections;
 @property(nonatomic,copy) NSString *value;
+@property(nonatomic) BOOL groupTitles;
 @property(nonatomic,copy) void (^commit)(NSString *);
 @property(nonatomic,strong) UIPickerView *wheel;
 @property(nonatomic,copy) void (^closed)(void);
@@ -39,7 +40,7 @@ NSAttributedString *NSHSelectTitle(NSString *title, id hex) {
 @implementation NSHCSelectPanel
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancel)];
+
     if (!self.wheel) {
         // 只合并相邻同名组，保持条目的原顺序。
         NSMutableArray *sections = [NSMutableArray array];
@@ -55,6 +56,11 @@ NSAttributedString *NSHSelectTitle(NSString *title, id hex) {
             [current addObject:row];
         }
         self.sections = sections;
+        self.tableView.rowHeight = 48.;
+        self.tableView.sectionHeaderTopPadding = 0;
+        self.tableView.estimatedSectionHeaderHeight = 0;
+        self.tableView.estimatedSectionFooterHeight = 0;
+        self.tableView.tableHeaderView = [[UIView alloc] initWithFrame:CGRectMake(0,0,1, self.title.length ? 4 : 24)];
     } else {
         self.wheel.delegate = self;
         self.wheel.dataSource = self;
@@ -100,7 +106,13 @@ NSAttributedString *NSHSelectTitle(NSString *title, id hex) {
 }
 - (NSString *)tableView:(UITableView *)table titleForHeaderInSection:(NSInteger)section {
     NSString *title = self.sections[section].firstObject[@"group"];
-    return title.length ? title : nil;
+    return self.groupTitles && title.length ? title : nil;
+}
+- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
+    return [self tableView:table titleForHeaderInSection:section] ? 28 : CGFLOAT_MIN;
+}
+- (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
+    return (NSUInteger)section + 1 < self.sections.count ? 14 : 12;
 }
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
     NSDictionary *item = self.sections[path.section][path.row];
@@ -109,7 +121,7 @@ NSAttributedString *NSHSelectTitle(NSString *title, id hex) {
     UIListContentConfiguration *content = cell.defaultContentConfiguration;
     content.text = item[@"label"];
     content.image = NSHSelectSwatch(item[@"swatch"]);
-    content.textProperties.numberOfLines = 0;
+    content.textProperties.numberOfLines = 1;
     cell.contentConfiguration = content;
     cell.userInteractionEnabled = ![item[@"disabled"] boolValue];
     cell.contentView.alpha = cell.userInteractionEnabled ? 1 : 0.4;
@@ -130,7 +142,8 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
         panel.rows = [panel.rows filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"disabled == NO"]];
     }
     panel.value = state[@"value"];
-    panel.title = state[@"prompt"];
+    panel.groupTitles = [state[@"groupTitles"] boolValue];
+    panel.title = panel.wheel || [state[@"sheetTitle"] boolValue] ? state[@"prompt"] : nil;
     panel.commit = commit;
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:panel];
     nav.modalPresentationStyle = UIModalPresentationPageSheet;
@@ -146,8 +159,24 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
             sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent];
         }
     } else {
-        sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
+        nav.navigationBarHidden = !panel.title.length;
         sheet.prefersGrabberVisible = YES;
+        sheet.preferredCornerRadius = [state[@"radius"] doubleValue];
+        BOOL expand = [state[@"expandable"] boolValue];
+        UISheetPresentationControllerDetent *initial = UISheetPresentationControllerDetent.mediumDetent;
+        if (@available(iOS 16.0, *)) {
+            CGFloat content = [state[@"sheetHeight"] doubleValue] + (panel.title.length ? 76 : 36);
+            CGFloat limit = [state[@"maxHeight"] isKindOfClass:NSNumber.class] ? [state[@"maxHeight"] doubleValue] : 0;
+            CGFloat fraction = [state[@"maxFraction"] doubleValue];
+            initial = [UISheetPresentationControllerDetent customDetentWithIdentifier:@"fit"
+                resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> context) {
+                    CGFloat available = context.maximumDetentValue;
+                    CGFloat cap = limit > 0 ? limit : available * fraction;
+                    CGFloat maximum = expand ? MAX(1,available - 1) : available;
+                    return MIN(maximum, MAX(120., MIN(content, cap)));
+                }];
+        }
+        sheet.detents = expand ? @[initial, UISheetPresentationControllerDetent.largeDetent] : @[initial];
     }
     nav.view.tintColor = tint;
     nav.overrideUserInterfaceStyle = vc.traitCollection.userInterfaceStyle;
@@ -264,13 +293,19 @@ void nsh_select_update(NSHCSelect *button, NSString *json) {
     button.panel.view.tintColor = button.tintColor;
     BOOL system = [state[@"system"] boolValue];
     if (system || [state[@"plain"] boolValue]) {
-        UIButtonConfiguration *config = system ? UIButtonConfiguration.tintedButtonConfiguration : UIButtonConfiguration.plainButtonConfiguration;
+        UIButtonConfiguration *config = UIButtonConfiguration.plainButtonConfiguration;
         if (!system) {
             config.contentInsets = NSDirectionalEdgeInsetsZero;
             config.titleLineBreakMode = NSLineBreakByTruncatingTail;
             button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentTrailing;
         }
-        if ([state[@"header"] boolValue]) {
+        if (![state[@"arrow"] boolValue] && [state[@"actionsOnly"] boolValue]) {
+            config.baseForegroundColor = UIColor.secondaryLabelColor;
+            config.attributedTitle = [[NSAttributedString alloc] initWithString:state[@"title"] attributes:@{
+                NSFontAttributeName: [UIFont systemFontOfSize:22]
+            }];
+            button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+        } else if ([state[@"header"] boolValue]) {
             config.attributedTitle = [[NSAttributedString alloc] initWithString:state[@"title"] attributes:@{
                 NSFontAttributeName: [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline]
             }];
@@ -278,7 +313,7 @@ void nsh_select_update(NSHCSelect *button, NSString *json) {
             config.attributedTitle = NSHSelectTitle(state[@"title"],state[@"swatch"]);
         }
         UIImageSymbolConfiguration *sym = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightMedium scale:UIImageSymbolScaleSmall];
-        config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:sym];
+        if ([state[@"arrow"] boolValue]) config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:sym];
         config.imagePlacement = NSDirectionalRectEdgeTrailing;
         config.imagePadding = 6;
         button.configuration = config;

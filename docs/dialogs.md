@@ -14,7 +14,7 @@
 
 ## Sheet
 
-`ui::sheet()` 返回共享面板。使用 `ui::native_sheet()` 时，iOS 默认采用 PageSheet，设置 `.form(true)` 使用 FormSheet。Android 和桌面使用共享底部面板，按档位映射高度。
+`ui::sheet()` 返回共享面板。使用 `ui::native_sheet()` 时，iOS 默认采用 PageSheet，设置 `.form(true)` 使用 FormSheet。Android 和桌面使用 `nsh_base::sheet`，按档位映射高度。它与 Select 的共享面板共用抓手和主题圆角，拖动时遮罩一起变淡，关闭动画从松手时的偏移继续。直接使用 `ui::sheet()` 仍沿用 nsh-longbridge。
 
 让 NativeSheet 保持挂载，将可见性绑定到 `.open(open)`，在 `.on_open_change(move |next: &bool| open.set(*next))` 中更新状态。关闭时直接卸载外层面板会跳过退出动画。面板内容按需挂载，适合在打开时读取本次详情或创建取色草稿。
 

@@ -18,7 +18,7 @@ fn initial_list_model() -> ListModel {
     }
     let modes = ["浅色", "深色", "跟随系统"];
     let actions = &["复制标题", "共享", "删除"];
-    ListModel::default()
+    let model = ListModel::default()
         .menu(actions)
         .section(
             Section::new("name", "名称")
@@ -83,6 +83,12 @@ fn initial_list_model() -> ListModel {
                         .picker(&modes, "跟随系统")
                         .menu(actions),
                 )
+                .row(
+                    Row::new("favorites", "最爱的歌曲")
+                        .subtitle("48 首歌")
+                        .glyph("♥\u{fe0e}", 0xf43f69)
+                        .trailing_menu("⋯", &["播放全部", "分享歌单", "编辑歌单"]),
+                )
                 .row(Row::new("auto", "自动同步").switch(true))
                 .row(
                     Row::new("frequency", "同步频率")
@@ -101,7 +107,26 @@ fn initial_list_model() -> ListModel {
                 .row(Row::new("note", "工作区备注").input("", true).menu(actions)),
         )
         .section(backup)
-        .section(Section::new("single", "动态行").row(Row::new("single", "仅一个 Item")))
+        .section(Section::new("single", "动态行").row(Row::new("single", "仅一个 Item")));
+    #[cfg(target_os = "android")]
+    let model = {
+        let mut model = model;
+        let section = model
+            .sections
+            .iter_mut()
+            .find(|s| s.id == "appearance")
+            .unwrap();
+        section.rows.push(
+            Row::new("dialog", "单选对话框")
+                .dialog_picker(&["蓝色", "绿色", "粉色"], "蓝色")
+                .swatch("蓝色", 0x2563eb)
+                .swatch("绿色", 0x16a34a)
+                .swatch("粉色", 0xec4899)
+                .menu(actions),
+        );
+        model
+    };
+    model
 }
 
 fn selectable_rows(model: &ListModel) -> impl Iterator<Item = &Row> {

@@ -1,4 +1,4 @@
-//! `NativeSheet`：iOS 使用原生 `UISheetPresentationController`，非 iOS 自动回退通用 `nsh-longbridge::Sheet`。
+//! `NativeSheet`：iOS 使用原生 `UISheetPresentationController`，非 iOS 自动回退通用 `nsh_base::Sheet`。
 //! 通用跨平台 Sheet 请直接使用 `ui::sheet`。
 
 use nsh_core::{
@@ -49,7 +49,7 @@ fn on_sheet_back(back: impl Fn() + 'static) {
 }
 
 /// 当前运行平台是否支持系统原生 Sheet（iOS `UISheetPresentationController`）。
-/// 返回 `false` 时，[`NativeSheet`] 会自动调用通用的 `nsh-longbridge::Sheet` 底部抽屉实现。
+/// 返回 `false` 时，[`NativeSheet`] 会自动调用通用的 `nsh_base::Sheet` 底部抽屉实现。
 pub fn native_sheet_uses_platform_modal() -> bool {
     os() == Os::Ios
 }
@@ -137,9 +137,44 @@ fn apply_fallback_sheet_style(
     }
 }
 
+// 共用 Base 的手势位移和退出时间线，松手后从当前偏移继续退出。
+pub(super) fn bottom_sheet() -> nsh_base::SheetElement {
+    nsh_base::sheet()
+        .side(Placement::Bottom)
+        .close_on_swipe(true)
+        .backdrop_style(|s| s.bg(rgba(0x00000060)))
+}
+
+pub(super) fn panel_style(s: StyleRefinement) -> StyleRefinement {
+    let safe = safe_area();
+    let theme = crate::theme::theme();
+    s.bg(theme.background)
+        .text_color(theme.foreground)
+        .rounded_t(theme.radius)
+        .overflow_hidden()
+        .pl(safe.left)
+        .pr(safe.right)
+        .pb(safe.bottom)
+}
+
+pub(super) fn handle() -> View {
+    view()
+        .h(px(24.))
+        .flex_shrink_0()
+        .items_center()
+        .justify_center()
+        .child(
+            view()
+                .w(px(48.))
+                .h(px(5.))
+                .rounded_full()
+                .bg(|| crate::theme::theme().muted_foreground.opacity(0.52)),
+        )
+}
+
 /// 跨平台原生底部表单组件：
 /// - **iOS**：使用系统原生 `UISheetPresentationController`（`PageSheet` / `FormSheet`），支持 `detents`、系统抓手、手势缩放与内部 `nav_stack`。
-/// - **Android / 桌面端 / Web**：自动回退为通用的 `nsh-longbridge::Sheet`（底部弹出、背景遮罩、抓手与下滑关闭，并按 `detents` 映射面板高度）。
+/// - **Android / 桌面端 / Web**：自动回退为通用的 `nsh_base::Sheet`（底部弹出、背景遮罩、抓手与下滑关闭，并按 `detents` 映射面板高度）。
 #[component]
 pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl IntoElement {
     let open = props.open;
@@ -193,12 +228,12 @@ pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl
         if os() == Os::Android {
             provide_context(handlers.clone());
         }
-        nsh_longbridge::sheet()
+        bottom_sheet()
             .open(move || Some(open.get()))
             .close_on_swipe(move || close_on_swipe.get())
             .accessibility_label(move || accessibility_label.get())
-            .on_open_change(move |e: &nsh_longbridge::SheetEvent| {
-                if let nsh_longbridge::SheetEvent::OpenChange(next, reason) = *e {
+            .on_open_change(move |e: &nsh_base::SheetEvent| {
+                if let nsh_base::SheetEvent::OpenChange(next, reason) = *e {
                     use nsh_base::OpenChangeReason;
                     // 通用 Sheet 关闭按钮已隐藏，Cancel 只来自系统返回键或 Escape。
                     if !next && reason == OpenChangeReason::Cancel && handlers.pop_page() {
@@ -217,21 +252,16 @@ pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl
                     cx.emit(NativeSheetEvent::OpenChange(next));
                 }
             })
-            .child(
-                nsh_longbridge::sheet_content()
-                    .side(Placement::Bottom)
-                    .grabber(move || grabber.get())
-                    .show_close_button(false)
-                    .style(move |s| {
-                        apply_fallback_sheet_style(
-                            s,
-                            &detents.get(),
-                            detent.get(),
-                            default_detent.get(),
-                        )
-                    })
-                    .child(children),
-            )
+            .popup_style(move |s| {
+                apply_fallback_sheet_style(
+                    panel_style(s),
+                    &detents.get(),
+                    detent.get(),
+                    default_detent.get(),
+                )
+            })
+            .child(when(move || grabber.get() && close_on_swipe.get(), handle))
+            .child(children)
             .into_element()
     }
 }

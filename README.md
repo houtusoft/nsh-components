@@ -10,7 +10,7 @@
   - `ColorPicker`：基于 `nsh_base::color_picker` 与 `nsh-longbridge` 主题令牌构建，支持与 `NativeList` 颜色行无缝联动。
   - `Link`：基于 `nsh_base::link()` 的轻量主题超链接。
   - `SearchField`：基于 `nsh-longbridge::InputGroup` 的搜索框预设函数。
-  - 移动端原生扩展：`system_button`（含 iOS 26 Glass / ProminentGlass）、`system_switch`、`system_slider`、`native_select`（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，桌面自动回退 `nsh-longbridge::Select`）、`NativeSheet` / `native_sheet()`（iOS 原生 `PageSheet`/`FormSheet`，非 iOS 自动回退通用 `nsh-longbridge::Sheet`），以及预留用于后续对标 Burnt 的原生 Toast 接口（`native_toast_banner`）。
+  - 移动端原生扩展：`system_button`（含 iOS 26 Glass / ProminentGlass）、`system_switch`、`system_slider`、`native_select`（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，桌面自动回退 `nsh-longbridge::Select`）、`NativeSheet` / `native_sheet()`（iOS 原生 `PageSheet`/`FormSheet`，非 iOS 使用 `nsh_base::Sheet`），以及预留用于后续对标 Burnt 的原生 Toast 接口（`native_toast_banner`）。
 
 启用 `gallery` 后，通过 `gallery::home()` 挂载基于 NSH 原生 `nav_stack` + `NativeList` 构建的 63 项组件目录（含调试首页、组件总览、主题切换与关于页），或用 `gallery::page("native-list")` 单独嵌入单页。主题支持 9 个预设和自定义 RGB 主色，使用 `theme::from_seed(0x2563eb).over(&base)` 保留宿主其他令牌。各平台验证情况见[进度与验收](docs/status.md)。TSX 接口留待 Rust API 稳定后统一设计。
 
@@ -104,7 +104,7 @@ Android 的 Basic 行长按菜单按整行居中，行尾选择器仍靠右展�
 
 ### Select 色点和弹出方式
 
-`native_select(items).swatch("ocean", 0x2563eb)` 按选项 ID 添加颜色圆点，列表行使用 `ListRow::swatch`。Gallery 的「主题切换」和 Select 示例可对照各平台的效果。`SelectMode::CustomSheet` 在所有平台强制使用共享 Sheet。下拉对齐、宽度和面板高度见[单选组件](docs/selection.md)。
+`native_select(items).swatch("ocean", 0x2563eb)` 按选项 ID 添加颜色圆点，列表行使用 `ListRow::swatch`。列表还支持 `glyph`、独立的 `trailing_menu` 和 Android 的 `dialog_picker`，详见[分组列表](docs/lists.md)。Gallery 的「主题切换」和 Select 示例可对照各平台的效果。`SelectMode::CustomSheet` 在所有平台强制使用共享 Sheet。选择面板按内容收紧，默认最高约半屏。下拉对齐、宽度和面板高度见[单选组件](docs/selection.md)。
 
 Gallery 的 Android 标题栏通过 `nav_page().header_style_with(...)` 设置背景色、标题色和按钮色，统一读取应用主题的 `background`、`foreground` 和 `primary`。GlassEffect 的「键盘」示例展示[随键盘出现和收起的工具栏](docs/feedback.md)。
 

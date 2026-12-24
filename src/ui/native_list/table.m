@@ -227,7 +227,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     config.attributedTitle = [[NSAttributedString alloc] initWithString:menu[@"title"] attributes:@{
         NSFontAttributeName: [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline]
     }];
-    config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:
+    if ([menu[@"arrow"] boolValue]) config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:
         [UIImageSymbolConfiguration configurationWithTextStyle:UIFontTextStyleCaption2]];
     config.imagePadding = 4;
     config.imagePlacement = NSDirectionalRectEdgeTrailing;
@@ -285,7 +285,17 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
         margins.bottom = MAX(margins.bottom, 11.0);
         content.directionalLayoutMargins = margins;
     }
-    if ([r[@"symbol"] length]) content.image = [UIImage systemImageNamed:r[@"symbol"]];
+    if ([r[@"glyph"] isKindOfClass:NSArray.class]) {
+        NSArray *glyph = r[@"glyph"];
+        uint32_t rgb = [glyph[1] unsignedIntValue];
+        UIColor *color = [UIColor colorWithRed:(rgb>>16)/255. green:((rgb>>8)&255)/255. blue:(rgb&255)/255. alpha:1];
+        NSDictionary *attrs = @{NSFontAttributeName:[UIFont systemFontOfSize:25], NSForegroundColorAttributeName:color};
+        CGSize size = [glyph[0] sizeWithAttributes:attrs];
+        UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(30,30)];
+        content.image = [[renderer imageWithActions:^(__unused UIGraphicsImageRendererContext *context) {
+            [glyph[0] drawAtPoint:CGPointMake((30-size.width)/2, (30-size.height)/2) withAttributes:attrs];
+        }] imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+    } else if ([r[@"symbol"] length]) content.image = [UIImage systemImageNamed:r[@"symbol"]];
     __weak typeof(self) weak = self;
     if ([kind isEqual:@"open"]) {
         [accessories addObject:[UICellAccessoryDisclosureIndicator new]];
@@ -367,6 +377,18 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
             area.delegate = self;
             cell.accessoryView = area;
         }
+    } else if ([kind isEqual:@"press"] && [r[@"trailing"] isKindOfClass:NSArray.class]) {
+        NSArray *trailing = r[@"trailing"];
+        UIButton *more = [UIButton buttonWithType:UIButtonTypeSystem];
+        [more setTitle:trailing[0] forState:UIControlStateNormal];
+        more.titleLabel.font = [UIFont systemFontOfSize:22];
+        more.tintColor = UIColor.secondaryLabelColor;
+        more.accessibilityLabel = @"更多操作";
+        more.bounds = CGRectMake(0,0,44,44);
+        more.enabled = !disabled && [trailing[1] count] > 0;
+        more.menu = [self menu:trailing[1] key:key kind:@"dropdown"];
+        more.showsMenuAsPrimaryAction = YES;
+        cell.accessoryView = more;
     } else if (checked && [kind isEqual:@"press"]) {
         [accessories addObject:[UICellAccessoryCheckmark new]];
     }
@@ -633,6 +655,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
         // 退出编辑后重新挂载时，系统可能把指示器放到列表背景后面。
         [self.collectionView bringSubviewToFront:control];
     }
+    control.tintColor = self.view.tintColor;
     BOOL refreshing = [model[@"refreshing"] boolValue];
     if (control.isRefreshing == refreshing) return;
     if (refreshing) [control beginRefreshing];

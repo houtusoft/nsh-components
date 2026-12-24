@@ -56,6 +56,9 @@ pub struct ListRow {
     pub subtitle: String,
     pub value: String,
     pub symbol: String,
+    pub glyph: Option<(String, u32)>,
+    pub trailing_menu: Option<(String, Vec<String>)>,
+    pub picker_dialog: bool,
     pub kind: ListKind,
     pub disabled: bool,
     pub selectable: bool,
@@ -74,6 +77,9 @@ impl Default for ListRow {
             subtitle: String::new(),
             value: String::new(),
             symbol: String::new(),
+            glyph: None,
+            trailing_menu: None,
+            picker_dialog: false,
             kind: ListKind::default(),
             disabled: false,
             selectable: false,
@@ -143,7 +149,16 @@ impl ListRow {
         self
     }
 
+    /// Android 使用原生单选对话框。其他平台或关闭原生控件时沿用普通选择行。
+    pub fn dialog_picker(self, items: &[&str], value: &str) -> Self {
+        Self {
+            picker_dialog: true,
+            ..self.picker(items, value)
+        }
+    }
+
     pub fn picker(mut self, items: &[&str], value: &str) -> Self {
+        self.picker_dialog = false;
         self.kind = ListKind::Picker(labels(items));
         self.value = value.into();
         self
@@ -180,6 +195,18 @@ impl ListRow {
         self
     }
 
+    /// 跨平台的单字符图标与 RGB 颜色，优先于系统符号。
+    pub fn glyph(mut self, glyph: &str, rgb: u32) -> Self {
+        self.glyph = Some((glyph.into(), rgb & 0xffffff));
+        self
+    }
+
+    /// 普通操作行的独立尾部菜单，点击正文仍发出 Press。
+    pub fn trailing_menu(mut self, glyph: &str, items: &[&str]) -> Self {
+        self.trailing_menu = Some((glyph.into(), labels(items)));
+        self
+    }
+
     pub fn symbol(mut self, s: &str) -> Self {
         self.symbol = s.into();
         self
@@ -213,6 +240,7 @@ pub struct ListSection {
     pub title: String,
     pub footer: String,
     pub header_menu: Option<ListHeaderMenu>,
+    pub hide_header_arrow: bool,
     pub rows: Vec<ListRow>,
     pub menu: Option<Vec<String>>,
 }
@@ -238,6 +266,12 @@ impl ListSection {
             items: labels(items),
             selected: selected.into(),
         });
+        self
+    }
+
+    /// 设置分组菜单是否显示箭头，默认显示。
+    pub fn header_menu_arrow(mut self, visible: bool) -> Self {
+        self.hide_header_arrow = !visible;
         self
     }
 
@@ -343,7 +377,15 @@ impl ListModel {
                     && matches!(&r.kind, ListKind::Picker(items) | ListKind::Wheel(items) if items.contains(v))
             }
             ListAction::Dropdown(v) => {
-                !self.editing && matches!(&r.kind, ListKind::Dropdown(items) if items.contains(v))
+                !self.editing
+                    && match &r.kind {
+                        ListKind::Dropdown(items) => items.contains(v),
+                        ListKind::Action => r
+                            .trailing_menu
+                            .as_ref()
+                            .is_some_and(|(_, items)| items.contains(v)),
+                        _ => false,
+                    }
             }
             ListAction::Color(_) => !self.editing && matches!(r.kind, ListKind::Color(_)),
             ListAction::Input(_) => !self.editing && matches!(r.kind, ListKind::Input(_)),
@@ -482,7 +524,7 @@ pub fn native_list_with_options(
     let Some(refresh) = on_refresh else {
         return make_list().into_element();
     };
-    // NSH 依据 Refresh 监听器挂载系统指示器。只在可刷新性改变时重建滚动容器，
+    // NSH 依据 Refresh 监听器启用下拉手势。只在可刷新性改变时重建滚动容器，
     // 保留当前位置，刷新任务跟随列表而非临时的 Scroll。
     let enabled = computed(move || model.with(|m| !m.disabled && !m.editing));
     let offset = stored(px(0.));
@@ -496,10 +538,51 @@ pub fn native_list_with_options(
             });
         if enabled.get() {
             let refresh = refresh.clone();
-            list.refreshing(refreshing)
-                .on_refresh(move |_: &()| owner.run(|| refresh()))
+            let pull = animated_value(0.);
+            let list = list
+                .pull_value(&pull)
+                .refresh_indicator(Some(px(64.)))
+                .refreshing(refreshing)
+                .on_refresh(move |_: &()| owner.run(|| refresh()));
+            view()
+                .flex_1()
+                .overflow_hidden()
+                .child(list)
+                .child(
+                    view()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .h(px(64.))
+                        .pointer_events(PointerEvents::None)
+                        .items_center()
+                        .justify_center()
+                        .bind_translate_y(&pull.interpolate(&[0., 64.], &[-40., 0.]))
+                        .bind_opacity(&pull.interpolate(&[0., 40.], &[0., 1.]))
+                        .child(
+                            when(refreshing, || {
+                                ui::spinner()
+                                    .w(px(24.))
+                                    .h(px(24.))
+                                    .text_color(|| theme().primary)
+                                    .accessibility_label("正在刷新")
+                            })
+                            .otherwise(move || {
+                                view()
+                                    .bind_rotate(&pull.interpolate(&[0., 64.], &[0., 300.]))
+                                    .child(
+                                        ui::icon()
+                                            .name(ui::IconName::LoaderCircle)
+                                            .size_6()
+                                            .text_color(|| theme().primary),
+                                    )
+                            }),
+                        ),
+                )
+                .into_element()
         } else {
-            list
+            list.into_element()
         }
     })
     .into_element()

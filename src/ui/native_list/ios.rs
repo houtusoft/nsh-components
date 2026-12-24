@@ -134,6 +134,8 @@ pub(super) fn table(
                             "subtitle": r.subtitle,
                             "value": r.value,
                             "symbol": r.symbol,
+                            "glyph": r.glyph,
+                            "trailing": r.trailing_menu,
                             "kind": if m.editing { "select" } else { kind },
                             "options": options,
                             "swatches": r.swatches,
@@ -156,6 +158,7 @@ pub(super) fn table(
                     "footer": s.footer,
                     "headerMenu": s.header_menu.as_ref().map(|menu| json!({
                         "title": menu.title,
+                        "arrow": !s.hide_header_arrow,
                         "items": menu.items,
                         "selected": menu.selected,
                         "disabled": m.disabled || m.editing,

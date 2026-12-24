@@ -58,6 +58,19 @@ fn basic_settings(model: Signal<ListModel>, prefer_native: Signal<bool>,
 }
 ```
 
+## 图标和独立操作菜单
+
+```rust
+ListRow::new("favorites", "最爱的歌曲")
+    .subtitle("48 首歌")
+    .glyph("♥", 0xf43f69)
+    .trailing_menu("⋯", &["播放全部", "分享歌单", "编辑歌单"])
+```
+
+普通操作行的正文发出 `ListAction::Press`，尾部按钮单独打开菜单，选项发出 `ListAction::Dropdown`。长按正文仍可使用行菜单，进入编辑时隐藏尾部操作。`glyph` 接受短字符图标和 RGB 色值，优先于 `symbol`。彩色 emoji 可能采用系统颜色。这里不支持任意视图和图片封面。
+
+`ListSection::header_menu_arrow(false)` 隐藏分区菜单箭头。`ListRow::dialog_picker` 在启用原生控件的 Android 上显示单选对话框，可叠加 `swatch`。其他平台及关闭原生控件时使用普通 Picker，统一通过 `ListAction::Choose` 提交。
+
 ## 下拉刷新与触摸反馈
 
 原有 `native_list` 保留系统默认触摸行为，默认不开启刷新。需要下拉刷新时，使用 `native_list_with_options` 并提供异步任务。下面用计数模拟数据更新。
@@ -85,9 +98,9 @@ fn updates() -> impl IntoElement {
 }
 ```
 
-iOS 原生列表使用 `UIRefreshControl`，Basic 列表使用 NSH Scroll 的刷新事件与指示器。回调中应等待实际加载完成，任务返回后组件自动结束刷新。编辑、禁用和已有任务运行期间不发起新请求。Basic 进入编辑或禁用时移除刷新监听与指示器，保留滚动偏移。恢复可用时重新挂载，已启动的任务继续运行。列表卸载时，NSH 会取消所属作用域的任务。
+iOS 原生列表使用 `UIRefreshControl`，Basic 列表用 NSH Scroll 的下拉进度控制自定义指示器。两者都跟随主题主色。回调中应等待实际加载完成，任务返回后组件自动结束刷新。编辑、禁用和已有任务运行期间不发起新请求。Basic 进入编辑或禁用时移除刷新监听与指示器，保留滚动偏移。恢复可用时重新挂载，已启动的任务继续运行。列表卸载时，NSH 会取消所属作用域的任务。
 
-`delays_content_touches` 接受布尔值或响应式绑定。iOS 默认开启延迟，直接起手滚动时可避免行高亮。原生列表确认普通点按后短暂保留系统选中态，再由 UIKit 淡出，快速松手也有反馈。关闭延迟会让按下反馈更早出现，起手拖动也可能短暂高亮。此选项不控制松手后的淡出时长。Gallery 在「选项 → 延迟触摸反馈」中切换，默认开启。长按「别名」标题测试行菜单，「工作区名称」保留无菜单对照，输入区域仍可使用系统文本菜单。
+`delays_content_touches` 接受布尔值或响应式绑定。iOS 默认开启延迟，直接起手滚动时可避免行高亮。原生列表确认普通点按后短暂保留系统选中态，再由 UIKit 淡出，快速松手也有反馈。关闭延迟会让按下反馈更早出现，起手拖动也可能短暂高亮。此选项不控制松手后的淡出时长。Android 导航行打开 Sheet 等未写入 `opened` 的内容时，确认轻点后保留 65 ms 高亮再淡出 160 ms。Gallery 在「选项 → 延迟触摸反馈」中切换，默认开启。长按「别名」标题测试行菜单，「工作区名称」保留无菜单对照，输入区域仍可使用系统文本菜单。
 
 ## 事件与状态
 

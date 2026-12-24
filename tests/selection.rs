@@ -54,11 +54,11 @@ fn example_api() {
     let mut app = nsh_testing::Headless::start(cfg).unwrap();
     app.first_render().unwrap();
     for title in [
-        "Select（nsh-longbridge 标准选择器）",
-        "NativeSelect（移动端系统菜单 / Wheel / Sheet / Dialog）",
+        "Basic 与表单状态",
+        "简单选择",
         "当前选择：ocean",
         "带色点的选择器",
-        "Auto/Wheel：system · Sheet：未选择",
+        "分组与高度",
     ] {
         assert!(app.screen().texts().contains(&title), "{title}");
     }

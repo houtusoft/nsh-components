@@ -59,7 +59,8 @@ pub(super) fn body(
             for (index, r) in s.rows.iter().enumerate() {
                 if index > 0 {
                     let previous = &s.rows[index - 1];
-                    let icon = show_icons && symbol(&previous.symbol).is_some();
+                    let icon = previous.glyph.is_some()
+                        || (show_icons && symbol(&previous.symbol).is_some());
                     let marker =
                         m.editing && !m.disabled && !previous.disabled && previous.selectable;
                     let left = separator_left.clone();
@@ -356,7 +357,15 @@ fn row(
     if let Some(selected) = edit_selected {
         row = row.child(selection(selected, m.square_selection));
     }
-    if show_icons && let Some(icon) = symbol(&r.symbol) {
+    if let Some((glyph, color)) = &r.glyph {
+        row = row.child(
+            ui::item_media().w(px(28.)).justify_center().child(
+                text(glyph.clone())
+                    .text_size(px(26.))
+                    .text_color(rgb(*color)),
+            ),
+        );
+    } else if show_icons && let Some(icon) = symbol(&r.symbol) {
         row = row.child(
             ui::item_media().w(px(28.)).child(
                 ui::icon()
@@ -535,6 +544,55 @@ fn row(
             }
         }
     }
+    if !m.editing
+        && r.kind == ListKind::Action
+        && let Some((glyph, items)) = &r.trailing_menu
+    {
+        let key = r.id.clone();
+        let pulse = animated_value(0.);
+        let content = nsh_base::button()
+            .flex_1()
+            .min_w_0()
+            .disabled(disabled)
+            .on_press(move || {
+                play_tap(pulse);
+                send(&key, ListAction::Press);
+            })
+            .child(row)
+            .child(tap_layer(pulse));
+        let icon = view().size(px(44.)).justify_center().items_center().child(
+            text(glyph.clone())
+                .text_size(px(22.))
+                .text_color(|| theme().muted_foreground),
+        );
+        let key = r.id.clone();
+        let accessory = if disabled || items.is_empty() {
+            icon.opacity(0.45_f32).into_element()
+        } else {
+            choice(
+                ChoiceTrigger {
+                    row: None,
+                    swatches: Default::default(),
+                    content: icon.into_element(),
+                    label: glyph.clone(),
+                    arrow: false,
+                },
+                items,
+                None,
+                "更多操作",
+                native,
+                ui::SelectMode::Auto,
+                move |v| send(&key, ListAction::Dropdown(v)),
+            )
+        };
+        return view()
+            .flex_row()
+            .items_center()
+            .pr_2()
+            .child(content)
+            .child(accessory)
+            .into_element();
+    }
     if m.press(&r.id).is_none() {
         return row.into_element();
     }
@@ -542,6 +600,9 @@ fn row(
     // 仅确认整行轻点后补足反馈，拖动、长按菜单和直接操作开关都不走这里。
     let pulse = (!m.editing && matches!(r.kind, ListKind::Action | ListKind::Switch(_)))
         .then(|| animated_value(0.));
+    #[cfg(target_os = "android")]
+    let navigation_pulse =
+        (!m.editing && r.kind == ListKind::Navigation).then(|| (animated_value(0.), signal(false)));
     let mut button = nsh_base::button()
         .hover(|v| v.bg(|| theme().accent))
         .when(
@@ -558,6 +619,14 @@ fn row(
                     switch_feedback(model, &key);
                 }
                 send(&key, action);
+                // 打开分区面板等操作不写入导航栈，补齐短按反馈。
+                #[cfg(target_os = "android")]
+                if let Some((pulse, pressed)) = navigation_pulse
+                    && model.with_untracked(|m| m.opened.is_none())
+                {
+                    pressed.set(false);
+                    play_tap(pulse);
+                }
             }
         });
     if let Some(pulse) = pulse {
@@ -583,9 +652,7 @@ fn row(
             // Android 的 active 会先于导航模型回写被移除。按下与 opened 共用一层背景，
             // 短暂延后释放按压态，滚动取消或宿主没有导航时也能自行复位。
             #[cfg(target_os = "android")]
-            let pressed = signal(false);
-            #[cfg(target_os = "android")]
-            {
+            if let Some((pulse, pressed)) = navigation_pulse {
                 let anchor = element_ref();
                 let highlighted = android::highlight(anchor, selected);
                 let release = stored(None::<Spawned<()>>);
@@ -603,6 +670,7 @@ fn row(
                         if let Some(timer) = release.replace(None) {
                             timer.cancel();
                         }
+                        pulse.set(0.);
                         pressed.set(true);
                     })
                     .on_press_up(clear);
@@ -617,6 +685,7 @@ fn row(
                     .child(
                         button
                             .bg(move || nav_background(highlighted.get() || pressed.get()))
+                            .child(tap_layer(pulse))
                             .child(row),
                     )
                     .into_element();
@@ -784,12 +853,14 @@ fn header(
                     .text_size(px(15.))
                     .text_color(|| theme().primary),
             )
-            .child(
-                ui::icon()
-                    .name(ui::IconName::ChevronsUpDown)
-                    .size(ui::Size::Sm)
-                    .text_color(|| theme().primary),
-            );
+            .when(!s.hide_header_arrow, |v| {
+                v.child(
+                    ui::icon()
+                        .name(ui::IconName::ChevronsUpDown)
+                        .size(ui::Size::Sm)
+                        .text_color(|| theme().primary),
+                )
+            });
         header = header.child(if disabled {
             trigger.into_element()
         } else {
@@ -799,6 +870,7 @@ fn header(
                     swatches: Default::default(),
                     content: trigger.into_element(),
                     label: menu.title.clone(),
+                    arrow: !s.hide_header_arrow,
                 },
                 &menu.items,
                 Some(&menu.selected),
@@ -843,7 +915,9 @@ fn choice_row(
     }
     let id = r.id.clone();
     let dropdown = matches!(r.kind, ListKind::Dropdown(_));
-    let mode = if matches!(r.kind, ListKind::Wheel(_)) {
+    let mode = if r.picker_dialog && cfg!(target_os = "android") {
+        ui::SelectMode::Dialog
+    } else if matches!(r.kind, ListKind::Wheel(_)) && cfg!(target_os = "ios") {
         ui::SelectMode::Wheel
     } else {
         ui::SelectMode::Auto
@@ -854,6 +928,7 @@ fn choice_row(
             swatches: r.swatches.clone(),
             content: trigger.into_element(),
             label: r.value.clone(),
+            arrow: true,
         },
         items,
         (!dropdown).then_some(&r.value),
@@ -878,6 +953,7 @@ struct ChoiceTrigger {
     swatches: std::collections::BTreeMap<String, u32>,
     content: AnyElement,
     label: String,
+    arrow: bool,
 }
 
 fn choice(
@@ -923,11 +999,8 @@ fn choice(
         }
         let accessory = select
             .actions_only(value.is_none())
-            .mode(if cfg!(target_os = "ios") {
-                mode
-            } else {
-                ui::SelectMode::Auto
-            })
+            .mode(mode)
+            .trigger_arrow(trigger.arrow)
             .placeholder(title.to_owned())
             .bind_content(
                 #[cfg(any(target_os = "ios", target_os = "android"))]

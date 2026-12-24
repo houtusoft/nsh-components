@@ -761,10 +761,10 @@ mod gallery_test {
         assert_eq!(background(&app, nav), selected);
         assert_eq!(background(&app, member), selected);
         app.press("text:全选").unwrap();
-        app.wait_for("text:已选 14 项").unwrap();
+        app.wait_for("text:已选 15 项").unwrap();
         assert_eq!(background(&app, "label:详情"), selected);
         app.press("text:导航").unwrap();
-        app.wait_for("text:已选 13 项").unwrap();
+        app.wait_for("text:已选 14 项").unwrap();
         assert!(!app.screen().selected(nav).unwrap());
         assert_eq!(background(&app, nav), normal);
         assert_eq!(background(&app, member), selected);
@@ -799,4 +799,30 @@ fn swatch_and_switch_style_do_not_change_action_semantics() {
     assert!(list.accepts("theme", &ListAction::Choose("蓝".into())));
     assert!(!list.accepts("theme", &ListAction::Choose("红".into())));
     assert_eq!(list.press("toggle"), Some(ListAction::Switch(false)));
+}
+
+#[test]
+fn trailing_menu_and_dialog_preserve_row_identity() {
+    let mut model = ListModel::default().section(
+        ListSection::new("group", "分组")
+            .header_menu("排序", &["默认"], "默认")
+            .header_menu_arrow(false)
+            .row(
+                ListRow::new("songs", "歌单")
+                    .glyph("♥", 0xf43f69)
+                    .trailing_menu("⋯", &["播放全部"]),
+            )
+            .row(ListRow::new("color", "主题").dialog_picker(&["红色", "蓝色"], "蓝色")),
+    );
+    assert!(model.sections[0].hide_header_arrow);
+    assert_eq!(model.press("songs"), Some(ListAction::Press));
+    let action = ListAction::Dropdown("播放全部".into());
+    assert!(model.accepts("songs", &action));
+    assert!(!model.accepts("songs", &ListAction::Dropdown("删除".into())));
+    let choice = ListAction::Choose("红色".into());
+    assert!(model.accepts("color", &choice));
+    model.editing = true;
+    assert!(!model.accepts("songs", &action));
+    assert!(!model.accepts("color", &choice));
+    assert_eq!(model.press("songs"), Some(ListAction::Select(true)));
 }

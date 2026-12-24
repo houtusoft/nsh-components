@@ -368,7 +368,7 @@ impl Anchor {
         self.dismiss(env)?;
         let title = env.new_string(state["title"].as_str().unwrap_or_default())?;
         self.popup = Default::default();
-        let system = state["system"] == true;
+
         env.call_method(
             &self.button,
             "setEnabled",
@@ -377,33 +377,12 @@ impl Anchor {
         )?;
         env.call_method(
             &self.button,
-            if system {
-                "setText"
-            } else {
-                "setContentDescription"
-            },
+            "setContentDescription",
             "(Ljava/lang/CharSequence;)V",
             &[JValue::Object(&title)],
         )?;
-        if system {
-            let scale = density(env, self.button.as_obj())?;
-            env.call_method(
-                &self.button,
-                "setCompoundDrawablesRelativeWithIntrinsicBounds",
-                "(IIII)V",
-                &[Int(0), Int(0), Int(0), Int(0)],
-            )?;
-            dot(env, self.button.as_obj(), &state["swatch"], scale)?;
-            let color = (state["color"].as_u64().unwrap_or_default() as u32).rotate_right(8) as i32;
-            env.call_method(&self.button, "setTextColor", "(I)V", &[JValue::Int(color)])?;
-        } else {
-            env.call_method(
-                &self.button,
-                "setBackgroundColor",
-                "(I)V",
-                &[JValue::Int(0)],
-            )?;
-        }
+        // 与列表配件共用透明的原生点击/长按锚点，外观交给主题化触发器。
+        env.call_method(&self.button, "setBackgroundColor", "(I)V", &[Int(0)])?;
         let dialog = state["mode"] == "Dialog";
         let ctx = self.ctx.clone();
         let items = state["items"].clone();
