@@ -16,18 +16,20 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
 @end
 @implementation NSHListMenuButton
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
-    if (self.hasRowMenu) return [super pointInside:point withEvent:event];
+    if (!self.row || self.hasRowMenu) return [super pointInside:point withEvent:event];
     NSHListCell *cell = self.row;
     return cell && CGRectContainsPoint(cell.bounds, [self convertPoint:point toView:cell]);
 }
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionAnimating>)animator {
     [self.window endEditing:YES];
     [super contextMenuInteraction:interaction willDisplayMenuForConfiguration:configuration animator:animator];
-    if (self.row.accessoryView == self) self.row.contentView.alpha = 0.6;
+    if (!self.row) self.alpha = 0.6;
+    else if (self.row.accessoryView == self) self.row.contentView.alpha = 0.6;
 }
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willEndForConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionAnimating>)animator {
     [super contextMenuInteraction:interaction willEndForConfiguration:configuration animator:animator];
-    if (self.row.accessoryView == self) self.row.contentView.alpha = 1;
+    if (!self.row) self.alpha = 1;
+    else if (self.row.accessoryView == self) self.row.contentView.alpha = 1;
 }
 @end
 
@@ -198,7 +200,8 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     if ([kind isEqual:@"choose"]) selected = self.source.rows[key][@"value"];
     if ([kind isEqual:@"headerMenu"]) selected = self.source.groups[key][@"headerMenu"][@"selected"];
     for (NSString *title in items) {
-        UIAction *action = [UIAction actionWithTitle:title image:nil identifier:nil handler:^(__unused UIAction *a){
+        UIImage *dot = [kind isEqual:@"choose"] ? NSHSelectSwatch(self.source.rows[key][@"swatches"][title]) : nil;
+        UIAction *action = [UIAction actionWithTitle:title image:dot identifier:nil handler:^(__unused UIAction *a){
             [weak send:key kind:kind value:title];
         }];
         if ([title isEqual:selected]) action.state = UIMenuElementStateOn;
@@ -230,7 +233,8 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     config.imagePlacement = NSDirectionalRectEdgeTrailing;
     config.contentInsets = NSDirectionalEdgeInsetsZero;
     config.titleLineBreakMode = NSLineBreakByTruncatingTail;
-    UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:nil];
+    NSHListMenuButton *button = [NSHListMenuButton buttonWithType:UIButtonTypeCustom];
+    button.configuration = config;
     button.showsMenuAsPrimaryAction = YES;
     button.enabled = ![menu[@"disabled"] boolValue];
     button.accessibilityValue = menu[@"selected"];
@@ -299,7 +303,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
         cell.accessoryView = toggle;
     } else if ([kind isEqual:@"choose"] || [kind isEqual:@"dropdown"] || [kind isEqual:@"wheel"]) {
         UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
-        config.title = r[@"value"];
+        config.attributedTitle = NSHSelectTitle(r[@"value"], r[@"swatches"][r[@"value"]]);
         config.baseForegroundColor = self.collectionView.tintColor;
         config.contentInsets = NSDirectionalEdgeInsetsMake(0, 8, 0, 0);
         UIImageSymbolConfiguration *sym = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightMedium scale:UIImageSymbolScaleSmall];
@@ -559,7 +563,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     if (self.presentedViewController || self.wheelPanel) return;
     NSMutableArray *items = [NSMutableArray array];
     for (NSString *label in r[@"options"])
-        [items addObject:@{@"id":label, @"label":label, @"disabled":@NO}];
+        [items addObject:@{@"id":label, @"label":label, @"disabled":@NO, @"swatch":r[@"swatches"][label] ?: NSNull.null}];
     NSDictionary *state = @{@"mode":@"Wheel", @"items":items, @"value":r[@"value"],
                             @"prompt":[@"选择" stringByAppendingString:r[@"title"]]};
     __weak typeof(self) weak = self;

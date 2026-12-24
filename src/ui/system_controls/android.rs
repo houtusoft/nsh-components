@@ -1,9 +1,13 @@
+use crate::ui::android_drawable::{density, rounded};
 use nsh::{
     ComponentContext, Components, NativeComponent,
     jni::{
         JNIEnv,
         errors::Result,
-        objects::{GlobalRef, JValue},
+        objects::{
+            GlobalRef, JObject, JValue,
+            JValueGen::{Bool, Int, Object},
+        },
     },
     proxy,
 };
@@ -15,11 +19,117 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
+
+fn track_colors<'a>(env: &mut JNIEnv<'a>, primary: i32) -> Result<JObject<'a>> {
+    let states = env.new_object_array(2, "[I", JObject::null())?;
+    let checked = env.new_int_array(1)?;
+    env.set_int_array_region(&checked, 0, &[16842912])?; // android.R.attr.state_checked
+    env.set_object_array_element(&states, 0, checked)?;
+    env.set_object_array_element(&states, 1, env.new_int_array(0)?)?;
+    let colors = env.new_int_array(2)?;
+    env.set_int_array_region(&colors, 0, &[primary, 0x66808088])?;
+    env.new_object(
+        "android/content/res/ColorStateList",
+        "([[I[I)V",
+        &[Object(&states), Object(&colors)],
+    )
+}
+
+fn layer<'a>(
+    env: &mut JNIEnv<'a>,
+    shape: &JObject<'_>,
+    vertical: i32,
+    padding: i32,
+) -> Result<JObject<'a>> {
+    let layers = env.new_object_array(1, "android/graphics/drawable/Drawable", shape)?;
+    let layer = env.new_object(
+        "android/graphics/drawable/LayerDrawable",
+        "([Landroid/graphics/drawable/Drawable;)V",
+        &[Object(&layers)],
+    )?;
+    env.call_method(
+        &layer,
+        "setLayerInset",
+        "(IIIII)V",
+        &[Int(0), Int(0), Int(vertical), Int(0), Int(vertical)],
+    )?;
+    env.call_method(
+        &layer,
+        "setPadding",
+        "(IIII)V",
+        &[Int(padding), Int(0), Int(padding), Int(0)],
+    )?;
+    Ok(layer)
+}
+
+fn switch_style(
+    env: &mut JNIEnv<'_>,
+    view: &JObject<'_>,
+    capsule: bool,
+    primary: i32,
+) -> Result<()> {
+    // 两种外观均使用真正的 Switch。颜色由 checked 状态驱动，保留系统滑动与回弹动画。
+    let scale = density(env, view)?;
+    let dp = |n: f32| (n * scale).round() as i32;
+    let thumb = rounded(env, if capsule { -1 } else { primary }, 14. * scale)?;
+    let diameter = dp(if capsule { 24. } else { 20. });
+    env.call_method(&thumb, "setSize", "(II)V", &[Int(diameter), Int(diameter)])?;
+    // Switch 会从轨道尺寸中减去滑块的 opticalInsets，直接包 InsetDrawable
+    // 会把胶囊也缩小。只在图层内部留白，轨道的左右 padding 限定滑块行程。
+    let thumb = layer(env, &thumb, dp(if capsule { 3. } else { 5. }), 0)?;
+    let track = rounded(env, primary, 15. * scale)?;
+    let width = dp(if capsule { 52. } else { 40. });
+    env.call_method(
+        &track,
+        "setSize",
+        "(II)V",
+        &[Int(width), Int(dp(if capsule { 30. } else { 14. }))],
+    )?;
+    let track = layer(
+        env,
+        &track,
+        if capsule { 0 } else { dp(8.) },
+        if capsule { dp(3.) } else { 0 },
+    )?;
+    env.call_method(view, "setBackgroundColor", "(I)V", &[Int(0)])?;
+    env.call_method(view, "setShowText", "(Z)V", &[Bool(0)])?;
+    env.call_method(view, "setSplitTrack", "(Z)V", &[Bool(0)])?;
+    env.call_method(view, "setSwitchMinWidth", "(I)V", &[Int(width)])?;
+    env.call_method(
+        view,
+        "setThumbTintList",
+        "(Landroid/content/res/ColorStateList;)V",
+        &[Object(&JObject::null())],
+    )?;
+    env.call_method(
+        view,
+        "setThumbDrawable",
+        "(Landroid/graphics/drawable/Drawable;)V",
+        &[Object(&thumb)],
+    )?;
+    env.call_method(
+        view,
+        "setTrackDrawable",
+        "(Landroid/graphics/drawable/Drawable;)V",
+        &[Object(&track)],
+    )?;
+    let track_tint = track_colors(env, primary)?;
+    env.call_method(
+        view,
+        "setTrackTintList",
+        "(Landroid/content/res/ColorStateList;)V",
+        &[Object(&track_tint)],
+    )?;
+    Ok(())
+}
+
 struct Control {
     view: GlobalRef,
     writing: Arc<AtomicBool>,
     _listener: proxy::Proxy,
     kind: &'static str,
+    capsule: bool,
+    primary: Option<i32>,
 }
 impl Control {
     fn new(env: &mut JNIEnv<'_>, kind: &'static str, ctx: ComponentContext) -> Result<Self> {
@@ -94,12 +204,22 @@ impl Control {
             writing,
             _listener: listener,
             kind,
+            capsule: true,
+            primary: None,
         })
     }
-    fn apply(&self, env: &mut JNIEnv<'_>, name: &str, v: &JsonValue) -> Result<()> {
+    fn apply(&mut self, env: &mut JNIEnv<'_>, name: &str, v: &JsonValue) -> Result<()> {
         let obj = &self.view;
         match name {
             "disabled" => {
+                if self.kind == "switch" {
+                    env.call_method(
+                        obj,
+                        "setAlpha",
+                        "(F)V",
+                        &[JValue::Float(if v == true { 0.45 } else { 1. })],
+                    )?;
+                }
                 env.call_method(
                     obj,
                     "setEnabled",
@@ -141,6 +261,17 @@ impl Control {
                 );
                 self.writing.store(false, Ordering::Relaxed);
                 result?;
+            }
+            "capsule" | "color" if self.kind == "switch" => {
+                if name == "color" {
+                    self.primary =
+                        Some((v.as_u64().unwrap_or_default() as u32).rotate_right(8) as i32);
+                } else {
+                    self.capsule = v == true;
+                }
+                if let Some(color) = self.primary {
+                    switch_style(env, obj, self.capsule, color)?;
+                }
             }
             "color" => {
                 let argb = (v.as_u64().unwrap_or_default() as u32).rotate_right(8) as i32;

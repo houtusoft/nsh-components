@@ -3,6 +3,53 @@ use crate::ui::{self, SelectItem, SelectMode, SelectValue};
 use nsh_core::prelude::*;
 
 pub fn render() -> impl IntoElement {
+    let color = signal(Some(SharedString::from("ocean")));
+    let mut variants = ui::card_content().gap_2();
+    for (name, mode, system) in [
+        ("跟随平台", SelectMode::Auto, false),
+        ("系统按钮 · 居中菜单", SelectMode::Dropdown, true),
+        ("Basic 分组菜单", SelectMode::Basic, false),
+        ("iOS 原生 Sheet", SelectMode::Sheet, false),
+        ("共享 Sheet", SelectMode::CustomSheet, false),
+        ("iOS 滚轮", SelectMode::Wheel, false),
+        ("Android 对话框", SelectMode::Dialog, false),
+        ("系统按钮 · 共享 Sheet", SelectMode::CustomSheet, true),
+        ("系统按钮 · iOS Sheet", SelectMode::Sheet, true),
+        ("系统按钮 · iOS 滚轮", SelectMode::Wheel, true),
+        ("系统按钮 · Android 对话框", SelectMode::Dialog, true),
+    ] {
+        if system && !cfg!(any(target_os = "ios", target_os = "android"))
+            || mode.unsupported_reason().is_some()
+            || mode == SelectMode::Sheet && !cfg!(target_os = "ios")
+        {
+            continue;
+        }
+        let items = crate::theme::PRESETS
+            .iter()
+            .enumerate()
+            .map(|(index, (id, _))| {
+                SelectItem::new(*id, *id).group(if index < 5 { "常用" } else { "更多" })
+            })
+            .chain([SelectItem::new("locked", "禁用颜色").disabled(true)])
+            .collect();
+        let mut select = ui::native_select(items)
+            .mode(mode)
+            .native_trigger(system)
+            .placeholder("选择主题色");
+        if system && mode == SelectMode::Dropdown {
+            select = select
+                .dropdown_align(nsh_core::overlay::Align::Center)
+                .android_dropdown_width(px(248.));
+        } else if system && mode == SelectMode::CustomSheet {
+            select = select.sheet_max_height(px(260.));
+        }
+        for (id, hex) in crate::theme::PRESETS {
+            select = select.swatch(id, hex);
+        }
+        variants = variants
+            .child(text(name))
+            .child(select.bind(move || color.get(), move |id| color.set(Some(id))));
+    }
     let standard_val = signal(Some(SharedString::from("ocean")));
     let native_val = signal(Some(SharedString::from("system")));
     let sheet_val = signal(None::<SharedString>);
@@ -102,4 +149,5 @@ pub fn render() -> impl IntoElement {
                     })),
             ),
         )
+        .child(section_desc("带色点的选择器","不同模式共用同一个选中值，可对照触发器、分组和禁用项。").child(variants))
 }

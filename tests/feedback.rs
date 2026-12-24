@@ -107,3 +107,27 @@ fn glass_search_follows_keyboard_without_remounting() {
     app.press("label:清除搜索").unwrap();
     assert!(app.shows("1. 极光青蓝"));
 }
+
+#[test]
+fn glass_toolbar_waits_for_keyboard_and_cancels_stale_hide() {
+    let mut app = render::<Glass>();
+    app.press("text:键盘").unwrap();
+    assert!(!app.shows("收起键盘"));
+    app.set_environment("显示键盘", |e| e.keyboard_height = px(320.))
+        .unwrap();
+    app.wait_for("text:收起键盘").unwrap();
+    app.set_environment("开始收起", |e| {
+        e.keyboard_duration = 250.;
+        e.keyboard_height = px(0.);
+    })
+    .unwrap();
+    assert!(app.shows("收起键盘"));
+    app.set_environment("再次弹出", |e| e.keyboard_height = px(320.))
+        .unwrap();
+    app.wait(std::time::Duration::from_millis(300)).unwrap();
+    assert!(app.shows("收起键盘"));
+    app.set_environment("收起", |e| e.keyboard_height = px(0.))
+        .unwrap();
+    app.wait(std::time::Duration::from_millis(300)).unwrap();
+    assert!(!app.shows("收起键盘"));
+}

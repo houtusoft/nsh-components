@@ -180,7 +180,7 @@ pub fn render() -> impl IntoElement {
                                             .title("NativeSheet 首页")
                                             .header_transparent(crate::gallery::transparent_header())
                                             .header_background_on_scroll(crate::gallery::transparent_header())
-                                            .header_style_with(|s| s.tint_color(|| theme().primary))
+                                            .header_style_with(crate::gallery::header_style)
                                             .header_right_items(vec![HeaderItem::new("关闭")
                                                 .on_press(move || stack_open.set(false))])
                                             .header(desktop_nav_header(
@@ -216,7 +216,7 @@ pub fn render() -> impl IntoElement {
                                             .title("二级详情")
                                             .header_transparent(crate::gallery::transparent_header())
                                             .header_background_on_scroll(crate::gallery::transparent_header())
-                                            .header_style_with(|s| s.tint_color(|| theme().primary))
+                                            .header_style_with(crate::gallery::header_style)
                                             .on_dismiss(move || pushed_detail.set(false))
                                             .header(desktop_nav_header(
                                                 "二级详情",

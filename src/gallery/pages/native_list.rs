@@ -235,6 +235,20 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
 
     use ui::ListColorPresentation::{Auto, Popover, Sheet};
     let editing = computed(move || model.with(|m| m.editing));
+    let color_option = move |key: &'static str, title: &'static str, mode| {
+        ui::dropdown_menu_radio_item()
+            .value(key)
+            .when(cfg!(target_os = "android"), |item| {
+                item.indicator_class("hidden").bg(move || {
+                    if model.with(|m| m.color_presentation == mode) {
+                        crate::theme::theme().primary.opacity(0.18)
+                    } else {
+                        AdaptiveColor::TRANSPARENT
+                    }
+                })
+            })
+            .child(title)
+    };
     let options = ui::dropdown_menu()
         .trigger(
             ui::button()
@@ -319,13 +333,9 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
                                 }
                             })
                         })
-                        .child(ui::dropdown_menu_radio_item().value("auto").child("自动"))
-                        .child(ui::dropdown_menu_radio_item().value("sheet").child("Sheet"))
-                        .child(
-                            ui::dropdown_menu_radio_item()
-                                .value("popover")
-                                .child("浮窗"),
-                        ),
+                        .child(color_option("auto", "自动", Auto))
+                        .child(color_option("sheet", "Sheet", Sheet))
+                        .child(color_option("popover", "浮窗", Popover)),
                 ),
         )
         .child(ui::dropdown_menu_separator())
@@ -384,12 +394,11 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
                         m.disabled || empty,
                     )
                 });
-                return ui::system_button_with_size(
+                return ui::system_controls::list_button(
                     if all { "取消全选" } else { "全选" },
                     ui::SystemButtonStyle::Standard,
                     disabled,
                     (100., 36.),
-                    None,
                     move || {
                         model.update(|m| {
                             if !m.editing || m.disabled {
@@ -430,12 +439,11 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
         }))
         .child(view().flex_1())
         .child(dynamic(move || {
-            ui::system_button_with_size(
+            ui::system_controls::list_button(
                 if editing.get() { "完成" } else { "编辑" },
                 ui::SystemButtonStyle::Standard,
                 false,
                 (64., 36.),
-                None,
                 move || {
                     model.update(|m| {
                         m.editing = !m.editing;
@@ -534,7 +542,7 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
                 .key(format!("native-list-{id}"))
                 .title(title)
                 .header_transparent(false)
-                .header_style_with(|s| s.tint_color(|| theme().primary))
+                .header_style_with(crate::gallery::header_style)
                 .on_dismiss(close)
                 .header(desktop_nav_header(title, Some(close), None))
                 .child(

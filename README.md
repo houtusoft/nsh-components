@@ -94,6 +94,14 @@ pub fn App() -> impl IntoElement {
 
 `native_list(model, true, on_action)` 使用 NSH Item 排版。Basic 列表默认优先使用移动端原生开关、选择器和上下文菜单。可通过 `native_list_with_options` 传入 `NativeListOptions::default().native_controls(false)`，或在移动端示例中关闭「选项 → 优先原生控件」。导航行按 `ListModel::opened` 的行 ID 保持高亮，返回时由宿主清空。
 
+Android 的 Basic 行长按菜单按整行居中，选择器仍靠右展开。系统开关默认使用胶囊样式，可用 `.android_switch_style(ui::AndroidSwitchStyle::Compact)` 切换为紧凑轨道。查看[开关与按钮](docs/controls.md)和[列表配置](docs/lists.md)。
+
+### Select 色点和弹出方式
+
+`native_select(items).swatch("ocean", 0x2563eb)` 按选项 ID 添加颜色圆点，列表行使用 `ListRow::swatch`。Gallery 的「主题切换」和 Select 示例可对照各平台的效果。`SelectMode::CustomSheet` 在所有平台强制使用共享 Sheet。下拉对齐、宽度和面板高度见[单选组件](docs/selection.md)。
+
+Gallery 的 Android 标题栏通过 `nav_page().header_style_with(...)` 设置背景色、标题色和按钮色，统一读取应用主题的 `background`、`foreground` 和 `primary`。GlassEffect 的「键盘」示例展示[随键盘出现和收起的工具栏](docs/feedback.md)。
+
 ### NativeList 分组标题菜单
 
 `ListSection::header_menu` 在标题右侧显示单选菜单。iOS 原生列表使用 UIKit 的 `UIButton` 和 `UIMenu`，Basic 列表默认优先使用移动端原生选择器，关闭原生控件或在桌面端使用 `DropdownMenu`。分组的 `.menu()` 仍用于行长按菜单，两者可以同时设置。

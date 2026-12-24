@@ -179,6 +179,8 @@ pub mod native_dialog;
 pub use native_dialog::*;
 pub mod native_list;
 pub use native_list::*;
+#[cfg(target_os = "android")]
+mod android_drawable;
 pub mod native_select;
 pub use native_select::*;
 pub mod native_sheet;

@@ -191,13 +191,16 @@ fn build_theme_model(accent: &str, custom_hex: u32, radius: &str, scheme: &str) 
     radii.push("默认");
     radii.extend(theme::RADIUS_PRESETS.iter().map(|(name, _)| *name));
 
+    let mut accent_row = ListRow::new("accent-preset", "主题色")
+        .symbol("paintpalette")
+        .picker(&presets, accent)
+        .swatch("自定义颜色", custom_hex);
+    for (name, seed) in theme::PRESETS {
+        accent_row = accent_row.swatch(name, seed);
+    }
     let mut theme_section = ListSection::new("theme", "主题")
         .footer("切换主色、全局基础圆角（默认 22pt，按钮/输入框为 radius - 2pt、卡片为 radius + 4pt）与明暗模式。")
-        .row(
-            ListRow::new("accent-preset", "主题色")
-                .symbol("paintpalette")
-                .picker(&presets, accent),
-        );
+        .row(accent_row);
 
     if accent == "自定义颜色" {
         theme_section = theme_section.row(

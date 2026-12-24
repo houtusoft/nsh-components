@@ -7,6 +7,7 @@ use nsh_components::{
 fn platform_modes() {
     assert_eq!(Mode::Basic.resolved(), Mode::Basic);
     assert_eq!(Mode::Sheet.resolved(), Mode::Sheet);
+    assert_eq!(Mode::CustomSheet.resolved(), Mode::CustomSheet);
     if !cfg!(target_os = "ios") {
         assert_eq!(Mode::Wheel.resolved(), Mode::Basic)
     }
@@ -27,6 +28,10 @@ fn controlled_selection() {
     ])
     .placeholder("选择主题")
     .mode(Mode::Sheet)
+    .dropdown_align(nsh_core::overlay::Align::Center)
+    .dropdown_edge_offset(px(8.))
+    .android_dropdown_width(px(248.))
+    .sheet_max_height(px(260.))
     .native_trigger(true);
     assert_eq!(s.label(None), "选择主题");
     assert_eq!(s.label(Some("a")), "浅色");
@@ -52,6 +57,7 @@ fn example_api() {
         "Select（nsh-longbridge 标准选择器）",
         "NativeSelect（移动端系统菜单 / Wheel / Sheet / Dialog）",
         "当前选择：ocean",
+        "带色点的选择器",
         "Auto/Wheel：system · Sheet：未选择",
     ] {
         assert!(app.screen().texts().contains(&title), "{title}");
@@ -74,6 +80,8 @@ fn Controlled() -> impl IntoElement {
                 SelectItem::new("b", "Blocked").disabled(true),
                 SelectItem::new("c", "Charlie"),
             ])
+            .swatch("a", 0x000000)
+            .swatch("c", 0xffffff)
             .mode(Mode::Basic)
             .bind(
                 move || value.get(),
@@ -91,7 +99,8 @@ fn Controlled() -> impl IntoElement {
                 SelectItem::new("one", "First"),
                 SelectItem::new("two", "Second"),
             ])
-            .mode(Mode::Sheet)
+            .mode(Mode::CustomSheet)
+            .swatch("one", 0xff00ff)
             .placeholder("Pick")
             .bind(|| None, move |_| count.update(|c| *c += 1)),
         )

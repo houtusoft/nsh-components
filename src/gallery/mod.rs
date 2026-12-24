@@ -19,6 +19,16 @@ use nsh_core::{
     prelude::*,
 };
 
+fn header_style(s: nsh_core::element::StyleRefinement) -> nsh_core::element::StyleRefinement {
+    let s = s.tint_color(|| theme().primary);
+    if cfg!(target_os = "android") {
+        s.bg(|| theme().background)
+            .text_color(|| theme().foreground)
+    } else {
+        s
+    }
+}
+
 /// 对标 iOS `systemGroupedBackground` 的画布底色：浅色模式下为柔和浅灰以衬托白色卡片，深色模式下为纯黑。
 pub(super) fn page_bg() -> Hsla {
     color(AdaptiveColor::new(rgb(0xf2f2f7), rgb(0x000000)))
@@ -283,7 +293,7 @@ fn example_pages(
                 .title(title)
                 .header_transparent(transparent)
                 .header_background_on_scroll(transparent)
-                .header_style_with(|s| s.tint_color(|| theme().primary))
+                .header_style_with(crate::gallery::header_style)
                 .on_dismiss(close)
                 .header(desktop_nav_header(title, Some(close), None));
             if key == "native-list" {
@@ -319,7 +329,7 @@ fn component_examples_stack(
         .header_large_title(!in_sheet)
         .header_transparent(transparent_header())
         .header_background_on_scroll(transparent_header())
-        .header_style_with(|s| s.tint_color(|| theme().primary))
+        .header_style_with(crate::gallery::header_style)
         .header(desktop_nav_header(
             "组件示例",
             None::<fn()>,
@@ -424,7 +434,7 @@ fn debug_panel_stack(
         .header_large_title(!in_sheet)
         .header_transparent(transparent_header())
         .header_background_on_scroll(transparent_header())
-        .header_style_with(|s| s.tint_color(|| theme().primary))
+        .header_style_with(crate::gallery::header_style)
         .header(desktop_nav_header(
             home_title,
             None::<fn()>,
@@ -515,7 +525,7 @@ fn debug_panel_stack(
                             .header_large_title(is_large)
                             .header_transparent(transparent_header())
                             .header_background_on_scroll(transparent_header())
-                            .header_style_with(|s| s.tint_color(|| theme().primary))
+                            .header_style_with(crate::gallery::header_style)
                             .on_dismiss(close_section)
                             .header(desktop_nav_header(title, Some(close_section), None))
                             .child(render_section(&key))
@@ -542,7 +552,7 @@ fn debug_panel_stack(
                                 .title(title)
                                 .header_transparent(transparent_header())
                                 .header_background_on_scroll(transparent_header())
-                                .header_style_with(|s| s.tint_color(|| theme().primary))
+                                .header_style_with(crate::gallery::header_style)
                                 .header_right_items(vec![HeaderItem::new("关闭").on_press(dismiss)])
                                 .header_right(
                                     ui::button()

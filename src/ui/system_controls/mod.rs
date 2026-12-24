@@ -70,6 +70,40 @@ fn control(kind: &str, label: &str, disabled: bool) -> nsh_core::element::Native
         })
 }
 
+pub(crate) fn list_button(
+    label: &'static str,
+    style: SystemButtonStyle,
+    disabled: bool,
+    size: (f32, f32),
+    press: impl Fn() + 'static,
+) -> impl IntoElement {
+    #[cfg(target_os = "ios")]
+    {
+        system_button_with_size(label, style, disabled, size, None, press)
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = style;
+        nsh_longbridge::button()
+            .variant(nsh_longbridge::ButtonVariant::Ghost)
+            .w(px(size.0))
+            .h(px(size.1))
+            .px_1()
+            .disabled(disabled)
+            .text_color(|| theme().primary)
+            .on_press(move |_: &_| press())
+            .child(label)
+    }
+}
+
+/// Android 系统 Switch 的轨道与滑块外观。其他平台保留默认控件。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AndroidSwitchStyle {
+    #[default]
+    Capsule,
+    Compact,
+}
+
 /// 移动端原生开关（iOS `UISwitch` / Android `Switch`），桌面端回退为 `nsh-longbridge` 的 `switch()`。
 /// 由宿主保存受控布尔值，开关与标签共用同一变更回调。
 pub fn system_switch(
@@ -78,9 +112,26 @@ pub fn system_switch(
     disabled: bool,
     change: impl Fn(bool) + Copy + 'static,
 ) -> impl IntoElement {
+    system_switch_with_style(
+        label,
+        checked,
+        disabled,
+        AndroidSwitchStyle::default(),
+        change,
+    )
+}
+
+/// 选择 Android 开关外观，控件手势与状态仍由系统 Switch 处理。
+pub fn system_switch_with_style(
+    label: &'static str,
+    checked: impl Fn() -> bool + Copy + 'static,
+    disabled: bool,
+    style: AndroidSwitchStyle,
+    change: impl Fn(bool) + Copy + 'static,
+) -> impl IntoElement {
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {
-        let _ = theme;
+        let _ = style;
         nsh_longbridge::switch()
             .accessibility_label(label)
             .checked(checked)
@@ -94,7 +145,7 @@ pub fn system_switch(
             .flex_row()
             .items_center()
             .gap(px(if cfg!(target_os = "ios") { 12. } else { 8. }))
-            .child(switch_control(label, checked, disabled, change))
+            .child(switch_control(label, checked, disabled, style, change))
             .child(
                 view()
                     .disabled(disabled)
@@ -111,6 +162,7 @@ pub(super) fn switch_control(
     label: &str,
     checked: impl Fn() -> bool + 'static,
     disabled: bool,
+    style: AndroidSwitchStyle,
     change: impl Fn(bool) + 'static,
 ) -> impl IntoElement {
     use nsh_core::JsonValue;
@@ -123,7 +175,15 @@ pub(super) fn switch_control(
     #[cfg(target_os = "android")]
     let width = 54.;
     let revision = signal(0u32);
-    control("switch", label, disabled)
+    let control = control("switch", label, disabled);
+    #[cfg(target_os = "android")]
+    let control = control.prop(
+        "capsule",
+        JsonValue::from(style == AndroidSwitchStyle::Capsule),
+    );
+    #[cfg(target_os = "ios")]
+    let _ = style;
+    control
         .w(px(width))
         .h(px(32.))
         .prop("value", move || {

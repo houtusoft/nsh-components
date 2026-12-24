@@ -39,6 +39,17 @@ pub fn render() -> impl IntoElement {
         ));
     }
 
+    #[cfg(target_os = "android")]
+    {
+        let compact = signal(true);
+        systems = systems.child(ui::system_switch_with_style(
+            "紧凑型轨道",
+            move || compact.get(),
+            false,
+            ui::AndroidSwitchStyle::Compact,
+            move |on| compact.set(on),
+        ));
+    }
     view()
         .gap_4()
         .child(

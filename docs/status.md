@@ -1,5 +1,12 @@
 # 进度与验收
 
+## 2026-12-24 Android Basic 列表与跨平台选择器
+
+- Android 导航行合并按压和导航选中背景，行菜单按整行居中，输入行标题支持长按。标题栏使用应用主题，Basic 行首图标使用主色。示例编辑操作与列表取色面板只在 iOS 使用系统按钮。
+- Android 开关提供 Capsule 和 Compact。单选菜单用主色背景标记，保留禁用项。Select 和列表支持按值设置色点，新增 CustomSheet 和下拉定位配置。GlassEffect 增加「键盘」示例。
+- Android API 35 模拟器录屏检查导航高亮，验证两种行菜单、输入行长按、排序、取色按钮、开关外观、分组单选、Dialog 与键盘工具栏。iPhone 17 Pro 模拟器（iOS 26.4.1）验证主题色菜单、分组 Sheet、滚轮、共享选择器及工具栏显隐。
+- 默认测试 21 项、Gallery 测试 75 项。检查包括示例配置、格式、full、示例包、工作区与两端严格 Clippy、发布清单、Android arm64 和 iOS 模拟器 Debug 构建。尚未覆盖真机、其他 Android 厂商系统及 iOS 15 运行时。
+
 ## 2026-12-24 NativeList 示例 Tabs 与 Basic 编辑高亮
 
 - iOS 示例用小号 Tabs 切换「原生 / Basic」，编辑时仍在同一位置显示「全选 / 取消全选」。

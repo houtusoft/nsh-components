@@ -106,16 +106,28 @@ pub(super) fn body(
                             | ListKind::Dropdown(_)
                             | ListKind::Wheel(_)
                     );
+                let menu = if has_menu {
+                    Some(RowMenu {
+                        actions,
+                        system: system_menu,
+                        #[cfg(target_os = "android")]
+                        anchor: element_ref(),
+                        #[cfg(target_os = "android")]
+                        shared_open: signal(false),
+                    })
+                } else {
+                    None
+                };
                 let mut content = row(
                     model,
                     &m,
                     r,
                     native,
                     show_icons,
-                    label_menu.then_some((actions, system_menu)),
+                    menu.filter(|_| label_menu),
                     send,
                 );
-                if has_menu && !label_menu {
+                if let Some(menu) = menu.filter(|_| !label_menu) {
                     #[cfg(target_os = "ios")]
                     if full_preview {
                         // 用真实的行做菜单预览。只有分组外侧圆角，分割线留在原位。
@@ -130,7 +142,14 @@ pub(super) fn body(
                         card = card.child(wrapper);
                         continue;
                     }
-                    content = context_menu(content, actions, r.id.clone(), system_menu, send);
+                    content = context_menu(content, menu, &r.id, send);
+                }
+                #[cfg(target_os = "android")]
+                if let Some(menu) = menu {
+                    content = view()
+                        .child(content)
+                        .child(menu.android_anchor(r.id.clone(), send))
+                        .into_element();
                 }
                 card = card.child(content);
             }
@@ -151,35 +170,136 @@ pub(super) fn body(
     })
 }
 
+#[derive(Clone, Copy)]
+struct RowMenu<'a> {
+    actions: &'a [String],
+    system: bool,
+    #[cfg(target_os = "android")]
+    anchor: nsh_core::element::ElementRef,
+    #[cfg(target_os = "android")]
+    shared_open: Signal<bool>,
+}
+
+#[cfg(target_os = "android")]
+impl RowMenu<'_> {
+    fn android_anchor(self, key: String, send: impl Fn(&str, ListAction) + 'static) -> AnyElement {
+        if !self.system {
+            let open = self.shared_open;
+            let mut menu = ui::dropdown_menu()
+                .open(move || Some(open.get()))
+                .align(nsh_core::overlay::Align::Center)
+                .trigger(view().w_full().h(px(0.)))
+                .on_open_change(move |e: &nsh_longbridge::DropdownMenuEvent| {
+                    if let nsh_longbridge::DropdownMenuEvent::OpenChange(next, _) = e {
+                        open.set(*next);
+                    }
+                });
+            let send = std::rc::Rc::new(send);
+            for action in self.actions {
+                let key = key.clone();
+                let value = action.clone();
+                let send = send.clone();
+                menu = menu.child(
+                    ui::dropdown_menu_item()
+                        .on_select(move || send(&key, ListAction::Menu(value.clone())))
+                        .child(action.clone()),
+                );
+            }
+            return crate::theme::theme_scope()
+                .tokens(crate::theme::ScopeTokens::new().set("menu-presentation", 1))
+                .absolute()
+                .bottom(px(0.))
+                .left(px(0.))
+                .right(px(0.))
+                .child(menu)
+                .into_element();
+        }
+        let items: Vec<_> = self
+            .actions
+            .iter()
+            .map(|action| serde_json::json!({"id":action,"label":action}))
+            .collect();
+        // 不接管触摸，只提供整行宽度与底边坐标。输入框仍有自己的文本编辑菜单。
+        native("nsh-components/select")
+            .absolute()
+            .inset_0()
+            .accessibility_elements_hidden(true)
+            .pointer_events(PointerEvents::None)
+            .element_ref(&self.anchor)
+            .prop("state", move || {
+                let rgba = |color| nsh_core::Color::from(nsh_core::element::color(color)).0;
+                serde_json::json!({
+                    "items": items, "actionsOnly": true, "mode": "Context",
+                    "background": rgba(theme().card),
+                    "foreground": rgba(theme().card_foreground),
+                    "color": rgba(theme().primary),
+                })
+            })
+            .on_native_event(move |e: &nsh_core::element::NativeEvent| {
+                if e.name.as_ref() == "change"
+                    && let Some(id) = e.data.as_str()
+                {
+                    send(&key, ListAction::Menu(id.into()));
+                }
+            })
+            .into_element()
+    }
+}
+
 fn context_menu(
     content: AnyElement,
-    actions: &[String],
-    key: String,
-    system: bool,
+    menu: RowMenu<'_>,
+    key: &str,
     send: impl Fn(&str, ListAction) + Copy + 'static,
 ) -> AnyElement {
-    if system {
-        let items = actions
-            .iter()
-            .map(|action| nsh_base::MenuButtonItem::new(action.clone(), action.clone()))
-            .collect::<Vec<_>>();
-        return nsh_base::context_menu()
+    #[cfg(target_os = "android")]
+    {
+        let _ = (send, key);
+        // NSH 识别长按和滚动取消，实际菜单使用整行底部的独立锚点。
+        let anchor = menu.anchor;
+        let system = menu.system;
+        let open = menu.shared_open;
+        nsh_base::context_menu()
             .trigger(content)
-            .items(items)
-            .on_select(move |id: &SharedString| send(&key, ListAction::Menu(id.to_string())))
-            .into_element();
+            .open(Some(false))
+            .on_open_change(move |event: &nsh_base::ContextMenuEvents| {
+                if matches!(event, nsh_base::ContextMenuEvents::OpenChange(true, _)) {
+                    if system {
+                        anchor.command("open", nsh_core::JsonValue::Null);
+                    } else {
+                        open.set(true);
+                    }
+                }
+            })
+            .into_element()
     }
-    let mut menu = ui::context_menu().trigger(content);
-    for action in actions {
-        let value = action.clone();
-        let key = key.clone();
-        menu = menu.child(
-            ui::dropdown_menu_item()
-                .on_select(move || send(&key, ListAction::Menu(value.clone())))
-                .child(action.clone()),
-        );
+    #[cfg(not(target_os = "android"))]
+    {
+        let key = key.to_owned();
+        let actions = menu.actions;
+        if menu.system {
+            let items = actions
+                .iter()
+                .map(|action| nsh_base::MenuButtonItem::new(action.clone(), action.clone()))
+                .collect::<Vec<_>>();
+            return nsh_base::context_menu()
+                .trigger(content)
+                .items(items)
+                .on_select(move |id: &SharedString| send(&key, ListAction::Menu(id.to_string())))
+                .into_element();
+        }
+        let mut menu = ui::context_menu().trigger(content);
+        for action in actions {
+            let value = action.clone();
+            let key = key.clone();
+            menu = menu.child(
+                ui::dropdown_menu_item()
+                    .on_select(move || send(&key, ListAction::Menu(value.clone())))
+                    .child(action.clone()),
+            );
+        }
+        menu.into_element()
     }
-    menu.into_element()
 }
 
 fn row(
@@ -188,7 +308,7 @@ fn row(
     r: &ListRow,
     native: bool,
     show_icons: bool,
-    label_menu: Option<(&[String], bool)>,
+    label_menu: Option<RowMenu<'_>>,
     send: impl Fn(&str, ListAction) + Copy + 'static,
 ) -> AnyElement {
     let disabled = m.disabled || r.disabled || (m.editing && !r.selectable);
@@ -238,16 +358,23 @@ fn row(
     }
     if show_icons && let Some(icon) = symbol(&r.symbol) {
         row = row.child(
-            ui::item_media()
-                .w(px(28.))
-                .child(ui::icon().name(icon).w(px(22.)).h(px(22.))),
+            ui::item_media().w(px(28.)).child(
+                ui::icon()
+                    .name(icon)
+                    .text_color(|| theme().primary)
+                    .w(px(22.))
+                    .h(px(22.)),
+            ),
         );
     }
     // 行菜单与右侧控件分区，让输入框和选择器各自处理长按。
-    if let Some((actions, system)) = label_menu {
+    if let Some(menu) = label_menu {
         let title = view()
             .flex_row()
             .items_center()
+            .when(!choice_menu, |v| {
+                v.min_h(px(minimum.max(input_height + 16.))).px_4()
+            })
             .when(choice_menu, |v| {
                 v.min_h(px(minimum)).py(px(12.)).px_3().bg(|| theme().card)
             })
@@ -256,14 +383,9 @@ fn row(
             view()
                 .flex_1()
                 .min_w_0()
+                .when(!choice_menu, |v| v.mx(px(-16.)).my(px(-8.)))
                 .when(choice_menu, |v| v.mx(px(-12.)))
-                .child(context_menu(
-                    title.into_element(),
-                    actions,
-                    r.id.clone(),
-                    system,
-                    send,
-                )),
+                .child(context_menu(title.into_element(), menu, &r.id, send)),
         );
     } else {
         row = row.child(label);
@@ -312,6 +434,7 @@ fn row(
                         &r.title,
                         checked,
                         disabled,
+                        r.android_switch_style,
                         move |v| send(&id, ListAction::Switch(v)),
                     ));
                 } else {
@@ -417,7 +540,10 @@ fn row(
         .then(|| animated_value(0.));
     let mut button = nsh_base::button()
         .hover(|v| v.bg(|| theme().accent))
-        .active(|v| v.bg(|| theme().card_foreground.opacity(0.14)))
+        .when(
+            !(cfg!(target_os = "android") && !m.editing && r.kind == ListKind::Navigation),
+            |b| b.active(|v| v.bg(|| theme().card_foreground.opacity(0.14))),
+        )
         .focus_visible(|v| v.border_2().border_color(|| theme().ring))
         .on_press(move || {
             if let Some(action) = model.with_untracked(|m| m.press(&key)) {
@@ -450,16 +576,60 @@ fn row(
         }
         #[cfg(not(target_os = "ios"))]
         {
-            button = button.bg(move || {
-                if selected.get() {
-                    theme().card_foreground.opacity(0.14)
-                } else {
-                    AdaptiveColor::TRANSPARENT
-                }
-            });
+            // Android 的 active 会先于导航模型回写被移除。按下与 opened 共用一层背景，
+            // 短暂延后释放按压态，滚动取消或宿主没有导航时也能自行复位。
+            #[cfg(target_os = "android")]
+            let pressed = signal(false);
+            #[cfg(target_os = "android")]
+            {
+                let release = stored(None::<Spawned<()>>);
+                let clear = move || {
+                    if let Some(timer) = release.replace(None) {
+                        timer.cancel();
+                    }
+                    release.replace(Some(set_timeout(
+                        std::time::Duration::from_millis(40),
+                        move || pressed.set(false),
+                    )));
+                };
+                button = button
+                    .on_press_down(move || {
+                        if let Some(timer) = release.replace(None) {
+                            timer.cancel();
+                        }
+                        pressed.set(true);
+                    })
+                    .on_press_up(clear);
+                // 长按菜单会取消 press，NSH 不再分发 PressUp，仍可观察原始触摸序列结束。
+                return view()
+                    .on_touch(move |event: &nsh_core::TouchEvent| match event.phase {
+                        nsh_core::TouchPhase::End => clear(),
+                        nsh_core::TouchPhase::Cancel => pressed.set(false),
+                        _ => {}
+                    })
+                    .child(
+                        button
+                            .bg(move || nav_background(selected.get() || pressed.get()))
+                            .child(row),
+                    )
+                    .into_element();
+            }
+            #[cfg(not(target_os = "android"))]
+            {
+                button = button.bg(move || nav_background(selected.get()));
+            }
         }
     }
     button.child(row).into_element()
+}
+
+#[cfg(not(target_os = "ios"))]
+fn nav_background(on: bool) -> AdaptiveColor {
+    if on {
+        theme().card_foreground.opacity(0.14)
+    } else {
+        AdaptiveColor::TRANSPARENT
+    }
 }
 
 fn checkmark() -> impl IntoElement {
@@ -619,6 +789,7 @@ fn header(
             choice(
                 ChoiceTrigger {
                     row: None,
+                    swatches: Default::default(),
                     content: trigger.into_element(),
                     label: menu.title.clone(),
                 },
@@ -643,6 +814,9 @@ fn choice_row(
     send: impl Fn(&str, ListAction) + Copy + 'static,
 ) -> AnyElement {
     let trigger = ui::item_actions()
+        .when_some(r.swatches.get(&r.value), |v, hex| {
+            v.child(ui::native_select::swatch(*hex))
+        })
         .gap_1()
         .child(
             text(r.value.clone())
@@ -670,6 +844,7 @@ fn choice_row(
     choice(
         ChoiceTrigger {
             row: Some(row),
+            swatches: r.swatches.clone(),
             content: trigger.into_element(),
             label: r.value.clone(),
         },
@@ -693,6 +868,7 @@ fn choice_row(
 
 struct ChoiceTrigger {
     row: Option<ui::ItemElement>,
+    swatches: std::collections::BTreeMap<String, u32>,
     content: AnyElement,
     label: String,
 }
@@ -721,40 +897,47 @@ fn choice(
             .child(view().max_w(relative(0.55)).child(content))
             .when_some(pulse, |row, pulse| row.child(tap_layer(pulse)))
             .into_element(),
-        None => content,
+        None => view()
+            .opacity(move || if open.get() { 0.6_f32 } else { 1. })
+            .child(content)
+            .into_element(),
     };
     if native {
         let current = signal(selected);
         let target = element_ref();
-        let accessory = ui::native_select(
+        let mut select = ui::native_select(
             items
                 .iter()
                 .map(|s| ui::SelectItem::new(s.clone(), s.clone()))
                 .collect(),
-        )
-        .actions_only(value.is_none())
-        .mode(if cfg!(target_os = "ios") {
-            mode
-        } else {
-            ui::SelectMode::Auto
-        })
-        .placeholder(title.to_owned())
-        .bind_content(
-            #[cfg(any(target_os = "ios", target_os = "android"))]
-            Some(ui::native_select::ListSelectTrigger {
-                #[cfg(target_os = "android")]
-                content: trigger.content,
-                target,
-                open,
-                on_tap: pulse.map(|_| Box::new(tap) as Box<dyn Fn()>),
-                label: trigger.label.clone(),
-                header,
-            }),
-            move || current.get(),
-            move |v| choose(v.to_string()),
         );
+        for (key, hex) in trigger.swatches {
+            select = select.swatch(key, hex);
+        }
+        let accessory = select
+            .actions_only(value.is_none())
+            .mode(if cfg!(target_os = "ios") {
+                mode
+            } else {
+                ui::SelectMode::Auto
+            })
+            .placeholder(title.to_owned())
+            .bind_content(
+                #[cfg(any(target_os = "ios", target_os = "android"))]
+                Some(ui::native_select::ListSelectTrigger {
+                    #[cfg(target_os = "android")]
+                    content: trigger.content,
+                    target,
+                    open,
+                    on_tap: pulse.map(|_| Box::new(tap) as Box<dyn Fn()>),
+                    label: trigger.label.clone(),
+                    header,
+                }),
+                move || current.get(),
+                move |v| choose(v.to_string()),
+            );
         if header {
-            return accessory;
+            return wrap(accessory);
         }
         // 右侧原生按钮直接接收手势，正文轻点再请求同一按钮展开。
         return nsh_base::button()
@@ -771,6 +954,7 @@ fn choice(
             })
             .into_element();
     }
+    let swatches = trigger.swatches;
     let trigger = wrap(
         view()
             .on_long_press(move || open.set(true))
@@ -800,12 +984,21 @@ fn choice(
         });
     if let Some(value) = selected {
         let mut group = ui::dropdown_menu_radio_group()
-            .value(Some(value))
+            .value(Some(value.clone()))
             .on_change(move |v: &SharedString| choose(v.to_string()));
         for item in items {
             group = group.child(
                 ui::dropdown_menu_radio_item()
                     .value(item.clone())
+                    .when(cfg!(target_os = "android"), |v| {
+                        v.indicator_class("hidden")
+                            .when(item.as_str() == value.as_str(), |v| {
+                                v.bg(|| theme().primary.opacity(0.18))
+                            })
+                    })
+                    .when_some(swatches.get(item), |v, hex| {
+                        v.child(ui::native_select::swatch(*hex))
+                    })
                     .child(item.clone()),
             );
         }
@@ -822,5 +1015,11 @@ fn choice(
             );
         }
     }
+    #[cfg(target_os = "android")]
+    return crate::theme::theme_scope()
+        .tokens(crate::theme::ScopeTokens::new().set("menu-presentation", 1))
+        .child(menu)
+        .into_element();
+    #[cfg(not(target_os = "android"))]
     menu.into_element()
 }

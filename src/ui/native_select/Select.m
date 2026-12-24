@@ -1,17 +1,61 @@
 #import "Select.h"
 
+// 同一张原色图片用于菜单、触发器和表单。浅色和深色背景上均保留细描边。
+UIImage *NSHSelectSwatch(id hex) {
+    if (![hex isKindOfClass:NSNumber.class]) return nil;
+    uint32_t rgb = [hex unsignedIntValue];
+    UIColor *color = [UIColor colorWithRed:((rgb>>16)&255)/255. green:((rgb>>8)&255)/255. blue:(rgb&255)/255. alpha:1];
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(18,18)];
+    UIImage *image = [renderer imageWithActions:^(__unused UIGraphicsImageRendererContext *context) {
+        UIBezierPath *dot = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(0.5,0.5,17,17)];
+        [color setFill];
+        [dot fill];
+        [[UIColor colorWithWhite:0.5 alpha:0.35] setStroke];
+        dot.lineWidth = 0.75;
+        [dot stroke];
+    }];
+    return [image imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+}
+NSAttributedString *NSHSelectTitle(NSString *title, id hex) {
+    UIImage *dot = NSHSelectSwatch(hex);
+    if (!dot) return [[NSAttributedString alloc] initWithString:title];
+    NSTextAttachment *attachment = [NSTextAttachment new];
+    attachment.image = dot;
+    attachment.bounds = CGRectMake(0,-3,16,16);
+    NSMutableAttributedString *text = [[NSAttributedString attributedStringWithAttachment:attachment] mutableCopy];
+    [text appendAttributedString:[[NSAttributedString alloc] initWithString:[@"  " stringByAppendingString:title]]];
+    return text;
+}
+
 @interface NSHCSelectPanel : UITableViewController <UIPickerViewDataSource, UIPickerViewDelegate>
 @property(nonatomic,copy) NSArray<NSDictionary *> *rows;
+@property(nonatomic,copy) NSArray<NSArray<NSDictionary *> *> *sections;
 @property(nonatomic,copy) NSString *value;
 @property(nonatomic,copy) void (^commit)(NSString *);
 @property(nonatomic,strong) UIPickerView *wheel;
+@property(nonatomic,copy) void (^closed)(void);
 @end
 
 @implementation NSHCSelectPanel
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancel)];
-    if (self.wheel) {
+    if (!self.wheel) {
+        // 只合并相邻同名组，保持条目的原顺序。
+        NSMutableArray *sections = [NSMutableArray array];
+        NSMutableArray *current = nil;
+        NSString *group = nil;
+        for (NSDictionary *row in self.rows) {
+            NSString *next = row[@"group"] ?: @"";
+            if (![next isEqual:group]) {
+                group = next;
+                current = [NSMutableArray array];
+                [sections addObject:current];
+            }
+            [current addObject:row];
+        }
+        self.sections = sections;
+    } else {
         self.wheel.delegate = self;
         self.wheel.dataSource = self;
         // 导航栏与底部安全区之外的空间全部留给滚轮。
@@ -31,6 +75,13 @@
         if (index != NSNotFound) [self.wheel selectRow:index inComponent:0 animated:NO];
     }
 }
+- (void)viewDidDisappear:(BOOL)animated {
+    [super viewDidDisappear:animated];
+    if (self.closed && (self.navigationController.isBeingDismissed || !self.navigationController.presentingViewController)) {
+        self.closed();
+        self.closed = nil;
+    }
+}
 - (void)cancel { [self dismissViewControllerAnimated:YES completion:nil]; }
 - (void)done {
     NSInteger i = [self.wheel selectedRowInComponent:0];
@@ -40,15 +91,24 @@
 - (CGFloat)pickerView:(UIPickerView *)picker rowHeightForComponent:(NSInteger)c { return 36; }
 - (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)picker { return 1; }
 - (NSInteger)pickerView:(UIPickerView *)picker numberOfRowsInComponent:(NSInteger)c { return self.rows.count; }
-- (NSString *)pickerView:(UIPickerView *)picker titleForRow:(NSInteger)i forComponent:(NSInteger)c { return self.rows[i][@"label"]; }
-- (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section { return self.wheel ? 0 : self.rows.count; }
+- (NSAttributedString *)pickerView:(UIPickerView *)picker attributedTitleForRow:(NSInteger)i forComponent:(NSInteger)c {
+    return NSHSelectTitle(self.rows[i][@"label"], self.rows[i][@"swatch"]);
+}
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)table { return self.sections.count; }
+- (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section {
+    return self.sections[section].count;
+}
+- (NSString *)tableView:(UITableView *)table titleForHeaderInSection:(NSInteger)section {
+    NSString *title = self.sections[section].firstObject[@"group"];
+    return title.length ? title : nil;
+}
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
-    NSDictionary *item = self.rows[path.row];
+    NSDictionary *item = self.sections[path.section][path.row];
     UITableViewCell *cell = [table dequeueReusableCellWithIdentifier:@"item"];
     if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"item"];
     UIListContentConfiguration *content = cell.defaultContentConfiguration;
     content.text = item[@"label"];
-    content.secondaryText = item[@"group"];
+    content.image = NSHSelectSwatch(item[@"swatch"]);
     content.textProperties.numberOfLines = 0;
     cell.contentConfiguration = content;
     cell.userInteractionEnabled = ![item[@"disabled"] boolValue];
@@ -57,7 +117,7 @@
     return cell;
 }
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
-    self.commit(self.rows[path.row][@"id"]);
+    self.commit(self.sections[path.section][path.row][@"id"]);
     [self cancel];
 }
 @end
@@ -107,7 +167,14 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
 @implementation NSHCSelect
 - (CGPoint)menuAttachmentPointForConfiguration:(UIContextMenuConfiguration *)configuration {
     // 独立选择器的触摸区域可能占满整行，菜单仍贴着尾部箭头。
-    return CGPointMake(CGRectGetMaxX(self.bounds) - 12, CGRectGetMidY(self.bounds));
+    NSString *align = self.selectionState[@"align"];
+    id offset = self.selectionState[@"edgeOffset"];
+    CGFloat width = CGRectGetWidth(self.bounds);
+    CGFloat inset = MIN(width, [offset isKindOfClass:NSNumber.class] ? [offset doubleValue] : 12.);
+    BOOL start = [align isEqual:@"start"];
+    if (self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft) start = !start;
+    CGFloat x = [align isEqual:@"center"] ? width / 2. : (start ? inset : width - inset);
+    return CGPointMake(x, CGRectGetMidY(self.bounds));
 }
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionAnimating>)animator {
     [self.window endEditing:YES];
@@ -147,6 +214,10 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
 - (void)presentPanel:(BOOL)tapped {
     if (!self.enabled || !self.window || self.panel) return;
     [self.window endEditing:YES];
+    if ([self.selectionState[@"mode"] isEqual:@"CustomSheet"]) {
+        if (self.tap) self.tap();
+        return;
+    }
     UIResponder *owner = self;
     while (owner && ![owner isKindOfClass:UIViewController.class]) owner = owner.nextResponder;
     UIViewController *vc = (UIViewController *)owner;
@@ -156,6 +227,15 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
     self.panel = NSHShowSelectPanel(vc, self.selectionState, self.tintColor, ^(NSString *key) {
         [weak choose:key];
     });
+    if (self.panel) {
+        if (self.visibility) self.visibility(1);
+        NSHCSelectPanel *content = (NSHCSelectPanel *)self.panel.topViewController;
+        content.closed = ^{
+            NSHCSelect *button = weak;
+            if (button.visibility) button.visibility(0);
+            button.panel = nil;
+        };
+    }
 }
 - (void)choose:(NSString *)key {
     if (self.emit && self.window && self.enabled) self.emit(key.UTF8String);
@@ -195,7 +275,7 @@ void nsh_select_update(NSHCSelect *button, NSString *json) {
                 NSFontAttributeName: [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline]
             }];
         } else {
-            config.title = state[@"title"];
+            config.attributedTitle = NSHSelectTitle(state[@"title"],state[@"swatch"]);
         }
         UIImageSymbolConfiguration *sym = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightMedium scale:UIImageSymbolScaleSmall];
         config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:sym];
@@ -217,7 +297,7 @@ void nsh_select_update(NSHCSelect *button, NSString *json) {
             group = item[@"group"];
             children = [NSMutableArray array];
         }
-        UIAction *action = [UIAction actionWithTitle:item[@"label"] image:nil identifier:nil handler:^(UIAction *__unused a) { [weak choose:item[@"id"]]; }];
+        UIAction *action = [UIAction actionWithTitle:item[@"label"] image:NSHSelectSwatch(item[@"swatch"]) identifier:nil handler:^(UIAction *__unused a) { [weak choose:item[@"id"]]; }];
         action.state = [item[@"id"] isEqual:state[@"value"]] ? UIMenuElementStateOn : UIMenuElementStateOff;
         if ([item[@"disabled"] boolValue]) action.attributes = UIMenuElementAttributesDisabled;
         [children addObject:action];

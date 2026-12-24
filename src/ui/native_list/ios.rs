@@ -136,6 +136,7 @@ pub(super) fn table(
                             "symbol": r.symbol,
                             "kind": if m.editing { "select" } else { kind },
                             "options": options,
+                            "swatches": r.swatches,
                             "haptics": r.switch_haptics,
                             "swatch": swatch,
                             "menu": m.actions(s, r),

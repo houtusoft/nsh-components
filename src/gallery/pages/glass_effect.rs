@@ -233,6 +233,28 @@ fn GlassEffectPage(cx: Scope<NoEvent>) -> impl IntoElement {
     let radius_idx = signal(1usize);
     let query = signal(String::new());
     let playing = signal(false);
+    let editor = signal(String::new());
+    let toolbar = signal(false);
+    let pending_hide = stored(None::<Spawned<()>>);
+    // iOS 在动画起点就可能报告最终高度。保留工具栏到收起动画末段；
+    // 交互式收起逐帧给出高度，重新弹出则取消上次的隐藏任务。
+    effect(move || {
+        let height = nsh_core::element::keyboard_height();
+        let duration = nsh_core::element::keyboard_duration();
+        if let Some(job) = pending_hide.replace(None) {
+            job.cancel();
+        }
+        if height > px(0.) {
+            toolbar.set(true);
+        } else if duration > 0. && toolbar.get_untracked() {
+            pending_hide.replace(Some(set_timeout(
+                std::time::Duration::from_millis((duration * 0.85) as u64),
+                move || toolbar.set(false),
+            )));
+        } else {
+            toolbar.set(false);
+        }
+    });
     let last = signal("尚未操作".to_string());
 
     let available = ui::ios_glass_available();
@@ -336,7 +358,7 @@ fn GlassEffectPage(cx: Scope<NoEvent>) -> impl IntoElement {
                                                 preview_mode.set(v.clone())
                                             })
                                             .child(
-                                                ui::tabs_list()
+                                                ui::tabs_list().size(ui::Size::Sm)
                                                     .child(
                                                         ui::tabs_trigger()
                                                             .value("bottom")
@@ -359,11 +381,17 @@ fn GlassEffectPage(cx: Scope<NoEvent>) -> impl IntoElement {
                                                     )
                                                     .child(
                                                         ui::tabs_trigger()
-                                                            .value("hidden")
-                                                            .child("隐藏"),
+                                                            .value("keyboard")
+                                                            .child("键盘"),
+                                                    )
+                                                    .child(
+                                                        ui::tabs_trigger().value("hidden").child("隐藏"),
                                                     ),
                                             ),
                                     )
+                                    .child(when(move ||preview_mode.get().as_ref()=="keyboard",move ||{
+                                        ui::search_field(editor,"输入文字以显示键盘工具栏",move |_|nsh_core::element::dismiss_keyboard(),||{})
+                                    }))
                                     .child(
                                         view()
                                             .gap_1()
@@ -690,6 +718,16 @@ fn GlassEffectPage(cx: Scope<NoEvent>) -> impl IntoElement {
             let mode = preview_mode.get();
             if mode.as_ref() == "hidden" {
                 return view();
+            }
+            if mode.as_ref()=="keyboard" {
+                return view().absolute().bottom(px(0.)).left(px(16.)).right(px(16.)).mb_keyboard_plus(px(8.))
+                    .child(when(toolbar,move || {
+                        apply_glass_surface(kind(),interactive.get(),tint_idx.get(),tint_alpha_idx.get(),radius_idx.get(),true)
+                            .flex_row().items_center().justify_between().px_4().py_1()
+                            .child(text(move ||format!("{} 个字符",editor.get().chars().count())))
+                            .child(ui::button().variant(ui::ButtonVariant::Ghost).on_press(move |_: &_|editor.set(String::new())).child("清空"))
+                            .child(ui::button().variant(ui::ButtonVariant::Ghost).on_press(move |_: &_|nsh_core::element::dismiss_keyboard()).child("收起键盘"))
+                    }));
             }
             if mode.as_ref() == "search" {
                 // 同一底边取键盘与安全区的较大值，键盘高度由 NSH 在原生动画中更新。

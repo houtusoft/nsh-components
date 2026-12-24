@@ -758,3 +758,22 @@ mod gallery_test {
         app.wait_for("text:已选 0 项").unwrap();
     }
 }
+
+#[test]
+fn swatch_and_switch_style_do_not_change_action_semantics() {
+    let picker = ListRow::new("theme", "主题")
+        .picker(&["蓝", "白"], "白")
+        .swatch("蓝", 0xff123456)
+        .swatch("白", 0xffffff);
+    assert_eq!(picker.swatches["蓝"], 0x123456);
+    let toggle = ListRow::new("toggle", "同步").switch(true);
+    assert_eq!(toggle.android_switch_style, AndroidSwitchStyle::Capsule);
+    let list = ListModel::default().section(
+        ListSection::new("s", "设置")
+            .row(picker)
+            .row(toggle.android_switch_style(AndroidSwitchStyle::Compact)),
+    );
+    assert!(list.accepts("theme", &ListAction::Choose("蓝".into())));
+    assert!(!list.accepts("theme", &ListAction::Choose("红".into())));
+    assert_eq!(list.press("toggle"), Some(ListAction::Switch(false)));
+}

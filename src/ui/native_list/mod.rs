@@ -59,6 +59,8 @@ pub struct ListRow {
     pub selectable: bool,
     pub checked: bool,
     pub switch_haptics: bool,
+    pub android_switch_style: ui::AndroidSwitchStyle,
+    pub swatches: std::collections::BTreeMap<String, u32>,
     pub menu: Option<Vec<String>>,
 }
 
@@ -75,6 +77,8 @@ impl Default for ListRow {
             selectable: false,
             checked: false,
             switch_haptics: true,
+            android_switch_style: Default::default(),
+            swatches: Default::default(),
             menu: None,
         }
     }
@@ -116,6 +120,17 @@ impl ListRow {
     /// 点按开关行的触觉反馈。直接拨动 UISwitch 时由系统处理。
     pub fn switch_haptics(mut self, enabled: bool) -> Self {
         self.switch_haptics = enabled;
+        self
+    }
+
+    pub fn android_switch_style(mut self, style: ui::AndroidSwitchStyle) -> Self {
+        self.android_switch_style = style;
+        self
+    }
+
+    /// 为指定选项添加 RGB 色点，键与 picker 或 wheel 的选项名一致。
+    pub fn swatch(mut self, key: impl Into<String>, rgb: u32) -> Self {
+        self.swatches.insert(key.into(), rgb & 0xffffff);
         self
     }
 

@@ -115,12 +115,11 @@ pub(super) fn picker(
                         .flex_row()
                         .items_center()
                         .justify_between()
-                        .child(ui::system_button_with_size(
+                        .child(ui::system_controls::list_button(
                             "取消",
                             ui::SystemButtonStyle::Glass,
                             false,
                             (76., 44.),
-                            None,
                             close,
                         ))
                         .child(
@@ -129,12 +128,11 @@ pub(super) fn picker(
                                 .text_size(px(16.))
                                 .font_weight(FontWeight::SEMIBOLD),
                         )
-                        .child(ui::system_button_with_size(
+                        .child(ui::system_controls::list_button(
                             "完成",
                             ui::SystemButtonStyle::Glass,
                             false,
                             (76., 44.),
-                            None,
                             move || {
                                 send(
                                     &id,
