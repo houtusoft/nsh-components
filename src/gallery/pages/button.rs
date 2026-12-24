@@ -206,8 +206,8 @@ pub fn render() -> impl IntoElement {
         )
         .child(
             section_desc(
-                "移动端系统原生按钮与 iOS 26 液态玻璃",
-                "iOS 默认为无背景纯文字按钮（Standard），另提供 Filled 实心样式；iOS 26+ 支持 Glass / ProminentGlass 液态玻璃，iOS 26 以下 Glass 默认回退纯文字、ProminentGlass 回退实心；桌面端回退 nsh-longbridge::Button。",
+                if cfg!(target_os = "android") { "Android 系统原生按钮" } else { "移动端系统原生按钮与 iOS 26 液态玻璃" },
+                if cfg!(target_os = "android") { "使用主题主色和原生水波纹，支持自定义宽高。长按可观察按压反馈。" } else { "iOS 默认为无背景纯文字按钮（Standard），另提供 Filled 实心样式；iOS 26+ 支持 Glass / ProminentGlass 液态玻璃，iOS 26 以下 Glass 默认回退纯文字、ProminentGlass 回退实心；桌面端回退 nsh-longbridge::Button。" },
             )
             .child(
                 ui::card_content().gap_3().child(
@@ -222,10 +222,10 @@ pub fn render() -> impl IntoElement {
                             increment,
                         ))
                         .child(ui::system_button_with_size(
-                            "Glass",
+                            if cfg!(target_os = "android") { "大按钮" } else { "Glass" },
                             Glass,
                             false,
-                            (120., 44.),
+                            if cfg!(target_os = "android") { (144., 64.) } else { (120., 44.) },
                             Some("sparkles"),
                             increment,
                         ))

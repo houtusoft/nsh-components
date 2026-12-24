@@ -36,6 +36,7 @@ pub(super) fn picker(
     id: String,
     title: String,
     sheet: bool,
+    open: impl Fn() -> bool + 'static,
     close: impl Fn() + Copy + 'static,
     send: impl Fn(&str, ListAction) + Copy + 'static,
 ) -> AnyElement {
@@ -53,61 +54,64 @@ pub(super) fn picker(
             .into_element();
     }
 
-    use nsh_base::{ColorChannel, ColorFormat, ColorPickerEvent};
-    let initial = model.with_untracked(|m| {
-        m.find(&id)
-            .and_then(|(_, row)| match row.kind {
-                ListKind::Color(hex) => Some(ui::hex_to_hsla(hex)),
-                _ => None,
-            })
-            .unwrap_or_default()
-    });
-    let draft = signal(initial);
-    let mut swatches = view().flex_row().justify_between();
-    for hex in ui::DEFAULT_SWATCHES {
-        swatches = swatches.child(
-            ui::color_swatch()
-                .color(Some(ui::hex_to_hsla(hex)))
-                .accessibility_label(format!("#{hex:06x}")),
-        );
-    }
-    let panel = ui::color_picker()
-        .flex_1()
-        .gap_2()
-        .value(move || Some(draft.get()))
-        .on_change(move |event: &ColorPickerEvent| {
-            if let ColorPickerEvent::Change(next, _) = event {
-                draft.set(*next);
-            }
-        })
-        .child(
-            view()
-                .flex_row()
-                .rounded(px(6.))
-                .overflow_hidden()
-                .child(preview("原色", move || initial))
-                .child(preview("新色", move || draft.get())),
-        )
-        .child(
-            ui::color_area()
-                .flex_1()
-                .accessibility_label("饱和度和亮度"),
-        )
-        .child(ui::color_slider(ColorChannel::Hue).accessibility_label("色相"))
-        .child(ui::color_slider(ColorChannel::Brightness).accessibility_label("亮度"))
-        .child(ui::color_field(ColorFormat::Hex))
-        .child(swatches);
     ui::native_sheet()
-        .open(true)
+        .open(open)
         .detents(vec![SheetDetent::Height(px(480.))])
         .grabber(false)
         .close_on_swipe(false)
-        .on_open_change(move |open: &bool| {
-            if !*open {
-                close();
+        .on_open_change(move |next: &bool| {
+            if !*next {
+                close()
             }
         })
-        .child(
+        .child(when(true, move || {
+            // 每次挂载内容时重新读取原色，取消后不保留上次草稿。
+            let id = id.clone();
+            let title = title.clone();
+            use nsh_base::{ColorChannel, ColorFormat, ColorPickerEvent};
+            let initial = model.with_untracked(|m| {
+                m.find(&id)
+                    .and_then(|(_, row)| match row.kind {
+                        ListKind::Color(hex) => Some(ui::hex_to_hsla(hex)),
+                        _ => None,
+                    })
+                    .unwrap_or_default()
+            });
+            let draft = signal(initial);
+            let mut swatches = view().flex_row().justify_between();
+            for hex in ui::DEFAULT_SWATCHES {
+                swatches = swatches.child(
+                    ui::color_swatch()
+                        .color(Some(ui::hex_to_hsla(hex)))
+                        .accessibility_label(format!("#{hex:06x}")),
+                );
+            }
+            let panel = ui::color_picker()
+                .flex_1()
+                .gap_2()
+                .value(move || Some(draft.get()))
+                .on_change(move |event: &ColorPickerEvent| {
+                    if let ColorPickerEvent::Change(next, _) = event {
+                        draft.set(*next);
+                    }
+                })
+                .child(
+                    view()
+                        .flex_row()
+                        .rounded(px(6.))
+                        .overflow_hidden()
+                        .child(preview("原色", move || initial))
+                        .child(preview("新色", move || draft.get())),
+                )
+                .child(
+                    ui::color_area()
+                        .flex_1()
+                        .accessibility_label("饱和度和亮度"),
+                )
+                .child(ui::color_slider(ColorChannel::Hue).accessibility_label("色相"))
+                .child(ui::color_slider(ColorChannel::Brightness).accessibility_label("亮度"))
+                .child(ui::color_field(ColorFormat::Hex))
+                .child(swatches);
             view()
                 .flex_1()
                 .px_4()
@@ -159,8 +163,8 @@ pub(super) fn picker(
                             ))
                         })
                         .child(panel),
-                ),
-        )
+                )
+        }))
         .into_element()
 }
 

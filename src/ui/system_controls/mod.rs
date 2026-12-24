@@ -104,6 +104,21 @@ pub enum AndroidSwitchStyle {
     Compact,
 }
 
+/// 共享开关，移动端默认在用户切换时提供一次系统触感。
+pub fn switch() -> nsh_longbridge::SwitchElement {
+    switch_with_haptics(true)
+}
+
+/// 保留原开关 Builder，额外控制触感，不影响业务的 on_change 回调。
+pub fn switch_with_haptics(enabled: bool) -> nsh_longbridge::SwitchElement {
+    let control = nsh_longbridge::switch();
+    if enabled && cfg!(any(target_os = "ios", target_os = "android")) {
+        control.on_change(|_: &bool| haptic(Haptic::Selection))
+    } else {
+        control
+    }
+}
+
 /// 移动端原生开关（iOS `UISwitch` / Android `Switch`），桌面端回退为 `nsh-longbridge` 的 `switch()`。
 /// 由宿主保存受控布尔值，开关与标签共用同一变更回调。
 pub fn system_switch(
@@ -202,7 +217,7 @@ pub(super) fn switch_control(
         })
 }
 
-/// 系统滑块的触感以数值分档。快速跨越多档只反馈一次。
+/// 滑块的触感以数值分档。快速跨越多档只反馈一次。
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum SliderHaptics {
     #[default]
@@ -212,7 +227,6 @@ pub enum SliderHaptics {
     Interval(f64),
 }
 
-#[cfg(any(test, target_os = "android", target_os = "ios"))]
 impl SliderHaptics {
     fn crossed(self, previous: f64, next: f64, step: f64) -> bool {
         let interval = match self {
@@ -220,9 +234,65 @@ impl SliderHaptics {
             Self::Interval(n) if n.is_finite() && n > 0. => n,
             _ => step.max(1.),
         };
-        let bucket = |v: f64| (v.clamp(0., 100.) / interval).floor();
+        let bucket = |v: f64| (v / interval).floor();
         bucket(previous) != bucket(next)
     }
+}
+
+#[derive(Clone, Copy, Default)]
+struct SliderGesture {
+    previous: Option<nsh_longbridge::SliderValue>,
+    last_tick: Option<std::time::Instant>,
+}
+
+impl SliderGesture {
+    fn tick(
+        &mut self,
+        feedback: SliderHaptics,
+        value: nsh_longbridge::SliderValue,
+        now: std::time::Instant,
+    ) -> bool {
+        let crossed = self.previous.replace(value).is_none_or(|old| {
+            feedback.crossed(old.start(), value.start(), 0.)
+                || feedback.crossed(old.end(), value.end(), 0.)
+        });
+        if feedback == SliderHaptics::Off
+            || !crossed
+            || self.last_tick.is_some_and(|last| {
+                now.saturating_duration_since(last) < std::time::Duration::from_millis(50)
+            })
+        {
+            return false;
+        }
+        self.last_tick = Some(now);
+        true
+    }
+}
+
+/// 共享滑块，移动端默认每跨过一个数值单位提供一次触感。
+pub fn slider() -> nsh_longbridge::SliderElement {
+    slider_with_haptics(SliderHaptics::Auto)
+}
+
+/// 以一次用户操作为单位计档，支持单值、双滑块和自定义范围。
+pub fn slider_with_haptics(feedback: SliderHaptics) -> nsh_longbridge::SliderElement {
+    let control = nsh_longbridge::slider();
+    if feedback == SliderHaptics::Off || !cfg!(any(target_os = "ios", target_os = "android")) {
+        return control;
+    }
+    use nsh_longbridge::SliderValue;
+    let gesture = std::rc::Rc::new(std::cell::Cell::new(SliderGesture::default()));
+    let reset = gesture.clone();
+    control
+        .on_change(move |value: &SliderValue| {
+            let mut state = gesture.get();
+            let tick = state.tick(feedback, *value, std::time::Instant::now());
+            gesture.set(state);
+            if tick {
+                haptic(Haptic::Selection);
+            }
+        })
+        .on_change_end(move |_: &SliderValue| reset.set(SliderGesture::default()))
 }
 
 /// 移动端原生单值横向滑块（iOS `UISlider` / Android `SeekBar`，范围 0..=100，步长 0 表示连续）。
@@ -366,6 +436,8 @@ fn slider_haptics_follow_value_buckets() {
     assert!(!Interval(10.).crossed(12., 19., 1.));
     assert!(Interval(10.).crossed(20., 19., 1.));
     assert!(Interval(f64::NAN).crossed(4., 5., 5.));
+    assert!(Interval(5.).crossed(-6., -5., 0.));
+    assert!(Auto.crossed(110., 111., 0.));
 }
 
 #[cfg(any(test, target_os = "android"))]
@@ -386,4 +458,21 @@ fn switch_track_follows_thumb() {
     assert_eq!(blend_track(primary, 0.), 0x66808088);
     assert_eq!(blend_track(primary, 0.5), 0xb35184bbu32 as i32);
     assert_eq!(blend_track(primary, 1.), primary);
+}
+
+#[cfg(test)]
+#[test]
+fn shared_slider_limits_both_thumbs_without_delayed_ticks() {
+    use SliderHaptics::{Interval, Off};
+    use nsh_longbridge::SliderValue::Range;
+    let start = std::time::Instant::now();
+    let at = |ms| start + std::time::Duration::from_millis(ms);
+    let mut drag = SliderGesture::default();
+    let interval = Interval(5.);
+    assert!(drag.tick(interval, Range(1., 20.), start));
+    assert!(!drag.tick(interval, Range(5., 20.), at(12)));
+    assert!(!drag.tick(interval, Range(6., 20.), at(55)));
+    assert!(drag.tick(interval, Range(6., 40.), at(65)));
+    assert!(drag.tick(interval, Range(11., 40.), at(115)));
+    assert!(!SliderGesture::default().tick(Off, Range(10., 20.), start));
 }

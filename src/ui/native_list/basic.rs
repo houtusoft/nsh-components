@@ -474,16 +474,15 @@ fn row(
                 let open = signal(false);
                 let sheet = m.color_presentation.sheet(nsh_core::element::os());
                 let title = r.title.clone();
-                let panel = move || {
-                    color::picker(
-                        model,
-                        id.clone(),
-                        title.clone(),
-                        sheet,
-                        move || open.set(false),
-                        send,
-                    )
-                };
+                let panel = color::picker(
+                    model,
+                    id,
+                    title,
+                    sheet,
+                    move || open.get(),
+                    move || open.set(false),
+                    send,
+                );
                 let pulse = animated_value(0.);
                 let trigger = view().child(row).child(tap_layer(pulse));
                 return if sheet {
@@ -496,14 +495,14 @@ fn row(
                                 })
                                 .child(trigger),
                         )
-                        .child(when(open, panel))
+                        .child(panel)
                         .into_element()
                 } else {
                     ui::popover()
                         .align(nsh_core::overlay::Align::End)
                         .trigger(trigger)
                         .on_open(move || play_tap(pulse))
-                        .child(panel())
+                        .child(panel)
                         .into_element()
                 };
             }
@@ -684,7 +683,7 @@ fn basic_switch(
     send: impl Fn(&str, ListAction) + 'static,
 ) -> impl IntoElement {
     let id = r.id.clone();
-    ui::switch()
+    ui::switch_with_haptics(r.switch_haptics)
         .checked(checked)
         .disabled(disabled)
         .accessibility_label(r.title.clone())

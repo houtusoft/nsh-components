@@ -166,9 +166,6 @@ pub fn render() -> impl IntoElement {
                             .detents(vec![SheetDetent::Fraction(Percentage(0.85))])
                             .on_open_change(move |open: &bool| {
                                 stack_open.set(*open);
-                                if !*open {
-                                    pushed_detail.set(false);
-                                }
                             })
                             .child(
                                 nsh_base::nav_stack()
@@ -212,6 +209,7 @@ pub fn render() -> impl IntoElement {
                                     .child(when(pushed_detail, move || {
                                         nsh_base::nav_page()
                                             .key("demo-sheet-detail")
+                                            .child(ui::sheet_page_back().on_back(move || pushed_detail.set(false)))
                                             .title("二级详情")
                                             .header_transparent(crate::gallery::transparent_header())
                                             .header_background_on_scroll(crate::gallery::transparent_header())

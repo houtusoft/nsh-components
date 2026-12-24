@@ -295,6 +295,7 @@ fn example_pages(
                 .header_background_on_scroll(transparent)
                 .header_style_with(crate::gallery::header_style)
                 .on_dismiss(close)
+                .child(ui::sheet_page_back().on_back(close))
                 .header(desktop_nav_header(title, Some(close), None));
             if key == "native-list" {
                 pages::native_list::screens(screen)
@@ -516,7 +517,7 @@ fn debug_panel_stack(
                 .child(when(
                     move || active_section.get().is_some(),
                     move || {
-                        let key = active_section.get().unwrap_or_default();
+                        let key = active_section.get_untracked().unwrap_or_default();
                         let title = section_title(&key);
                         let is_large = key == "component-examples" && !in_sheet;
                         nsh_base::nav_page()
@@ -527,70 +528,71 @@ fn debug_panel_stack(
                             .header_background_on_scroll(transparent_header())
                             .header_style_with(crate::gallery::header_style)
                             .on_dismiss(close_section)
+                            .child(ui::sheet_page_back().on_back(close_section))
                             .header(desktop_nav_header(title, Some(close_section), None))
                             .child(render_section(&key))
                     },
                 ))
                 .child(example_pages(active_example, close_example)),
         )
-        // 分区嵌套 NativeSheet
-        .child(when(
-            move || sheet_section.get().is_some(),
-            move || {
-                let key = sheet_section.get().unwrap_or_default();
-                let title = section_title(&key);
-                let dismiss = move || sheet_section.set(None);
-                let close_rc: std::rc::Rc<dyn Fn()> = std::rc::Rc::new(dismiss);
-                let body: AnyElement = if key == "component-examples" {
-                    component_examples_stack(true, Some(close_rc))
-                } else {
-                    nsh_base::nav_stack()
-                        .flex_1()
-                        .child(
-                            nsh_base::nav_page()
-                                .key(format!("sheet-{key}"))
-                                .title(title)
-                                .header_transparent(transparent_header())
-                                .header_background_on_scroll(transparent_header())
-                                .header_style_with(crate::gallery::header_style)
-                                .header_right_items(vec![HeaderItem::new("关闭").on_press(dismiss)])
-                                .header_right(
-                                    ui::button()
-                                        .variant(ui::ButtonVariant::Ghost)
-                                        .size(ui::Size::Sm)
-                                        .on_press(move |_: &_| dismiss())
-                                        .child("关闭"),
-                                )
-                                .header(desktop_nav_header(
-                                    title,
-                                    None::<fn()>,
-                                    Some(
+        // 保留 Sheet 外壳，内容在每次打开时按当次分区创建，退出动画期间沿用原页面。
+        .child(
+            ui::native_sheet()
+                .open(move || sheet_section.get().is_some())
+                .detents(vec![
+                    SheetDetent::Medium,
+                    SheetDetent::Fraction(Percentage(0.85)),
+                ])
+                .on_open_change(move |open: &bool| {
+                    if !*open {
+                        sheet_section.set(None);
+                    }
+                })
+                .child(when(true, move || {
+                    let key = sheet_section.get_untracked().unwrap_or_default();
+                    let title = section_title(&key);
+                    let dismiss = move || sheet_section.set(None);
+                    let close_rc: std::rc::Rc<dyn Fn()> = std::rc::Rc::new(dismiss);
+                    if key == "component-examples" {
+                        component_examples_stack(true, Some(close_rc))
+                    } else {
+                        nsh_base::nav_stack()
+                            .flex_1()
+                            .child(
+                                nsh_base::nav_page()
+                                    .key(format!("sheet-{key}"))
+                                    .title(title)
+                                    .header_transparent(transparent_header())
+                                    .header_background_on_scroll(transparent_header())
+                                    .header_style_with(crate::gallery::header_style)
+                                    .header_right_items(vec![
+                                        HeaderItem::new("关闭").on_press(dismiss),
+                                    ])
+                                    .header_right(
                                         ui::button()
                                             .variant(ui::ButtonVariant::Ghost)
                                             .size(ui::Size::Sm)
                                             .on_press(move |_: &_| dismiss())
-                                            .child("关闭")
-                                            .into_element(),
-                                    ),
-                                ))
-                                .child(render_section(&key)),
-                        )
-                        .into_element()
-                };
-                ui::native_sheet()
-                    .open(true)
-                    .detents(vec![
-                        SheetDetent::Medium,
-                        SheetDetent::Fraction(Percentage(0.85)),
-                    ])
-                    .on_open_change(move |open: &bool| {
-                        if !*open {
-                            dismiss();
-                        }
-                    })
-                    .child(body)
-            },
-        ))
+                                            .child("关闭"),
+                                    )
+                                    .header(desktop_nav_header(
+                                        title,
+                                        None::<fn()>,
+                                        Some(
+                                            ui::button()
+                                                .variant(ui::ButtonVariant::Ghost)
+                                                .size(ui::Size::Sm)
+                                                .on_press(move |_: &_| dismiss())
+                                                .child("关闭")
+                                                .into_element(),
+                                        ),
+                                    ))
+                                    .child(render_section(&key)),
+                            )
+                            .into_element()
+                    }
+                })),
+        )
         // 面板模式：以 NativeSheet 打开完整调试首页（限制为 85% 高度，避免 iOS 26 满高变色）
         .child(when(
             move || !in_sheet,

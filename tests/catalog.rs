@@ -107,3 +107,33 @@ fn desktop_header_round_trip() {
     app.press("text:关闭").unwrap();
     app.wait_for("text:以 NativeSheet 打开调试首页").unwrap();
 }
+
+#[test]
+fn android_sheet_sections_reopen_with_current_content() {
+    let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<Browser>());
+    cfg.viewport = nsh_core::Size::new(px(420.), px(1000.));
+    cfg.environment.os = Os::Android;
+    cfg.environment.idiom = Idiom::Phone;
+    let mut app = Headless::start(cfg).unwrap();
+    app.first_render().unwrap();
+    app.press("text:分区嵌套 NativeSheet").unwrap();
+    for (entry, expected) in [
+        ("主题切换", "主题模式"),
+        ("关于", "运行环境"),
+        ("组件示例", "NativeList"),
+    ] {
+        app.press(&format!("text:{entry}")).unwrap();
+        app.wait_for(&format!("text:{expected}")).unwrap();
+        if entry == "组件示例" {
+            app.press("text:NativeList").unwrap();
+            app.press("text:导航").unwrap();
+            app.wait_for("text:工作区详情").unwrap();
+            app.back().unwrap();
+            app.wait_for("text:成员").unwrap();
+            app.back().unwrap();
+            app.wait_for("text:NativeList").unwrap();
+        }
+        app.back().unwrap();
+        app.wait_for("text:调试分区").unwrap();
+    }
+}

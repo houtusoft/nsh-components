@@ -249,7 +249,7 @@ pub(super) fn table(
                 (title, m.color_presentation.sheet(nsh_core::element::os()))
             });
             let close = move || picking_color.set(None);
-            let panel = color::picker(model, id, title, sheet, close, send);
+            let panel = color::picker(model, id, title, sheet, || true, close, send);
             if sheet {
                 return panel;
             }

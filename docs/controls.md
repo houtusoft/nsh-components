@@ -1,6 +1,6 @@
 # 开关、滑块与按钮
 
-共享版通过 `ui::switch()`、`ui::slider()`、`ui::button()` 返回带样式的 NSH Builder。需要无样式版本时使用 `base`。开关由调用方保存布尔值，`switch_sized(ControlSize::Small)` 可改变尺寸。滑块接受 `SliderValue::Single` 和 `SliderValue::Range`，支持受控值、初始值、键盘调节和结束回调。按钮加载期间同时设置 `busy` 和 `disabled`。
+共享版通过 `ui::switch()`、`ui::slider()`、`ui::button()` 返回带样式的 NSH Builder。需要无样式版本时使用 `base`。开关由调用方保存布尔值，`ui::switch().size(ui::Size::Sm)` 可改变尺寸。滑块接受 `SliderValue::Single` 和 `SliderValue::Range`，支持受控值、初始值、键盘调节和结束回调。按钮加载期间同时设置 `busy` 和 `disabled`。
 
 | 公开入口 | iOS | Android | 桌面 |
 | --- | --- | --- | --- |
@@ -18,6 +18,16 @@ Android 两种外观的系统开关默认使用系统选择触感，遵循设备
 
 移动端 `system_slider` 默认开启 `SliderHaptics::Auto`。连续滑块的触感档距为 1，步进滑块使用步长且档距至少为 1。只有用户操作使数值跨档时才触发，一次变化跨过多档也只触发一次。外部设值不会触发。iOS 使用 Selection，Android 14 起使用 SEGMENT_FREQUENT_TICK，旧版使用 CLOCK_TICK。实际震感受设备和系统设置影响。
 
-例如 `ui::system_slider_with_haptics("音量", move || volume.get(), 5., false, ui::SliderHaptics::Interval(10.), move |v| volume.set(v))` 每次调节 5，每跨 10 反馈一次。传入 `SliderHaptics::Off` 可关闭组件附加的反馈。共享 `ui::slider()` 保持上游行为。
+例如 `ui::system_slider_with_haptics("音量", move || volume.get(), 5., false, ui::SliderHaptics::Interval(10.), move |v| volume.set(v))` 每次调节 5，每跨 10 反馈一次。传入 `SliderHaptics::Off` 可关闭组件附加的反馈。
+
+共享控件沿用上游 Builder，iOS 和 Android 默认调用系统选择触感。开关在用户触发变更时反馈，滑块在一次操作的首次值变化时反馈，之后按数值分档，默认档距为 1。同一次拖动中相邻反馈至少间隔 50 毫秒，跨过多档只反馈一次。区间两端都有效。程序设值不会触发，桌面端不附加触感。
+
+```rust
+let silent_switch = ui::switch_with_haptics(false);
+let silent_slider = ui::slider_with_haptics(ui::SliderHaptics::Off);
+let stepped = ui::slider_with_haptics(ui::SliderHaptics::Interval(5.)).step(1.);
+```
+
+Android 的 `system_button` 由 `android.widget.Button` 处理点击、焦点和禁用。所有样式均使用主题主色胶囊、主色前景文字和圆角水波纹，自定义尺寸使用 `system_button_with_size`。
 
 启用 gallery 后可通过 `gallery::page("switch")`、`gallery::page("slider")` 和 `gallery::page("button")` 打开示例。运行 `cargo test --features gallery --test controls --test switch` 验证开关状态联动、拒绝写入、禁用、音量预设、键盘调节和保存计时。移动目标编译检查无法验证手势、原生外观、触感、屏幕阅读器或退出重进，需要另行在设备验收。

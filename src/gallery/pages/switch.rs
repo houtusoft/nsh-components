@@ -71,10 +71,10 @@ pub fn render() -> impl IntoElement {
                         view()
                             .gap_1()
                             .child(
-                                ui::switch()
+                                ui::switch_with_haptics(false)
                                     .checked(auto_update)
                                     .on_change(move |v: &bool| auto_update.set(*v))
-                                    .child("自动更新"),
+                                    .child("自动更新（无触感）"),
                             )
                             .child(note("在空闲时自动下载最新内容。")),
                     ),

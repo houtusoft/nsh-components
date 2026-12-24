@@ -544,6 +544,7 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
                 .header_transparent(false)
                 .header_style_with(crate::gallery::header_style)
                 .on_dismiss(close)
+                .child(ui::sheet_page_back().on_back(close))
                 .header(desktop_nav_header(title, Some(close), None))
                 .child(
                     view().flex_1().p_4().bg(page_bg).child(

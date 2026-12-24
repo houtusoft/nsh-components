@@ -163,10 +163,10 @@ pub use nsh_longbridge::{
     progress, radio_group, radio_group_item, resizable_panel, resizable_panel_group, scroll_area,
     select, selection_bar, selection_bar_action, selection_bar_separator, separator,
     set_translator, sheet, sheet_close, sheet_content, sheet_description, sheet_footer,
-    sheet_header, sheet_title, shimmer, skeleton, slider, spinner, stepper, stepper_item, switch,
-    table, table_body, table_caption, table_cell, table_footer, table_head, table_header,
-    table_row, tabs, tabs_close, tabs_content, tabs_list, tabs_trigger, textarea, time_field,
-    toast, toaster, toaster_outlet, toggle, toggle_group, toggle_group_item, tooltip, tree,
+    sheet_header, sheet_title, shimmer, skeleton, spinner, stepper, stepper_item, table,
+    table_body, table_caption, table_cell, table_footer, table_head, table_header, table_row, tabs,
+    tabs_close, tabs_content, tabs_list, tabs_trigger, textarea, time_field, toast, toaster,
+    toaster_outlet, toggle, toggle_group, toggle_group_item, tooltip, tree,
 };
 
 pub mod color_picker;

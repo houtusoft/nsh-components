@@ -364,6 +364,11 @@ mod gallery_test {
             app.press("text:取消").unwrap();
             app.wait_for_gone("text:完成", std::time::Duration::from_secs(2))
                 .unwrap();
+            app.press("text:颜色").unwrap();
+            app.wait_for("text:完成").unwrap();
+            app.press("text:完成").unwrap();
+            app.wait_for_gone("text:完成", std::time::Duration::from_secs(2))
+                .unwrap();
         }
     }
 

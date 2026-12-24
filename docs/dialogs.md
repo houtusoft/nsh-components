@@ -14,9 +14,22 @@
 
 ## Sheet
 
-`ui::sheet()` 使用共享面板，默认显示抓手、允许下滑关闭，保留上游的 detents、footer 和事件。受控调用方应在用户切换档位或关闭时更新状态。示例含 40%、60%、100% 三档，40%、65%、90% 百分比档位，嵌套面板，NavStack，按内容实测高度调整的自动档位，以及输入框和固定或随内容滚动的操作区。自动档位最高取窗口高度的 85%，长内容继续滚动。
+`ui::sheet()` 返回共享面板。使用 `ui::native_sheet()` 时，iOS 默认采用 PageSheet，设置 `.form(true)` 使用 FormSheet。Android 和桌面使用共享底部面板，按档位映射高度。
 
-iOS 另有 `ui::native_sheet(false)` 和 `ui::native_sheet(true)`，分别使用 PageSheet 和 FormSheet。iOS 15 的自定义高度由系统映射到可用档位。Android 和桌面只提供共享版。示例使用 PageSheet，iOS 导航页有系统关闭按钮。
+让 NativeSheet 保持挂载，将可见性绑定到 `.open(open)`，在 `.on_open_change(move |next: &bool| open.set(*next))` 中更新状态。关闭时直接卸载外层面板会跳过退出动画。面板内容按需挂载，适合在打开时读取本次详情或创建取色草稿。
+
+Android 系统返回键先到达弹窗。每个推入的页面在自身内容中挂载一个返回处理器，处理器随页面卸载。多层时优先处理最后挂载的页面，根页不挂载，返回会关闭面板。遮罩和允许的下滑仍直接关闭面板。其他平台忽略该处理器。
+
+```rust
+let pop = move || detail.set(false);
+let page = nsh_base::nav_page()
+    .key("detail")
+    .on_dismiss(pop)
+    .child(ui::sheet_page_back().on_back(pop))
+    .child(text("详情"));
+```
+
+完整示例见 [NativeSheet 的嵌套导航](../src/gallery/pages/native_sheet.rs)。
 
 ## Toast
 

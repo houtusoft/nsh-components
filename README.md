@@ -96,6 +96,10 @@ pub fn App() -> impl IntoElement {
 
 Android 的 Basic 行长按菜单按整行居中，行尾选择器仍靠右展开，独立原生 Select 默认居中。系统开关默认使用胶囊样式，可用 `.android_switch_style(ui::AndroidSwitchStyle::Compact)` 切换为紧凑轨道。轨道颜色跟随滑块位置变化。
 
+移动端共享 `ui::switch()` 与 `ui::slider()` 默认提供系统触感，可用 `ui::switch_with_haptics(false)` 和 `ui::slider_with_haptics(ui::SliderHaptics::Off)` 分别关闭。Android 原生按钮使用主题色胶囊和系统水波纹。
+
+`ui::native_sheet()` 通过 `.open(open)` 控制显隐，关闭时保持挂载以播放退出动画。Android 内部导航的非首页可挂载 `ui::sheet_page_back().on_back(pop)`，让系统返回键先退出当前页。详见[面板示例](docs/dialogs.md#sheet)。
+
 移动端 `system_slider` 默认按数值分档提供触感。`system_slider_with_haptics` 支持自定义档距和关闭反馈。将 `native_dialog()` 生成的选项传给 `ui::show_native_dialog(options).await` 可在 Android 使用圆角按压反馈与纵向操作菜单。查看[弹窗](docs/dialogs.md)、[开关与按钮](docs/controls.md)和[列表配置](docs/lists.md)。
 
 ### Select 色点和弹出方式

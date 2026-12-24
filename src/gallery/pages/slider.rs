@@ -75,7 +75,11 @@ pub fn render() -> impl IntoElement {
             ),
         )
         .child(
-            section_desc("双滑块区间与步进", "两个滑块限制可选上下界。").child(
+            section_desc(
+                "双滑块区间与步进",
+                "移动端调整折扣时有触感，舒适温度关闭触感。",
+            )
+            .child(
                 ui::card_content()
                     .gap_3()
                     .child(text(move || {
@@ -95,7 +99,7 @@ pub fn render() -> impl IntoElement {
                         format!("舒适温度 {:.0}°C – {:.0}°C", v.start(), v.end())
                     }))
                     .child(
-                        ui::slider()
+                        ui::slider_with_haptics(ui::SliderHaptics::Off)
                             .min(10.)
                             .max(35.)
                             .step(1.)

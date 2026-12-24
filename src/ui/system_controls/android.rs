@@ -1,4 +1,4 @@
-use crate::ui::android_drawable::{density, rounded};
+use crate::ui::android_drawable::{density, ripple, rounded};
 use nsh::{
     ComponentContext, Components, NativeComponent,
     jni::{
@@ -299,6 +299,7 @@ struct Control {
     kind: &'static str,
     capsule: bool,
     primary: Option<i32>,
+    foreground: Option<i32>,
 }
 impl Control {
     fn new(env: &mut JNIEnv<'_>, kind: &'static str, ctx: ComponentContext) -> Result<Self> {
@@ -329,7 +330,28 @@ impl Control {
             env.call_method(&view, "setMax", "(I)V", &[JValue::Int(10000)])?;
         }
         if kind == "button" {
-            env.call_method(&view, "setAllCaps", "(Z)V", &[JValue::Bool(0)])?;
+            env.call_method(&view, "setAllCaps", "(Z)V", &[Bool(0)])?;
+            // 去掉系统矩形按钮自带的投影和内边距，保留 Button 的焦点与点击处理。
+            env.call_method(
+                &view,
+                "setStateListAnimator",
+                "(Landroid/animation/StateListAnimator;)V",
+                &[Object(&JObject::null())],
+            )?;
+            env.call_method(&view, "setElevation", "(F)V", &[JValue::Float(0.)])?;
+            env.call_method(&view, "setGravity", "(I)V", &[Int(17)])?;
+            env.call_method(
+                &view,
+                "setPadding",
+                "(IIII)V",
+                &[Int(0), Int(0), Int(0), Int(0)],
+            )?;
+            env.call_method(
+                &view,
+                "setBackgroundTintList",
+                "(Landroid/content/res/ColorStateList;)V",
+                &[Object(&JObject::null())],
+            )?;
         }
         let track = (kind == "switch")
             .then(|| Track::new(env, &view))
@@ -392,13 +414,14 @@ impl Control {
             kind,
             capsule: true,
             primary: None,
+            foreground: None,
         })
     }
     fn apply(&mut self, env: &mut JNIEnv<'_>, name: &str, v: &JsonValue) -> Result<()> {
         let obj = &self.view;
         match name {
             "disabled" => {
-                if self.kind == "switch" {
+                if matches!(self.kind, "switch" | "button") {
                     env.call_method(
                         obj,
                         "setAlpha",
@@ -472,6 +495,20 @@ impl Control {
                     schedule(env, obj, track.frame.as_obj(), &track.state)?;
                 }
             }
+            "color" | "foreground" if self.kind == "button" => {
+                let argb = (v.as_u64().unwrap_or_default() as u32).rotate_right(8) as i32;
+                if name == "foreground" {
+                    self.foreground = Some(argb);
+                    env.call_method(obj, "setTextColor", "(I)V", &[Int(argb)])?;
+                } else {
+                    self.primary = Some(argb);
+                }
+                if let (Some(fill), Some(text)) = (self.primary, self.foreground) {
+                    let radius = 999. * density(env, obj.as_obj())?;
+                    let ink = (text & 0x00ffffff) | 0x32000000;
+                    ripple(env, obj.as_obj(), fill, ink, radius)?;
+                }
+            }
             "color" => {
                 let argb = (v.as_u64().unwrap_or_default() as u32).rotate_right(8) as i32;
                 let tint = env
@@ -479,26 +516,16 @@ impl Control {
                         "android/content/res/ColorStateList",
                         "valueOf",
                         "(I)Landroid/content/res/ColorStateList;",
-                        &[JValue::Int(argb)],
+                        &[Int(argb)],
                     )?
                     .l()?;
-                if self.kind == "button" {
-                    env.call_method(obj, "setTextColor", "(I)V", &[JValue::Int(argb)])?;
-                } else {
+                for method in ["setThumbTintList", "setProgressTintList"] {
                     env.call_method(
                         obj,
-                        "setThumbTintList",
+                        method,
                         "(Landroid/content/res/ColorStateList;)V",
-                        &[JValue::Object(&tint)],
+                        &[Object(&tint)],
                     )?;
-                    if self.kind == "slider" {
-                        env.call_method(
-                            obj,
-                            "setProgressTintList",
-                            "(Landroid/content/res/ColorStateList;)V",
-                            &[JValue::Object(&tint)],
-                        )?;
-                    }
                 }
             }
             _ => (),

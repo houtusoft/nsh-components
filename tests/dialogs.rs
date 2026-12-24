@@ -150,6 +150,24 @@ mod gallery_tests {
     }
 
     #[test]
+    fn android_sheet_back_pops_before_closing() {
+        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<NativeSheets>());
+        cfg.environment.os = Os::Android;
+        cfg.environment.idiom = Idiom::Phone;
+        cfg.viewport = Size::new(px(520.), px(1200.));
+        let mut app = Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        app.press("打开带导航栈的 NativeSheet").unwrap();
+        app.press("进入二级详情页").unwrap();
+        app.wait_for("Sheet 内二级页").unwrap();
+        app.back().unwrap();
+        app.wait_for("进入二级详情页").unwrap();
+        app.back().unwrap();
+        app.wait_for_gone("进入二级详情页", std::time::Duration::from_secs(2))
+            .unwrap();
+    }
+
+    #[test]
     fn native_request() {
         let mut app = mount::<NativePage>();
         app.answer_dialogs_myself();

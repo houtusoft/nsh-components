@@ -7,6 +7,47 @@ use nsh_core::{
     prelude::*,
 };
 
+use std::{cell::RefCell, rc::Rc};
+
+#[derive(Clone, Default)]
+struct SheetBackHandlers(Rc<RefCell<Vec<BackAction>>>);
+type BackAction = Rc<dyn Fn()>;
+
+impl SheetBackHandlers {
+    fn pop_page(&self) -> bool {
+        let last = self.0.borrow().last().cloned();
+        if let Some(back) = last {
+            back();
+            return true;
+        }
+        false
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Event)]
+pub enum SheetPageEvent {
+    Back,
+}
+
+/// 放在 Sheet 的子页面中，在 Android 系统返回时执行该页面的退出动作。
+#[component]
+pub fn SheetPageBack(cx: Scope<SheetPageEvent>) -> impl IntoElement {
+    on_sheet_back(move || cx.emit(SheetPageEvent::Back));
+    view().absolute().size(px(0.))
+}
+
+/// 页面卸载时自动移除。在 Sheet 外或其他平台调用无效果。
+fn on_sheet_back(back: impl Fn() + 'static) {
+    let Some(handlers) = use_context::<SheetBackHandlers>() else {
+        return;
+    };
+    let back: Rc<dyn Fn()> = Rc::new(back);
+    handlers.0.borrow_mut().push(back.clone());
+    nsh_core::element::cleanup(move || {
+        handlers.0.borrow_mut().retain(|f| !Rc::ptr_eq(f, &back));
+    });
+}
+
 /// 当前运行平台是否支持系统原生 Sheet（iOS `UISheetPresentationController`）。
 /// 返回 `false` 时，[`NativeSheet`] 会自动调用通用的 `nsh-longbridge::Sheet` 底部抽屉实现。
 pub fn native_sheet_uses_platform_modal() -> bool {
@@ -40,6 +81,7 @@ pub struct NativeSheetProps {
     /// 无障碍名称。
     pub accessibility_label: Prop<Option<SharedString>>,
     /// 面板内容。
+    #[prop(lazy)]
     pub children: Prop<Children>,
 }
 
@@ -147,17 +189,33 @@ pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl
         )
         .into_element()
     } else {
+        let handlers = SheetBackHandlers::default();
+        if os() == Os::Android {
+            provide_context(handlers.clone());
+        }
         nsh_longbridge::sheet()
             .open(move || Some(open.get()))
             .close_on_swipe(move || close_on_swipe.get())
             .accessibility_label(move || accessibility_label.get())
             .on_open_change(move |e: &nsh_longbridge::SheetEvent| {
-                if let nsh_longbridge::SheetEvent::OpenChange(next, _) = *e {
+                if let nsh_longbridge::SheetEvent::OpenChange(next, reason) = *e {
+                    use nsh_base::OpenChangeReason;
+                    // 通用 Sheet 关闭按钮已隐藏，Cancel 只来自系统返回键或 Escape。
+                    if !next && reason == OpenChangeReason::Cancel && handlers.pop_page() {
+                        return;
+                    }
+                    if !next
+                        && matches!(
+                            reason,
+                            OpenChangeReason::Cancel
+                                | OpenChangeReason::BackdropPress
+                                | OpenChangeReason::Swipe
+                        )
+                    {
+                        cx.emit(NativeSheetEvent::Cancel);
+                    }
                     cx.emit(NativeSheetEvent::OpenChange(next));
                 }
-            })
-            .on_cancel(move || {
-                cx.emit(NativeSheetEvent::Cancel);
             })
             .child(
                 nsh_longbridge::sheet_content()
