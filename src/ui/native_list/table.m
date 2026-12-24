@@ -13,6 +13,7 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
 @interface NSHListMenuButton : UIButton
 @property(nonatomic,weak) NSHListCell *row;
 @property(nonatomic,assign) BOOL hasRowMenu;
+@property(nonatomic,copy) void (^onOpen)(void);
 @end
 @implementation NSHListMenuButton
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
@@ -23,6 +24,7 @@ static BOOL NSHListCanHighlight(NSDictionary *row) {
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionAnimating>)animator {
     [self.window endEditing:YES];
     [super contextMenuInteraction:interaction willDisplayMenuForConfiguration:configuration animator:animator];
+    if (self.onOpen) self.onOpen();
     if (!self.row) self.alpha = 0.6;
     else if (self.row.accessoryView == self) self.row.contentView.alpha = 0.6;
 }
@@ -120,10 +122,12 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
 @property(nonatomic,assign) NSHListEmit emit;
 @property(nonatomic,assign) void *context;
 @property(nonatomic,assign) BOOL returning;
+@property(nonatomic,assign) BOOL notifyActivation;
 @end
 @implementation NSHListController
 - (void)send:(NSString *)key kind:(NSString *)kind value:(id)value {
     if (!self.emit || !key) return;
+    if ([kind isEqual:@"activate"] && !self.notifyActivation) return;
     if ([kind isEqual:@"headerMenu"]) {
         NSDictionary *menu = self.source.groups[key][@"headerMenu"];
         if (![menu isKindOfClass:NSDictionary.class] || [menu[@"disabled"] boolValue] ||
@@ -141,6 +145,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
 - (void)textFieldDidEndEditing:(UITextField *)field { if (self.focusedInput == field) [self focusInput:nil]; }
 - (void)textViewDidEndEditing:(UITextView *)view { if (self.focusedInput == view) [self focusInput:nil]; }
 - (void)focusInput:(UIView *)input {
+    if (input && input != self.focusedInput) [self send:input.accessibilityIdentifier kind:@"activate" value:@YES];
     self.focusedInput = input;
     [self updateKeyboardAvoidance:YES];
 }
@@ -168,6 +173,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
         [button performPrimaryAction];
     } else {
         // 旧系统没有主动展开 UIButton 菜单的公开接口，复用原菜单动作。
+        if (button.onOpen) button.onOpen();
         UIAlertController *sheet = [UIAlertController alertControllerWithTitle:button.accessibilityLabel
             message:nil preferredStyle:UIAlertControllerStyleActionSheet];
         for (UIAction *action in button.menu.children) {
@@ -333,6 +339,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
             NSHListMenuButton *trigger = [NSHListMenuButton buttonWithType:UIButtonTypeCustom];
             trigger.configuration = config;
             trigger.row = cell;
+            trigger.onOpen = ^{ [weak send:key kind:@"activate" value:@YES]; };
             trigger.hasRowMenu = [r[@"menu"] count] > 0;
             trigger.menu = [self menu:r[@"options"] key:key kind:kind];
             trigger.showsMenuAsPrimaryAction = YES;
@@ -356,6 +363,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
         if ([kind isEqual:@"input"]) {
             UITextField *field = [[UITextField alloc] initWithFrame:frame];
             field.delegate = self;
+            field.accessibilityIdentifier = key;
             field.returnKeyType = UIReturnKeyDone;
             field.text = r[@"value"];
             field.clearButtonMode = UITextFieldViewModeWhileEditing;
@@ -379,7 +387,8 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
         }
     } else if ([kind isEqual:@"press"] && [r[@"trailing"] isKindOfClass:NSArray.class]) {
         NSArray *trailing = r[@"trailing"];
-        UIButton *more = [UIButton buttonWithType:UIButtonTypeSystem];
+        NSHListMenuButton *more = [NSHListMenuButton buttonWithType:UIButtonTypeSystem];
+        more.onOpen = ^{ [weak send:key kind:@"activate" value:@YES]; };
         [more setTitle:trailing[0] forState:UIControlStateNormal];
         more.titleLabel.font = [UIFont systemFontOfSize:22];
         more.tintColor = UIColor.secondaryLabelColor;
@@ -583,6 +592,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     if (![r[@"kind"] isEqual:@"wheel"] || [r[@"disabled"] boolValue] || self.collectionView.isEditing) return;
     [self.collectionView endEditing:YES];
     if (self.presentedViewController || self.wheelPanel) return;
+    [self send:key kind:@"activate" value:@YES];
     NSMutableArray *items = [NSMutableArray array];
     for (NSString *label in r[@"options"])
         [items addObject:@{@"id":label, @"label":label, @"disabled":@NO, @"swatch":r[@"swatches"][label] ?: NSNull.null}];
@@ -662,6 +672,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     else [control endRefreshing];
 }
 - (void)update:(NSDictionary *)model {
+    self.notifyActivation = [model[@"notifyActivation"] boolValue];
     self.overrideUserInterfaceStyle = [model[@"dark"] boolValue] ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
     unsigned color = [model[@"color"] unsignedIntValue];
     UIColor *tint = [UIColor colorWithRed:(color>>24)/255. green:((color>>16)&255)/255. blue:((color>>8)&255)/255. alpha:(color&255)/255.];

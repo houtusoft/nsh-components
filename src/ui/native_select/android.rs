@@ -91,7 +91,11 @@ fn style_option(
         text,
         "setTextColor",
         "(I)V",
-        &[Int(argb(&state["foreground"]))],
+        &[Int(argb(if !header && row["destructive"] == true {
+            &state["danger"]
+        } else {
+            &state["foreground"]
+        }))],
     )?;
     env.call_method(text, "setGravity", "(I)V", &[Int(0x800013)])?;
     env.call_method(
@@ -110,6 +114,50 @@ fn style_option(
         dot(env, text, &row["swatch"], scale)?;
         let selected = state["actionsOnly"] != true && row["id"] == state["value"];
         env.call_method(text, "setSelected", "(Z)V", &[Bool(selected.into())])?;
+        if let Some(checked) = row["checked"].as_bool() {
+            // 使用系统指示器，CheckedTextView 保留整行点击、右侧标记和无障碍状态。
+            let context = env
+                .call_method(text, "getContext", "()Landroid/content/Context;", &[])?
+                .l()?;
+            let control = env.new_object(
+                if row["radio"] == true {
+                    "android/widget/RadioButton"
+                } else {
+                    "android/widget/CheckBox"
+                },
+                "(Landroid/content/Context;)V",
+                &[Object(&context)],
+            )?;
+            let indicator = env
+                .call_method(
+                    control,
+                    "getButtonDrawable",
+                    "()Landroid/graphics/drawable/Drawable;",
+                    &[],
+                )?
+                .l()?;
+            let tint = env
+                .call_static_method(
+                    "android/content/res/ColorStateList",
+                    "valueOf",
+                    "(I)Landroid/content/res/ColorStateList;",
+                    &[Int(argb(&state["color"]))],
+                )?
+                .l()?;
+            env.call_method(
+                text,
+                "setCheckMarkDrawable",
+                "(Landroid/graphics/drawable/Drawable;)V",
+                &[Object(&indicator)],
+            )?;
+            env.call_method(
+                text,
+                "setCheckMarkTintList",
+                "(Landroid/content/res/ColorStateList;)V",
+                &[Object(&tint)],
+            )?;
+            env.call_method(text, "setChecked", "(Z)V", &[Bool(checked.into())])?;
+        }
         let primary = argb(&state["color"]) & 0xffffff;
         ripple(
             env,
@@ -190,7 +238,11 @@ fn show(
             child_index += 1;
             env.with_local_frame(24, |env| {
                 let text = env.new_object(
-                    "android/widget/TextView",
+                    if !header && row["checked"].is_boolean() {
+                        "android/widget/CheckedTextView"
+                    } else {
+                        "android/widget/TextView"
+                    },
                     "(Landroid/content/Context;)V",
                     &[Object(&context)],
                 )?;

@@ -19,6 +19,7 @@ pub mod data_table;
 pub mod date_picker;
 pub mod description_list;
 pub mod dialog;
+pub mod dropdown;
 pub mod dropdown_menu;
 pub mod empty;
 pub mod field;

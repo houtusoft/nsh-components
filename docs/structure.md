@@ -14,6 +14,7 @@ nsh-components/
 │   ├── ui/                    按组件组织的公开入口（经 `mod.rs` 扁平重导出为 `ui::*`）
 │   │   ├── mod.rs             重导出全部 nsh-longbridge 组件 + 导出本库原生/扩展组件与跨平台 `app_window`
 │   │   ├── color_picker.rs    ColorPicker（遵循 nsh-longbridge 令牌，可嵌入 NativeList）
+│   │   ├── dropdown.rs        Dropdown 操作菜单（Basic、UIKit UIMenu、Android PopupWindow）
 │   │   ├── glass_effect.rs    GlassEffect（iOS 26 UIGlassEffect 与降级）
 │   │   ├── link.rs            Link 轻量主题超链接
 │   │   ├── native_dialog.rs   NativeDialog 系统原生弹窗 / ActionSheet
@@ -23,11 +24,11 @@ nsh-components/
 │   │   ├── native_toast/      移动端原生 Toast 桥接与扩展口子（mod.rs / ios.rs / android.rs）
 │   │   ├── search_field.rs    SearchField（InputGroup 预设）
 │   │   └── system_controls/   移动端系统按钮、开关、滑块及 iOS 滚动触摸延迟扩展（ios/scroll_touch.rs）
-│   └── gallery/               可选的 63 项组件示例（对标 rn-ui-kit 调试首页，原生 nav_stack + NativeList + NativeSheet）
+│   └── gallery/               可选的 64 项组件示例（对标 rn-ui-kit 调试首页，原生 nav_stack + NativeList + NativeSheet）
 │       ├── mod.rs             画廊入口 `home()` / `page()` 与通用卡片辅助函数
-│       ├── catalog.rs         63 项组件目录清单与路由分发
+│       ├── catalog.rs         64 项组件目录清单与路由分发
 │       ├── sections.rs        主题切换、关于、组件总览等调试分区
-│       └── pages/             一组件一文件的 63 个示例页面（与 catalog key 一一对应）
+│       └── pages/             一组件一文件的 64 个示例页面（与 catalog key 一一对应）
 ├── tests/                     公开 API、主题、NativeList 与 Headless 交互集成测试
 ├── examples/
 │   ├── check.py               示例配置和目录检查

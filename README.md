@@ -3,7 +3,8 @@
 面向 [NSH](https://github.com/longbridge/nsh) 的跨平台 Rust 组件库，定位为 [nsh-longbridge](https://github.com/longbridge/nsh-longbridge) 的薄封装与移动端原生扩展层：
 
 - **样式与动效底座**：完整接入 `nsh-longbridge` 的全部 56 个标准组件（`Button`、`Dialog`、`Sheet`、`Select`、`DataTable`、`Command`、`Tree`、`Toaster`、`ResizablePanelGroup`、`Stepper` 等），沿用其语义令牌、交互动效与设计规范，不重复造轮子。
-- **核心原生与扩展能力**：在 `nsh-longbridge` 之外提供 6 项专属组件/预设，以及移动端原生控件扩展：
+- **核心原生与扩展能力**：在 `nsh-longbridge` 之外提供 7 项专属组件/预设，以及移动端原生控件扩展：
+  - [`Dropdown`](docs/menus.md) 支持分组、子菜单、勾选和自定义触发器。移动端默认使用原生菜单，桌面和 Web 使用 Basic。
   - `NativeList`：iOS `UICollectionView List` 分组列表（支持分组标题菜单、导航高亮联动、编辑多选、上下文菜单、Switch/Picker/Dropdown/Wheel/Input 与 **ColorPicker 颜色行**），Android、桌面及显式选择 Basic 的 iOS 使用 NSH Item 分组列表。
   - `NativeDialog`：直接暴露 NSH 底层 `nsh_base::alert_dialog()`（iOS `UIAlertController` / Android `AlertDialog` 与 ActionSheet）。
   - `GlassEffect`：封装 iOS 26 液态玻璃（`UIGlassEffect`）能力检测与低版本卡片降级。
@@ -12,7 +13,7 @@
   - `SearchField`：基于 `nsh-longbridge::InputGroup` 的搜索框预设函数。
   - 移动端原生扩展：`system_button`（含 iOS 26 Glass / ProminentGlass）、`system_switch`、`system_slider`、`native_select`（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，桌面自动回退 `nsh-longbridge::Select`）、`NativeSheet` / `native_sheet()`（iOS 原生 `PageSheet`/`FormSheet`，非 iOS 使用 `nsh_base::Sheet`），以及预留用于后续对标 Burnt 的原生 Toast 接口（`native_toast_banner`）。
 
-启用 `gallery` 后，通过 `gallery::home()` 挂载基于 NSH 原生 `nav_stack` + `NativeList` 构建的 63 项组件目录（含调试首页、组件总览、主题切换与关于页），或用 `gallery::page("native-list")` 单独嵌入单页。主题支持 9 个预设和自定义 RGB 主色，使用 `theme::from_seed(0x2563eb).over(&base)` 保留宿主其他令牌。各平台验证情况见[进度与验收](docs/status.md)。TSX 接口留待 Rust API 稳定后统一设计。
+启用 `gallery` 后，通过 `gallery::home()` 挂载基于 NSH 原生 `nav_stack` + `NativeList` 构建的 64 项组件目录（含调试首页、组件总览、主题切换与关于页），或用 `gallery::page("native-list")` 单独嵌入单页。主题支持 9 个预设和自定义 RGB 主色，使用 `theme::from_seed(0x2563eb).over(&base)` 保留宿主其他令牌。各平台验证情况见[进度与验收](docs/status.md)。TSX 接口留待 Rust API 稳定后统一设计。
 
 ## iOS 按钮与滚动触摸
 
@@ -133,7 +134,7 @@ iOS 原生列表在编辑时使用 UIKit 系统多选。可从选择圈单指拖
 
 示例在编辑时提供「全选 / 取消全选」，只统计可选且未禁用的行。普通模式下，除「工作区名称」外的可用行都支持长按或右键菜单。「别名」标题提供恢复默认名称和清空操作，输入区保留文本编辑菜单。
 
-- `.switch(true)` 默认在点按整行或直接切换 Android 原生开关时提供触觉反馈，可用 `.switch_haptics(false)` 关闭，也可在示例「选项 → 开关行震动」中切换。iOS 整行点击使用轻触反馈，直接拨动 UISwitch 的反馈由系统控制。使用完整 ListRow 结构体字面量时需补充 `switch_haptics` 字段。
+- `.switch(true)` 默认在点按整行或直接切换 Android 原生开关时提供触觉反馈，可用 `.switch_haptics(false)` 关闭，示例中的「选项 → 行震动」还控制其他可交互行的触感。业务列表保留原有默认行为。iOS 整行点击使用轻触反馈，直接拨动 UISwitch 的反馈由系统控制。使用完整 ListRow 结构体字面量时需补充 `switch_haptics` 字段。
 - `.picker(&["浅色", "深色"], "浅色")` 和 `.wheel(&["每天", "每周"], "每天")` 都通过 `ListAction::Choose` 通知宿主更新行的 `value`。iOS 原生列表和开启原生控件的 Basic 列表的 Wheel 与独立 `SelectMode::Wheel` 共用原生滚轮，确认才提交。iOS 16 起默认高度 264 pt，旧系统使用中档高度。非 iOS 列表回退单选菜单。
 - `.dropdown(&["立即同步", "查看同步记录"]).value("更多")` 用固定文案打开操作菜单，点击只发出 `ListAction::Dropdown`，不保存选择。Picker 和 Dropdown 均可点按整行。穷举匹配需补上新增的 ListKind 和 ListAction 分支。
 
@@ -154,7 +155,7 @@ let model = ListModel {
 | Cargo feature | 作用 |
 | --- | --- |
 | 默认 | 导出全部 `nsh-longbridge` 组件与移动端原生扩展，关闭示例模块 |
-| `gallery` | 编译可嵌入的 63 项组件示例目录与页面 |
+| `gallery` | 编译可嵌入的 64 项组件示例目录与页面 |
 | `full` | 开启下列 7 项上游能力，独立于 `gallery` |
 | `editor`、`rich-editor`、`term`、`plot`、`highlight`、`emoji-picker`、`math` | 按需转发至 `nsh-base` |
 

@@ -58,7 +58,7 @@ pub(super) fn picker(
         .open(open)
         .detents(vec![SheetDetent::Height(px(480.))])
         .grabber(false)
-        .close_on_swipe(false)
+        .close_on_swipe(cfg!(target_os = "android"))
         .on_open_change(move |next: &bool| {
             if !*next {
                 close()
@@ -154,7 +154,7 @@ pub(super) fn picker(
                 .child(
                     view()
                         .flex_1()
-                        .when(cfg!(target_os = "ios"), |v| {
+                        .when(cfg!(any(target_os = "ios", target_os = "android")), |v| {
                             // 色区和滑块持有触摸，提前识别拖动，让外层 Sheet 保持原位。
                             v.claim_touches(TouchClaim::on_pan(
                                 nsh_core::PanActivation::default()

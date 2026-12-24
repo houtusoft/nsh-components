@@ -6,6 +6,7 @@ pub(super) fn body(
     native_controls: Option<Reactive<bool>>,
     separator_left: Option<Reactive<Points>>,
     separator_right: Option<Reactive<Points>>,
+    feedback: RowFeedback,
     send: impl Fn(&str, ListAction) + Copy + 'static,
 ) -> impl IntoElement {
     // 导航、编辑选中、对勾、输入、开关和取色只更新绑定，保留滚动位置、焦点和控件实例。
@@ -31,6 +32,7 @@ pub(super) fn body(
         m
     });
     dynamic(move || {
+        provide_context(feedback);
         let m = structure.get();
         let prefer_native = native_controls.as_ref().is_none_or(Reactive::get);
         let native = prefer_native && cfg!(any(target_os = "ios", target_os = "android"));
@@ -312,6 +314,7 @@ fn row(
     label_menu: Option<RowMenu<'_>>,
     send: impl Fn(&str, ListAction) + Copy + 'static,
 ) -> AnyElement {
+    let feedback = use_context::<RowFeedback>().unwrap_or_default();
     let disabled = m.disabled || r.disabled || (m.editing && !r.selectable);
     let mut label = ui::item_content().gap(px(3.)).child(
         text(r.title.clone())
@@ -419,6 +422,7 @@ fn row(
                         .label(r.title.clone())
                         .disabled(disabled)
                         .readonly(disabled)
+                        .on_focus(move || feedback.tick())
                         .value(move || {
                             model.with(|m| {
                                 m.find(&key)
@@ -500,6 +504,7 @@ fn row(
                             nsh_base::button()
                                 .on_press(move || {
                                     play_tap(pulse);
+                                    feedback.tick();
                                     open.set(true);
                                 })
                                 .child(trigger),
@@ -510,7 +515,10 @@ fn row(
                     ui::popover()
                         .align(nsh_core::overlay::Align::End)
                         .trigger(trigger)
-                        .on_open(move || play_tap(pulse))
+                        .on_open(move || {
+                            feedback.tick();
+                            play_tap(pulse);
+                        })
                         .child(panel)
                         .into_element()
                 };
@@ -967,6 +975,15 @@ fn choice(
     let selected = value.map(|s| SharedString::from(s.clone()));
     let open = signal(false);
     let header = trigger.row.is_none();
+    let feedback = use_context::<RowFeedback>().unwrap_or_default();
+    // 标题菜单有选中值，独立尾部操作则只有动作。
+    if feedback.0.is_some() && (!header || value.is_none()) {
+        effect(move || {
+            if open.get() {
+                feedback.tick();
+            }
+        });
+    }
     let pulse = (mode == ui::SelectMode::Wheel).then(|| animated_value(0.));
     let tap = move || {
         if let Some(pulse) = pulse {

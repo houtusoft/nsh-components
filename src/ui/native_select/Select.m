@@ -304,6 +304,34 @@ void *nsh_select_create(void (^emit)(const char *), void (^visibility)(int), voi
     return (__bridge_retained void *)button;
 }
 
+// Dropdown 以稳定 ID 回传操作，分区和子菜单保留 UIKit 的原生层级。
+static NSArray<UIMenuElement *> *NSHDropdownActions(NSHCSelect *button, NSArray *items, BOOL disabled) {
+    NSMutableArray *result = [NSMutableArray array];
+    __weak NSHCSelect *weak = button;
+    for (NSDictionary *item in items) {
+        BOOL inactive = disabled || [item[@"disabled"] boolValue];
+        NSString *label = item[@"label"];
+        UIImage *image = [item[@"icon"] isKindOfClass:NSString.class] ? [UIImage systemImageNamed:item[@"icon"]] : nil;
+        if ([item[@"items"] count]) {
+            UIMenuOptions options = [item[@"inline"] boolValue] ? UIMenuOptionsDisplayInline : 0;
+            if ([item[@"single"] boolValue]) options |= UIMenuOptionsSingleSelection;
+            NSArray *children = NSHDropdownActions(button, item[@"items"], inactive);
+            [result addObject:[UIMenu menuWithTitle:label image:image identifier:nil options:options children:children]];
+            continue;
+        }
+        NSString *key = item[@"id"];
+        UIAction *action = [UIAction actionWithTitle:label image:image identifier:nil handler:^(__unused UIAction *a) {
+            [weak choose:key];
+        }];
+        if ([item[@"subtitle"] isKindOfClass:NSString.class]) action.subtitle = item[@"subtitle"];
+        if ([item[@"checked"] isEqual:@YES]) action.state = UIMenuElementStateOn;
+        if (inactive) action.attributes |= UIMenuElementAttributesDisabled;
+        if ([item[@"destructive"] boolValue]) action.attributes |= UIMenuElementAttributesDestructive;
+        [result addObject:action];
+    }
+    return result;
+}
+
 void nsh_select_update(NSHCSelect *button, NSString *json) {
     NSDictionary *state = [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
     button.selectionState = state;
@@ -344,6 +372,13 @@ void nsh_select_update(NSHCSelect *button, NSString *json) {
     // UIMenu 自带长按和滑动选取，仅面板需要额外手势。
     button.panelHold.enabled = button.enabled && !button.showsMenuAsPrimaryAction;
     if (!button.showsMenuAsPrimaryAction) return;
+    if (state[@"actions"]) {
+        button.accessibilityLabel = state[@"title"];
+        button.accessibilityValue = nil;
+        if (@available(iOS 16.0, *)) button.preferredMenuElementOrder = UIContextMenuConfigurationElementOrderFixed;
+        button.menu = [UIMenu menuWithChildren:NSHDropdownActions(button, state[@"actions"], NO)];
+        return;
+    }
     NSMutableArray *groups = [NSMutableArray array];
     NSMutableArray *children = [NSMutableArray array];
     NSString *group = @"";

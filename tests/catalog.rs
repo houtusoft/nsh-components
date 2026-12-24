@@ -15,9 +15,11 @@ fn distinct_routes() {
         .iter()
         .map(|e| e.0)
         .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(keys.len(), 63);
-    assert_eq!(gallery::CATALOG.len(), 63);
+    assert_eq!(keys.len(), 64);
+    assert_eq!(gallery::CATALOG.len(), 64);
     for required in [
+        "dropdown",
+        "dropdown-menu",
         "native-list",
         "native-dialog",
         "native-sheet",

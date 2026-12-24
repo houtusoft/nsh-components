@@ -413,11 +413,26 @@ impl ListModel {
     }
 }
 
+// 仅供库内示例启用。弹出控件只在打开时反馈，不在选值、改色或输入时重复触发。
+#[derive(Clone, Copy, Default)]
+struct RowFeedback(Option<Signal<bool>>);
+
+impl RowFeedback {
+    fn tick(self) {
+        if cfg!(any(target_os = "ios", target_os = "android"))
+            && self.0.is_some_and(|enabled| enabled.get_untracked())
+        {
+            haptic(Haptic::Selection);
+        }
+    }
+}
+
 type RefreshTask = std::pin::Pin<Box<dyn Future<Output = ()>>>;
 
 /// 控件与滚动行为。默认沿用系统触摸延迟，不启用下拉刷新。
 #[derive(Default)]
 pub struct NativeListOptions {
+    feedback: RowFeedback,
     native_controls: Option<Reactive<bool>>,
     separator_left: Option<Reactive<Points>>,
     separator_right: Option<Reactive<Points>>,
@@ -426,6 +441,12 @@ pub struct NativeListOptions {
 }
 
 impl NativeListOptions {
+    #[cfg(feature = "gallery")]
+    pub(crate) fn demo_feedback(mut self, enabled: Signal<bool>) -> Self {
+        self.feedback = RowFeedback(Some(enabled));
+        self
+    }
+
     /// Basic 列表在 iOS 和 Android 默认优先使用原生开关、选择器和上下文菜单。
     /// 设为 false 使用 NSH 开关与菜单，不改变 UIKit 列表及独立的取色方式。
     pub fn native_controls(mut self, enabled: impl IntoReactive<bool>) -> Self {
@@ -480,6 +501,7 @@ pub fn native_list_with_options(
     #[cfg(not(target_os = "ios"))]
     let _ = basic;
     let NativeListOptions {
+        feedback,
         native_controls,
         separator_left,
         separator_right,
@@ -509,12 +531,18 @@ pub fn native_list_with_options(
     });
     let send = move |id: &str, a: ListAction| {
         if model.with_untracked(|m| m.accepts(id, &a)) {
+            if matches!(
+                a,
+                ListAction::Press | ListAction::Open | ListAction::Select(_) | ListAction::Menu(_)
+            ) {
+                feedback.tick();
+            }
             on(id, a);
         }
     };
     #[cfg(target_os = "ios")]
     if !basic {
-        return ios::table(model, send, delays, refreshing, on_refresh);
+        return ios::table(model, send, delays, refreshing, on_refresh, feedback);
     }
     let make_list = move || {
         let mut list = scroll().flex_1();
@@ -526,6 +554,7 @@ pub fn native_list_with_options(
             native_controls.clone(),
             separator_left.clone(),
             separator_right.clone(),
+            feedback,
             send,
         ))
     };

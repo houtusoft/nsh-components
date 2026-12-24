@@ -1,5 +1,12 @@
 # 进度与验收
 
+## 2026-12-25 Dropdown 与 NativeList 交互
+
+- 新增 `ui::dropdown()`、`DropdownItem` 和 Gallery 的 `dropdown` 示例。原生扩展 13 项，官方示例 51 项，保留 `dropdown-menu`。NativeList 示例顶部选项复用 Dropdown，行震动开关仅扩展示例的反馈范围。
+- Android API 35 模拟器验证主题色复选框、拖动取色标题取消并重新打开、色区与两条滑块独立拖动、完成提交。对照系统触感记录检查开关、输入、操作菜单、普通行和取色行。验证 Basic 和原生子菜单、连续勾选、长按、禁用和滚动至第 40 项。
+- iPhone 17 Pro 模拟器（iOS 26.4.1）复现系统菜单附带软键盘，改用 NativeSelect 的原生按钮后复测普通与简洁触发器、子菜单回写及列表选项开关，未再弹出键盘。
+- 默认 28 项与 Gallery 89 项测试通过。示例配置、格式、full、示例包、工作区及移动双端严格 Clippy、打包清单、Android arm64 和 iOS 模拟器 Debug 构建通过。Select.m 和 table.m 通过 iOS 15 真机及模拟器目标编译检查。未验证 iOS 15 运行时和真机触感。
+
 ## 2026-12-25 Android 操作菜单、单选标题与列表行反馈
 
 - ActionSheet 取消按钮移除常驻底色。Android 原生单选对话框在标题下增加 12 dp 留白，NativeSelect 和 ListRow 支持 `.dialog_title(false)`。NativeList 示例隐藏对话框标题，Select 示例保留标题。

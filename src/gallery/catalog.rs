@@ -1,7 +1,7 @@
-//! 组件目录单一数据源：完整覆盖 `nsh-longbridge` 全部 56 组件 + 本库 7 项专属组件（共 63 项）。
+//! 组件目录单一数据源：完整覆盖 `nsh-longbridge` 全部 56 组件 + 本库 8 项专属组件（共 64 项）。
 //!
 //! 列表分为两组，每组内部严格按组件名称字母升序排列：
-//! 1. **原生扩展与自定义组件（12 项）**：当前仓库新增或提供移动端原生/定制扩展能力的组件。
+//! 1. **原生扩展与自定义组件（13 项）**：当前仓库新增或提供移动端原生/定制扩展能力的组件。
 //! 2. **NSH 官方组件（51 项）**：完全无改动、直接透传 `nsh-longbridge` 的官方组件。
 
 use super::*;
@@ -19,6 +19,7 @@ pub(super) const GROUPS: &[Group] = &[
         items: &[
             ("button", "Button", "capsule"),
             ("color-picker", "ColorPicker", "paintpalette"),
+            ("dropdown", "Dropdown", "filemenu.and.selection"),
             ("glass-effect", "GlassEffect", "sparkles"),
             ("link", "Link", "link"),
             ("native-dialog", "NativeDialog", "exclamationmark.bubble"),
@@ -112,9 +113,10 @@ pub(super) const GROUPS: &[Group] = &[
 
 /// 扁平化目录清单（供测试与外部宿主枚举稳定 key，与 `GROUPS` 顺序保持一致）。
 pub const CATALOG: &[(&str, &str)] = &[
-    // 原生扩展与自定义组件 (12)
+    // 原生扩展与自定义组件 (13)
     ("button", "Button"),
     ("color-picker", "ColorPicker"),
+    ("dropdown", "Dropdown"),
     ("glass-effect", "GlassEffect"),
     ("link", "Link"),
     ("native-dialog", "NativeDialog"),
@@ -185,9 +187,10 @@ pub(super) fn find_title(key: &str) -> Option<&'static str> {
 
 pub(super) fn render(key: &str) -> AnyElement {
     match key {
-        // 原生扩展与自定义组件 (12)
+        // 原生扩展与自定义组件 (13)
         "button" => pages::button::render().into_element(),
         "color-picker" => pages::color_picker::render().into_element(),
+        "dropdown" => pages::dropdown::render().into_element(),
         "glass-effect" => pages::glass_effect::render().into_element(),
         "link" => pages::link::render().into_element(),
         "native-dialog" => pages::native_dialog::render().into_element(),
@@ -269,7 +272,7 @@ mod tests {
         assert_eq!(GROUPS.len(), 2);
         assert_eq!(GROUPS[0].id, "extended");
         assert_eq!(GROUPS[1].id, "official");
-        assert_eq!(GROUPS[0].items.len(), 12);
+        assert_eq!(GROUPS[0].items.len(), 13);
         assert_eq!(GROUPS[1].items.len(), 51);
 
         let mut flattened = Vec::new();

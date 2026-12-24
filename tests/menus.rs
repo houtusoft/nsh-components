@@ -100,3 +100,71 @@ fn command_palette_select() {
     app.press("新建笔记").unwrap();
     app.wait_for("最近命令：new-note").unwrap();
 }
+
+#[component]
+fn DropdownPage() -> impl IntoElement {
+    gallery::page("dropdown")
+}
+
+#[test]
+fn dropdown_actions_keep_the_trigger_and_allow_repeating() {
+    let mut app = mount::<DropdownPage>();
+    for _ in 0..2 {
+        app.press("text:打开菜单 >> nth=0").unwrap();
+        app.wait_for("text:新建文件").unwrap();
+        app.press("text:新建文件").unwrap();
+        assert!(app.shows("最近动作：新建文件"));
+        assert!(app.shows("打开菜单"));
+    }
+    app.press("text:编辑菜单").unwrap();
+    app.press("text:一级标题").unwrap();
+    assert!(app.shows("最近动作：一级标题"));
+}
+
+#[test]
+fn dropdown_keeps_controlled_checks_open() {
+    let mut app = mount::<DropdownPage>();
+    app.press("text:段落对齐").unwrap();
+    app.press("text:居中对齐").unwrap();
+    assert!(app.shows("当前对齐：居中对齐"));
+    app.press("text:右对齐").unwrap();
+    assert!(app.shows("当前对齐：右对齐"));
+    app.press_key("escape").unwrap();
+    app.press("text:文字样式").unwrap();
+    app.press("text:粗体").unwrap();
+    app.press("text:下划线").unwrap();
+    assert!(app.shows("文字样式：斜体、下划线"));
+}
+
+#[component]
+fn CustomDropdown() -> impl IntoElement {
+    use nsh_components::ui::{DropdownItem, dropdown};
+    let result = signal(SharedString::from("未执行"));
+    view()
+        .child(
+            dropdown()
+                .native(false)
+                .label("文档操作")
+                .trigger(view().child("更多操作"))
+                .items(vec![
+                    DropdownItem::new("disabled", "复制").disabled(true),
+                    DropdownItem::new("copy-link", "复制"),
+                ])
+                .on_select(move |id: &SharedString| result.set(id.clone())),
+        )
+        .child(text(move || result.get()))
+}
+
+#[test]
+fn dropdown_custom_trigger_respects_disabled_items_and_reports_id() {
+    let mut app = mount::<CustomDropdown>();
+    app.press("更多操作").unwrap();
+    assert!(
+        app.press("text:复制 >> nth=0")
+            .unwrap_err()
+            .contains("disabled")
+    );
+    assert!(app.shows("未执行"));
+    app.press("text:复制 >> nth=1").unwrap();
+    app.wait_for("copy-link").unwrap();
+}

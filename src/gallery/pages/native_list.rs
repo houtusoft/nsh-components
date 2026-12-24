@@ -1,8 +1,8 @@
 use crate::gallery::{desktop_nav_header, page_bg};
 use crate::theme::theme;
 use crate::ui::{self, ListAction, ListModel, ListRow as Row, ListSection as Section};
-use nsh_base::MenuButtonItem as OptionItem;
 use nsh_core::prelude::*;
+use ui::DropdownItem as OptionItem;
 use ui::ListColorPresentation::{Auto, Popover, Sheet};
 
 fn initial_list_model() -> ListModel {
@@ -141,52 +141,6 @@ fn selectable_rows(model: &ListModel) -> impl Iterator<Item = &Row> {
         .filter(|r| r.selectable && !r.disabled)
 }
 
-// 独立开关可以同时选中。手机用系统菜单，桌面和 Web 复用相同的分组与动作。
-fn options_menu(
-    settings: impl Fn() -> Vec<OptionItem> + Copy + 'static,
-    toggle: impl Fn(&SharedString) + Copy + 'static,
-) -> AnyElement {
-    let trigger = view()
-        .h(px(40.))
-        .flex_row()
-        .items_center()
-        .gap_1()
-        .text_color(|| theme().primary)
-        .child(text("选项").text_size(px(16.)))
-        .child(
-            ui::icon()
-                .name(ui::IconName::ChevronsUpDown)
-                .size(ui::Size::Sm)
-                .text_color(|| theme().primary),
-        );
-    if cfg!(any(target_os = "ios", target_os = "android")) {
-        return nsh_base::menu_button()
-            .accessibility_label("选项")
-            .items(settings)
-            .on_select(toggle)
-            .child(trigger)
-            .into_element();
-    }
-    ui::dropdown_menu()
-        .trigger(trigger)
-        .child(dynamic(move || {
-            let mut items = view();
-            for group in settings() {
-                items = items.child(ui::dropdown_menu_label().child(group.label));
-                for item in group.items {
-                    items = items.child(
-                        ui::dropdown_menu_checkbox_item()
-                            .checked(item.checked.unwrap_or_default())
-                            .on_change(move |_: &bool| toggle(&item.id))
-                            .child(item.label),
-                    );
-                }
-            }
-            items
-        }))
-        .into_element()
-}
-
 pub fn render() -> impl IntoElement {
     let root = nsh_base::nav_page().key("list").header_visible(false);
     nsh_base::nav_stack().flex_1().children(screens(root))
@@ -198,6 +152,7 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
     let native_controls = signal(true);
     let flush_right = signal(false);
     let reject = signal(false);
+    let feedback = signal(true);
     let delays = signal(true);
     let refresh_count = signal(0u32);
     let last = signal(String::new());
@@ -331,12 +286,7 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
                     );
                 }
             }
-            let haptics = m
-                .sections
-                .iter()
-                .flat_map(|s| &s.rows)
-                .any(|r| r.id == "auto" && r.switch_haptics);
-            interaction.push(OptionItem::new("haptics", "开关行震动").checked(haptics));
+            interaction.push(OptionItem::new("haptics", "行震动").checked(feedback.get()));
             if cfg!(target_os = "ios") {
                 interaction.push(OptionItem::new("delays", "延迟触摸反馈").checked(delays.get()));
             }
@@ -359,8 +309,11 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
         "square" => model.update(|m| m.square_selection = !m.square_selection),
         "native" => native_controls.update(|v| *v = !*v),
         "haptics" => model.update(|m| {
-            if let Some(row) = m.row_mut("auto") {
-                row.switch_haptics = !row.switch_haptics;
+            feedback.update(|v| *v = !*v);
+            for row in m.sections.iter_mut().flat_map(|s| &mut s.rows) {
+                if matches!(row.kind, ui::ListKind::Switch(_)) {
+                    row.switch_haptics = feedback.get_untracked();
+                }
             }
         }),
         "delays" => delays.update(|v| *v = !*v),
@@ -368,7 +321,11 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
         "disabled" => model.update(|m| m.disabled = !m.disabled),
         _ => {}
     };
-    let options = options_menu(settings, toggle);
+    let options = ui::dropdown()
+        .label("选项")
+        .native_trigger(true)
+        .items(settings)
+        .on_select(toggle);
     let has_added = computed(move || {
         model.with(|m| {
             m.sections
@@ -535,6 +492,7 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
         .child(controls)
         .child(dynamic(move || {
             let options = ui::NativeListOptions::default()
+                .demo_feedback(feedback)
                 .native_controls(native_controls)
                 .separator_inset_right(move || px(if flush_right.get() { 0. } else { 16. }))
                 .delays_content_touches(delays)
