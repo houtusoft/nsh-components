@@ -104,7 +104,7 @@ Android 的 Basic 行长按菜单按整行居中，行尾选择器仍靠右展�
 
 ### Select 色点和弹出方式
 
-`native_select(items).swatch("ocean", 0x2563eb)` 按选项 ID 添加颜色圆点，列表行使用 `ListRow::swatch`。列表还支持 `glyph`、独立的 `trailing_menu` 和 Android 的 `dialog_picker`，详见[分组列表](docs/lists.md)。Gallery 的「主题切换」和 Select 示例可对照各平台的效果。`SelectMode::CustomSheet` 在所有平台强制使用共享 Sheet。选择面板按内容收紧，默认最高约半屏。下拉对齐、宽度和面板高度见[单选组件](docs/selection.md)。
+`native_select(items).swatch("ocean", 0x2563eb)` 按选项 ID 添加颜色圆点，列表行使用 `ListRow::swatch`。列表还支持 `glyph`、独立的 `trailing_menu` 和 Android 的 `dialog_picker`，详见[分组列表](docs/lists.md)。Gallery 的「主题切换」和 Select 示例可对照各平台的效果。`SelectMode::CustomSheet` 在所有平台强制使用共享 Sheet。选择面板按内容收紧，默认最高约半屏，可用 `.sheet_title(false)` 隐藏标题。移动端 `SelectMode::Basic` 使用带抓手的共享面板，支持 `.searchable(true)` 和 `.on_clear(...)`。下拉对齐、宽度和面板高度见[单选组件](docs/selection.md)。
 
 Gallery 的 Android 标题栏通过 `nav_page().header_style_with(...)` 设置背景色、标题色和按钮色，统一读取应用主题的 `background`、`foreground` 和 `primary`。GlassEffect 的「键盘」示例展示[随键盘出现和收起的工具栏](docs/feedback.md)。
 

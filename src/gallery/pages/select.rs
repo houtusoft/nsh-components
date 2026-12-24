@@ -1,6 +1,6 @@
 use crate::gallery::{section, section_desc};
 use crate::theme::{PRESETS, theme};
-use crate::ui::{self, NativeSelect, SelectItem, SelectMode, SelectValue};
+use crate::ui::{self, NativeSelect, SelectItem, SelectMode};
 use nsh_core::prelude::*;
 
 type Selection = Signal<Option<SharedString>>;
@@ -119,7 +119,9 @@ pub fn render() -> impl IntoElement {
         simple_examples =
             simple_examples.child(comparison("iOS 滚轮", mode, || simple(SelectMode::Wheel)));
         color_examples = color_examples.child(comparison("共享 Sheet", color, || {
-            palette(SelectMode::CustomSheet).sheet_max_fraction(0.4)
+            palette(SelectMode::CustomSheet)
+                .sheet_title(false)
+                .sheet_max_fraction(0.4)
         }));
     }
     let entries = vec![
@@ -189,16 +191,13 @@ pub fn render() -> impl IntoElement {
                             .bind(|| None, |_| {}),
                     )
                     .child(text("搜索与清除"))
-                    .child(ui::native_select::basic_select(
-                        ui::select()
+                    .child(bind(
+                        ui::native_select(entries)
+                            .mode(SelectMode::Basic)
                             .searchable(true)
-                            .cleanable(true)
-                            .placeholder("选择配色方案")
-                            .accessibility_label("配色方案")
-                            .items(entries)
-                            .value(move || SelectValue::Controlled(standard.get()))
-                            .on_change(move |v: &Option<SharedString>| standard.set(v.clone())),
-                        false,
+                            .on_clear(move || standard.set(None))
+                            .placeholder("选择配色方案"),
+                        standard,
                     ))
                     .child(
                         text(move || {

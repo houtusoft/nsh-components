@@ -713,10 +713,20 @@ mod gallery_test {
         cfg.viewport = nsh_core::Size::new(px(420.), px(1600.));
         let mut app = Headless::start(cfg).unwrap();
         app.first_render().unwrap();
+        app.press("text:添加末行").unwrap();
+        app.wait_for("text:新增行").unwrap();
+        app.press("text:编辑").unwrap();
+        app.press("text:新增行").unwrap();
+        app.wait_for("text:已选 1 项").unwrap();
+        app.press("text:删除末行").unwrap();
+        app.wait_for("text:已选 0 项").unwrap();
+        assert!(!app.shows("新增行"));
+        app.press("text:完成").unwrap();
         app.press("text:导航").unwrap();
         app.wait_for("text:工作区详情").unwrap();
         app.press("text:返回").unwrap();
         app.press("text:选项").unwrap();
+        assert!(!app.shows("浮窗"));
         app.press("text:拒绝导航").unwrap();
         app.press("text:详情").unwrap();
         app.wait_for("text:最近动作：已拒绝导航").unwrap();
@@ -726,7 +736,6 @@ mod gallery_test {
         app.press("label:#ef4444").unwrap();
         app.wait_for("text:最近动作：强调色 · #ef4444").unwrap();
         app.press_key("escape").unwrap();
-        app.press("text:选项").unwrap();
         app.press("text:取色方式").unwrap();
         app.press("text:Sheet").unwrap();
         app.press("text:#ef4444").unwrap();

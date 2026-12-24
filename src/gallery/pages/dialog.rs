@@ -1,6 +1,6 @@
 use crate::gallery::{row, section_desc};
 use crate::theme::theme;
-use crate::ui::{self, ButtonVariant, SelectItem, SelectValue, Size, ToastKind};
+use crate::ui::{self, ButtonVariant, SelectItem, SelectMode, Size, ToastKind};
 use nsh_core::prelude::*;
 
 pub fn render() -> impl IntoElement {
@@ -77,17 +77,9 @@ pub fn render() -> impl IntoElement {
                                     view()
                                         .gap_3()
                                         .child(
-                                            ui::native_select::basic_select(
-                                                ui::select()
-                                                    .items(options)
-                                                    .value(move || {
-                                                        SelectValue::Controlled(choice.get())
-                                                    })
-                                                    .on_change(move |v: &Option<SharedString>| {
-                                                        choice.set(v.clone())
-                                                    }),
-                                                false,
-                                            ),
+                                            ui::native_select(options)
+                                                .mode(SelectMode::Basic)
+                                                .bind(move || choice.get(), move |v| choice.set(Some(v))),
                                         )
                                         .child(
                                             row()

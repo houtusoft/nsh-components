@@ -175,3 +175,55 @@ fn moving_before_hold_cancels_fallback_menu() {
     assert!(!app.shows("Charlie"));
     assert!(app.shows("count=0"));
 }
+
+#[component]
+fn Searchable() -> impl IntoElement {
+    let current = signal(Some(SharedString::from("blue")));
+    view()
+        .child(
+            ui::native_select(vec![
+                SelectItem::new("blue", "海洋蓝").group("冷色"),
+                SelectItem::new("pink", "樱花粉")
+                    .group("暖色")
+                    .keywords(["Pink"]),
+                SelectItem::new("gray", "锁定项")
+                    .group("暖色")
+                    .disabled(true),
+            ])
+            .mode(Mode::Basic)
+            .searchable(true)
+            .on_clear(move || current.set(None))
+            .placeholder("选颜色")
+            .bind(move || current.get(), move |id| current.set(Some(id))),
+        )
+        .child(text(move || {
+            format!("选择={}", current.get().as_deref().unwrap_or("-"))
+        }))
+}
+
+#[test]
+fn mobile_basic_search_preserves_groups_state_and_cancels() {
+    for os in [Os::Ios, Os::Android] {
+        let mut cfg = nsh_engine::EngineConfig::new(nsh_testing::windowed_root::<Searchable>());
+        cfg.environment.os = os;
+        cfg.viewport = nsh_core::Size::new(px(390.), px(844.));
+        let mut app = nsh_testing::Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        app.press("text:海洋蓝").unwrap();
+        app.wait_for("text:锁定项").unwrap();
+        app.type_text("label:搜索选项", "pink").unwrap();
+        app.wait_for("text:樱花粉").unwrap();
+        assert!(app.shows("暖色") && !app.shows("冷色"));
+        assert!(!app.shows("锁定项"));
+        app.type_text("label:搜索选项", "z").unwrap();
+        app.wait_for("text:没有匹配的选项").unwrap();
+        app.back().unwrap();
+        app.wait_for_gone("text:没有匹配的选项", std::time::Duration::from_secs(2))
+            .unwrap();
+        assert!(app.shows("选择=blue"));
+        app.long_press("text:海洋蓝").unwrap();
+        app.wait_for("text:锁定项").unwrap();
+        app.press("text:樱花粉").unwrap();
+        app.wait_for("text:选择=pink").unwrap();
+    }
+}

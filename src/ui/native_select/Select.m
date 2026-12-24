@@ -32,6 +32,7 @@ NSAttributedString *NSHSelectTitle(NSString *title, id hex) {
 @property(nonatomic,copy) NSArray<NSArray<NSDictionary *> *> *sections;
 @property(nonatomic,copy) NSString *value;
 @property(nonatomic) BOOL groupTitles;
+@property(nonatomic) CGFloat fittingHeight;
 @property(nonatomic,copy) void (^commit)(NSString *);
 @property(nonatomic,strong) UIPickerView *wheel;
 @property(nonatomic,copy) void (^closed)(void);
@@ -57,9 +58,13 @@ NSAttributedString *NSHSelectTitle(NSString *title, id hex) {
         }
         self.sections = sections;
         self.tableView.rowHeight = 48.;
+        self.tableView.estimatedRowHeight = 0;
+        self.tableView.alwaysBounceVertical = NO;
         self.tableView.sectionHeaderTopPadding = 0;
         self.tableView.estimatedSectionHeaderHeight = 0;
         self.tableView.estimatedSectionFooterHeight = 0;
+        // 显式指定表尾，避免 insetGrouped 在末组的 12 pt 之外再追加系统间距。
+        self.tableView.tableFooterView = [[UIView alloc] initWithFrame:CGRectMake(0,0,1,12)];
         self.tableView.tableHeaderView = [[UIView alloc] initWithFrame:CGRectMake(0,0,1, self.title.length ? 4 : 24)];
     } else {
         self.wheel.delegate = self;
@@ -80,6 +85,22 @@ NSAttributedString *NSHSelectTitle(NSString *title, id hex) {
         NSInteger index = [[self.rows valueForKey:@"id"] indexOfObject:self.value];
         if (index != NSNotFound) [self.wheel selectRow:index inComponent:0 animated:NO];
     }
+}
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    if (self.wheel) return;
+    UITableView *table = self.tableView;
+    UIEdgeInsets insets = table.adjustedContentInset;
+    CGFloat extent = table.contentSize.height + insets.top + insets.bottom;
+    // 停靠高度不含底部安全区。导航栏实际高度因系统版本、方向而异。
+    if (@available(iOS 16.0, *)) {
+        CGFloat fit = ceil(extent - table.safeAreaInsets.bottom);
+        if (table.window && table.contentSize.height > 0 && fit != self.fittingHeight) {
+            self.fittingHeight = fit;
+            [self.navigationController.sheetPresentationController invalidateDetents];
+        }
+    }
+    table.showsVerticalScrollIndicator = extent > table.bounds.size.height + 0.5;
 }
 - (void)viewDidDisappear:(BOOL)animated {
     [super viewDidDisappear:animated];
@@ -112,7 +133,7 @@ NSAttributedString *NSHSelectTitle(NSString *title, id hex) {
     return [self tableView:table titleForHeaderInSection:section] ? 28 : CGFLOAT_MIN;
 }
 - (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
-    return (NSUInteger)section + 1 < self.sections.count ? 14 : 12;
+    return (NSUInteger)section + 1 < self.sections.count ? 14 : CGFLOAT_MIN;
 }
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
     NSDictionary *item = self.sections[path.section][path.row];
@@ -165,7 +186,8 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
         BOOL expand = [state[@"expandable"] boolValue];
         UISheetPresentationControllerDetent *initial = UISheetPresentationControllerDetent.mediumDetent;
         if (@available(iOS 16.0, *)) {
-            CGFloat content = [state[@"sheetHeight"] doubleValue] + (panel.title.length ? 76 : 36);
+            panel.fittingHeight = [state[@"sheetHeight"] doubleValue] + (panel.title.length ? 76 : 36);
+            __weak NSHCSelectPanel *weakPanel = panel;
             CGFloat limit = [state[@"maxHeight"] isKindOfClass:NSNumber.class] ? [state[@"maxHeight"] doubleValue] : 0;
             CGFloat fraction = [state[@"maxFraction"] doubleValue];
             initial = [UISheetPresentationControllerDetent customDetentWithIdentifier:@"fit"
@@ -173,7 +195,7 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
                     CGFloat available = context.maximumDetentValue;
                     CGFloat cap = limit > 0 ? limit : available * fraction;
                     CGFloat maximum = expand ? MAX(1,available - 1) : available;
-                    return MIN(maximum, MAX(120., MIN(content, cap)));
+                    return MIN(maximum, MAX(120., MIN(weakPanel.fittingHeight, cap)));
                 }];
         }
         sheet.detents = expand ? @[initial, UISheetPresentationControllerDetent.largeDetent] : @[initial];

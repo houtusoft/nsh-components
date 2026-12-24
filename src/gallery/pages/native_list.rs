@@ -1,7 +1,9 @@
 use crate::gallery::{desktop_nav_header, page_bg};
 use crate::theme::theme;
 use crate::ui::{self, ListAction, ListModel, ListRow as Row, ListSection as Section};
+use nsh_base::MenuButtonItem as OptionItem;
 use nsh_core::prelude::*;
+use ui::ListColorPresentation::{Auto, Popover, Sheet};
 
 fn initial_list_model() -> ListModel {
     let mut backup = Section::new("backup", "自动备份").footer("选择一项作为备份间隔。");
@@ -71,7 +73,8 @@ fn initial_list_model() -> ListModel {
                 ),
         )
         .section(
-            Section::new("appearance", "外观与 ColorPicker 结合")
+            Section::new("appearance", "外观与同步")
+                .header_menu("取色方式", &["自动", "Sheet", "浮窗"], "自动")
                 .footer("点击强调色行弹出 ColorPicker，支持色区、色相、Hex 与预设色板。")
                 .row(
                     Row::new("accent", "强调色")
@@ -137,6 +140,52 @@ fn selectable_rows(model: &ListModel) -> impl Iterator<Item = &Row> {
         .filter(|r| r.selectable && !r.disabled)
 }
 
+// 独立开关可以同时选中。手机用系统菜单，桌面和 Web 复用相同的分组与动作。
+fn options_menu(
+    settings: impl Fn() -> Vec<OptionItem> + Copy + 'static,
+    toggle: impl Fn(&SharedString) + Copy + 'static,
+) -> AnyElement {
+    let trigger = view()
+        .h(px(40.))
+        .flex_row()
+        .items_center()
+        .gap_1()
+        .text_color(|| theme().primary)
+        .child(text("选项").text_size(px(16.)))
+        .child(
+            ui::icon()
+                .name(ui::IconName::ChevronsUpDown)
+                .size(ui::Size::Sm)
+                .text_color(|| theme().primary),
+        );
+    if cfg!(any(target_os = "ios", target_os = "android")) {
+        return nsh_base::menu_button()
+            .accessibility_label("选项")
+            .items(settings)
+            .on_select(toggle)
+            .child(trigger)
+            .into_element();
+    }
+    ui::dropdown_menu()
+        .trigger(trigger)
+        .child(dynamic(move || {
+            let mut items = view();
+            for group in settings() {
+                items = items.child(ui::dropdown_menu_label().child(group.label));
+                for item in group.items {
+                    items = items.child(
+                        ui::dropdown_menu_checkbox_item()
+                            .checked(item.checked.unwrap_or_default())
+                            .on_change(move |_: &bool| toggle(&item.id))
+                            .child(item.label),
+                    );
+                }
+            }
+            items
+        }))
+        .into_element()
+}
+
 pub fn render() -> impl IntoElement {
     let root = nsh_base::nav_page().key("list").header_visible(false);
     nsh_base::nav_stack().flex_1().children(screens(root))
@@ -163,6 +212,15 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
                     let Some(menu) = &mut section.header_menu else {
                         return;
                     };
+                    if id == "appearance" {
+                        m.color_presentation = match order.as_str() {
+                            "Sheet" => Sheet,
+                            "浮窗" => Popover,
+                            _ => Auto,
+                        };
+                        menu.selected = order;
+                        return;
+                    }
                     let priority = match order.as_str() {
                         "成员优先" => ["members", "nav", "detail"],
                         "详情优先" => ["detail", "nav", "members"],
@@ -258,149 +316,92 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
         });
     };
 
-    use ui::ListColorPresentation::{Auto, Popover, Sheet};
     let editing = computed(move || model.with(|m| m.editing));
-    let color_option = move |key: &'static str, title: &'static str, mode| {
-        ui::dropdown_menu_radio_item()
-            .value(key)
-            .when(cfg!(target_os = "android"), |item| {
-                item.indicator_class("hidden").bg(move || {
-                    if model.with(|m| m.color_presentation == mode) {
-                        crate::theme::theme().primary.opacity(0.18)
-                    } else {
-                        AdaptiveColor::TRANSPARENT
-                    }
-                })
-            })
-            .child(title)
-    };
-    let options = ui::dropdown_menu()
-        .trigger(
-            ui::button()
-                .size(ui::Size::Sm)
-                .variant(ui::ButtonVariant::Outline)
-                .icon_end(ui::IconName::ChevronDown)
-                .child("选项"),
-        )
-        .child(
-            ui::dropdown_menu_checkbox_item()
-                .checked(move || model.with(|m| m.plain))
-                .on_change(move |v: &bool| model.update(|m| m.plain = *v))
-                .child("通栏"),
-        )
-        .child(
-            ui::dropdown_menu_checkbox_item()
-                .checked(move || {
-                    model.with(|m| {
-                        m.sections
-                            .iter()
-                            .flat_map(|s| &s.rows)
-                            .any(|r| r.id == "auto" && r.switch_haptics)
-                    })
-                })
-                .on_change(move |v: &bool| {
-                    model.update(|m| {
-                        if let Some(r) = m.row_mut("auto") {
-                            r.switch_haptics = *v;
-                        }
-                    })
-                })
-                .child("开关行震动"),
-        )
-        .when(cfg!(target_os = "ios"), |v| {
-            v.child(
-                ui::dropdown_menu_checkbox_item()
-                    .checked(delays)
-                    .on_change(move |v: &bool| delays.set(*v))
-                    .child("延迟触摸反馈"),
-            )
-        })
-        .when(cfg!(any(target_os = "ios", target_os = "android")), |v| {
-            v.child(when(basic, move || {
-                ui::dropdown_menu_checkbox_item()
-                    .checked(native_controls)
-                    .on_change(move |v: &bool| native_controls.set(*v))
-                    .child("优先原生控件")
-            }))
-        })
-        .child(when(basic, move || {
-            ui::dropdown_menu_checkbox_item()
-                .checked(flush_right)
-                .on_change(move |v: &bool| flush_right.set(*v))
-                .child("分割线右侧贴边")
-        }))
-        .child(when(basic, move || {
-            ui::dropdown_menu_checkbox_item()
-                .checked(move || model.with(|m| m.square_selection))
-                .on_change(move |v: &bool| model.update(|m| m.square_selection = *v))
-                .child("方形标记")
-        }))
-        .child(
-            ui::dropdown_menu_sub()
-                .trigger(ui::dropdown_menu_sub_trigger().child("取色方式"))
-                .child(
-                    ui::dropdown_menu_radio_group()
-                        .value(move || {
-                            Some(SharedString::from(model.with(
-                                |m| match m.color_presentation {
-                                    Auto => "auto",
-                                    Sheet => "sheet",
-                                    Popover => "popover",
-                                },
-                            )))
-                        })
-                        .on_change(move |item: &SharedString| {
-                            model.update(|m| {
-                                m.color_presentation = match item.as_str() {
-                                    "sheet" => Sheet,
-                                    "popover" => Popover,
-                                    _ => Auto,
-                                }
-                            })
-                        })
-                        .child(color_option("auto", "自动", Auto))
-                        .child(color_option("sheet", "Sheet", Sheet))
-                        .child(color_option("popover", "浮窗", Popover)),
+    let settings = move || {
+        model.with(|m| {
+            let mut layout = vec![OptionItem::new("plain", "通栏").checked(m.plain)];
+            let mut interaction = Vec::new();
+            if basic.get() {
+                layout.push(OptionItem::new("flush", "分割线右侧贴边").checked(flush_right.get()));
+                layout.push(OptionItem::new("square", "方形标记").checked(m.square_selection));
+                if cfg!(any(target_os = "ios", target_os = "android")) {
+                    interaction.push(
+                        OptionItem::new("native", "优先原生控件").checked(native_controls.get()),
+                    );
+                }
+            }
+            let haptics = m
+                .sections
+                .iter()
+                .flat_map(|s| &s.rows)
+                .any(|r| r.id == "auto" && r.switch_haptics);
+            interaction.push(OptionItem::new("haptics", "开关行震动").checked(haptics));
+            if cfg!(target_os = "ios") {
+                interaction.push(OptionItem::new("delays", "延迟触摸反馈").checked(delays.get()));
+            }
+            vec![
+                OptionItem::section("显示", layout),
+                OptionItem::section("交互", interaction),
+                OptionItem::section(
+                    "限制",
+                    [
+                        OptionItem::new("reject", "拒绝导航").checked(reject.get()),
+                        OptionItem::new("disabled", "禁用列表").checked(m.disabled),
+                    ],
                 ),
-        )
-        .child(ui::dropdown_menu_separator())
-        .child(
-            ui::dropdown_menu_checkbox_item()
-                .checked(reject)
-                .on_change(move |v: &bool| reject.set(*v))
-                .child("拒绝导航"),
-        )
-        .child(
-            ui::dropdown_menu_checkbox_item()
-                .checked(move || model.with(|m| m.disabled))
-                .on_change(move |v: &bool| model.update(|m| m.disabled = *v))
-                .child("禁用列表"),
-        )
-        .child(ui::dropdown_menu_separator())
-        .child(
-            ui::dropdown_menu_item()
-                .on_select(move || {
-                    model.update(|m| {
-                        if let Some(s) = m.sections.last_mut() {
-                            if s.rows.len() > 1 {
-                                s.rows.pop();
-                                m.selected.remove("added");
-                                last.set("已删除末行".into());
-                            } else {
-                                s.rows.push(Row::new("added", "新增行").navigation());
-                                last.set("已添加末行".into());
-                            }
+            ]
+        })
+    };
+    let toggle = move |id: &SharedString| match id.as_str() {
+        "plain" => model.update(|m| m.plain = !m.plain),
+        "flush" => flush_right.update(|v| *v = !*v),
+        "square" => model.update(|m| m.square_selection = !m.square_selection),
+        "native" => native_controls.update(|v| *v = !*v),
+        "haptics" => model.update(|m| {
+            if let Some(row) = m.row_mut("auto") {
+                row.switch_haptics = !row.switch_haptics;
+            }
+        }),
+        "delays" => delays.update(|v| *v = !*v),
+        "reject" => reject.update(|v| *v = !*v),
+        "disabled" => model.update(|m| m.disabled = !m.disabled),
+        _ => {}
+    };
+    let options = options_menu(settings, toggle);
+    let has_added = computed(move || {
+        model.with(|m| {
+            m.sections
+                .iter()
+                .flat_map(|s| &s.rows)
+                .any(|r| r.id == "added")
+        })
+    });
+    let modify_last = dynamic(move || {
+        ui::system_controls::list_button(
+            if has_added.get() {
+                "删除末行"
+            } else {
+                "添加末行"
+            },
+            ui::SystemButtonStyle::Standard,
+            false,
+            (96., 36.),
+            move || {
+                model.update(|m| {
+                    if let Some(section) = m.sections.iter_mut().find(|s| s.id == "single") {
+                        if let Some(index) = section.rows.iter().position(|r| r.id == "added") {
+                            section.rows.remove(index);
+                            m.selected.remove("added");
+                            last.set("已删除末行".into());
+                        } else {
+                            section.rows.push(Row::new("added", "新增行").navigation());
+                            last.set("已添加末行".into());
                         }
-                    })
-                })
-                .child(text(move || {
-                    if model.with(|m| m.sections.last().is_some_and(|s| s.rows.len() > 1)) {
-                        "删除末行"
-                    } else {
-                        "添加末行"
                     }
-                })),
-        );
+                })
+            },
+        )
+    });
 
     let controls = view()
         .flex_row()
@@ -523,7 +524,8 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
             .truncate()
             .text_size(px(12.))
             .text_color(|| theme().muted_foreground),
-        );
+        )
+        .child(modify_last);
 
     let close = move || model.update(|m| m.opened = None);
     let list = view()

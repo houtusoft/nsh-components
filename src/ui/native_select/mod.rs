@@ -1,5 +1,5 @@
 //! 移动端原生单选选择器（支持 iOS Dropdown / Wheel / Native Sheet 与 Android Dropdown / Dialog）。
-//! 桌面端或 `SelectMode::Basic` 直接委托 `nsh-longbridge::select()`；共享 Sheet 模式委托 `nsh_base::sheet()`。
+//! Basic 保留上游触发器与桌面弹出菜单，手机上的选项与共享 Sheet 共用可拖动面板。
 
 use crate::theme::theme;
 use nsh_core::{overlay::Align, prelude::*};
@@ -63,6 +63,8 @@ pub struct NativeSelect {
     disabled: bool,
     native_trigger: bool,
     actions_only: bool,
+    searchable: bool,
+    clear: Option<Rc<dyn Fn()>>,
     dropdown_align: Option<Align>,
     dropdown_edge_offset: Option<Points>,
     android_dropdown_width: Points,
@@ -75,7 +77,7 @@ pub struct NativeSelect {
     trigger: Option<AnyElement>,
 }
 
-/// 创建移动端原生增强选择器（桌面端与 Basic 模式自动委托给 `nsh-longbridge::select()`）。
+/// 创建移动端原生增强选择器。桌面端的 Basic 模式使用上游 Select。
 pub fn native_select(items: Vec<SelectItem>) -> NativeSelect {
     NativeSelect {
         items,
@@ -85,6 +87,8 @@ pub fn native_select(items: Vec<SelectItem>) -> NativeSelect {
         disabled: false,
         native_trigger: false,
         actions_only: false,
+        searchable: false,
+        clear: None,
         dropdown_align: None,
         dropdown_edge_offset: None,
         android_dropdown_width: px(208.),
@@ -145,42 +149,6 @@ fn hold_to_open(open: Signal<bool>, disabled: bool) -> View {
             }
         })
     })
-}
-
-// 共享触发器的开关统一受控，继续由上游处理键盘、搜索和选值。
-pub(crate) fn basic_select(select: nsh_longbridge::SelectElement, disabled: bool) -> AnyElement {
-    let open = signal(false);
-    #[cfg(target_os = "android")]
-    let select = select.item_class("selected:bg-primary/20");
-    let content = hold_to_open(open, disabled)
-        .opacity(move || if open.get() { 0.6_f32 } else { 1. })
-        .child(
-            select
-                .w_full()
-                .disabled(disabled)
-                .open(move || Some(open.get()))
-                .on_open_change(move |event: &nsh_longbridge::SelectEvent| {
-                    if let nsh_longbridge::SelectEvent::OpenChange(next, _) = event {
-                        open.set(*next);
-                    }
-                }),
-        )
-        .into_element();
-    #[cfg(target_os = "android")]
-    return crate::theme::theme_scope()
-        .w_full()
-        .tokens(
-            crate::theme::ScopeTokens::new()
-                .set("menu-item-check-size-md", 0)
-                .set("menu-item-check-size-xs", 0)
-                .set("menu-item-check-size-sm", 0)
-                .set("menu-item-check-size-lg", 0)
-                .set("menu-list-presentation", 1),
-        )
-        .child(content)
-        .into_element();
-    #[cfg(not(target_os = "android"))]
-    content
 }
 
 pub(super) fn swatch(hex: u32) -> View {
@@ -262,17 +230,27 @@ impl NativeSelect {
     }
 
     fn sheet_list_height(&self) -> f32 {
-        self.items
-            .chunk_by(|a, b| a.group == b.group)
-            .enumerate()
-            .map(|(i, group)| {
-                let titled =
-                    self.group_titles && group[0].group.as_deref().is_some_and(|n| !n.is_empty());
-                group.len() as f32 * 48.
-                    + if i == 0 { 0. } else { 14. }
-                    + if titled { 28. } else { 0. }
-            })
-            .sum()
+        self.height_through(None)
+    }
+
+    // 仅计入目标行及其前面的分组，首行前不加组间距。
+    fn height_through(&self, selected: Option<&str>) -> f32 {
+        let mut height = 0.;
+        for (index, group) in self.items.chunk_by(|a, b| a.group == b.group).enumerate() {
+            if index > 0 {
+                height += 14.;
+            }
+            if self.group_titles && group[0].group.as_deref().is_some_and(|n| !n.is_empty()) {
+                height += 28.;
+            }
+            if let Some(id) = selected
+                && let Some(row) = group.iter().position(|item| item.value.as_str() == id)
+            {
+                return height + (row + 1) as f32 * 48.;
+            }
+            height += group.len() as f32 * 48.;
+        }
+        if selected.is_some() { 0. } else { height }
     }
 
     fn entry(&self, entry: &nsh_base::SelectEntry) -> View {
@@ -284,6 +262,18 @@ impl NativeSelect {
                 v.child(swatch(*hex))
             })
             .child(text(entry.title.clone()).flex_shrink(1.).truncate())
+    }
+
+    /// Basic 模式和共享 Sheet 中按标题与关键词搜索。
+    pub fn searchable(mut self, enabled: bool) -> Self {
+        self.searchable = enabled;
+        self
+    }
+
+    /// Basic 触发器有值时显示清除按钮。宿主在回调中将受控值设为 None。
+    pub fn on_clear(mut self, clear: impl Fn() + 'static) -> Self {
+        self.clear = Some(Rc::new(clear));
+        self
     }
 
     pub fn mode(mut self, m: SelectMode) -> Self {
@@ -364,6 +354,7 @@ impl NativeSelect {
             }
         });
 
+        let open = signal(false);
         if mode == SelectMode::Basic {
             let item_data = data.clone();
             let value_data = data.clone();
@@ -385,22 +376,49 @@ impl NativeSelect {
                     .render_item(move |e| item_data.entry(e))
                     .render_value(move |e| value_data.entry(e));
             }
-            return basic_select(
-                select
-                    .items(data.items.clone())
-                    .placeholder(data.placeholder.clone())
-                    .accessibility_label(data.placeholder.clone())
-                    .value(move || nsh_longbridge::SelectValue::Controlled(value()))
-                    .on_change(move |v: &Option<SharedString>| {
-                        if let Some(id) = v {
-                            choose(id.clone());
-                        }
-                    }),
-                disabled,
+            // 手机上只借用上游触发器（含清除按钮），不同时挂出它的不可拖动弹层。
+            let mobile = matches!(
+                nsh_core::element::os(),
+                nsh_core::platform::Os::Ios | nsh_core::platform::Os::Android
             );
+            let clear = data.clear.clone();
+            let pick = choose.clone();
+            let select = select
+                .items(data.items.clone())
+                .placeholder(data.placeholder.clone())
+                .accessibility_label(data.placeholder.clone())
+                .searchable(data.searchable && !mobile)
+                .search_placeholder("搜索选项")
+                .cleanable(clear.is_some())
+                .value(move || nsh_longbridge::SelectValue::Controlled(value()))
+                .on_change(move |v: &Option<SharedString>| {
+                    if let Some(id) = v {
+                        pick(id.clone());
+                    } else if let Some(clear) = &clear {
+                        clear();
+                    }
+                })
+                .w_full()
+                .disabled(disabled)
+                .open(move || Some(!mobile && open.get()))
+                .on_open_change(move |event: &nsh_longbridge::SelectEvent| {
+                    if let nsh_longbridge::SelectEvent::OpenChange(next, _) = event {
+                        open.set(*next);
+                    }
+                });
+            let trigger = hold_to_open(open, disabled)
+                .opacity(move || if open.get() { 0.6_f32 } else { 1. })
+                .child(select);
+            if !mobile {
+                return trigger.into_element();
+            }
+            return view()
+                .w_full()
+                .child(trigger)
+                .child(data.shared_panel(open, value, choose))
+                .into_element();
         }
 
-        let open = signal(false);
         let display = data.clone();
 
         let trigger = || {
@@ -601,11 +619,141 @@ impl NativeSelect {
             };
         }
 
-        let trigger = trigger();
-        let mut list = view().px_3().gap(px(14.));
-        for group in data.items.chunk_by(|a, b| a.group == b.group) {
+        let trigger_el = nsh_base::button()
+            .w_full()
+            .disabled(disabled)
+            .accessibility_label(data.placeholder.clone())
+            .on_press(move || open.set(true))
+            .child(trigger());
+        view()
+            .w_full()
+            .child(hold_to_open(open, disabled).child(trigger_el))
+            .child(data.shared_panel(open, value, choose))
+            .into_element()
+    }
+
+    fn shared_panel(
+        self: Rc<Self>,
+        open: Signal<bool>,
+        value: impl Fn() -> Option<SharedString> + Copy + 'static,
+        choose: Rc<dyn Fn(SharedString)>,
+    ) -> impl IntoElement {
+        let query = signal(String::new());
+        let basic = self.mode.resolved() == SelectMode::Basic;
+        let title = !basic && self.sheet_title && !self.placeholder.is_empty();
+        let search = self.searchable;
+        // 搜索时保持面板位置稳定，过滤只重建选项，不重建输入框。
+        let height = self.sheet_list_height();
+        let limit = self.sheet_max_height;
+        let fraction = self.sheet_fraction;
+        let chrome = 24. + if title { 28. } else { 0. } + if search { 56. } else { 0. };
+        let available = move || {
+            let safe = nsh_core::element::safe_area();
+            let screen = (nsh_core::element::window().height - safe.top - safe.bottom).0;
+            let cap = limit.map_or(screen * fraction, |h| h.0).min(screen);
+            (cap - chrome - 12.).max(48.)
+        };
+        let viewport = element_ref();
+        let panel = self.clone();
+        super::native_sheet::bottom_sheet()
+            .open(move || Some(open.get()))
+            .accessibility_label(self.placeholder.clone())
+            .on_open_change(move |_: &nsh_base::SheetEvent| open.set(false))
+            .on_close(move || query.set(String::new()))
+            .when(basic, |sheet| {
+                sheet.on_open(move || {
+                    if let Some(id) = value() {
+                        let offset = panel.height_through(Some(&id)) - available();
+                        if offset > 0. {
+                            viewport.scroll_to(point(px(0.), px(offset)), false);
+                        }
+                    }
+                })
+            })
+            .popup_style(|s| super::native_sheet::panel_style(s).pb_0().bg(theme().muted))
+            .child(super::native_sheet::handle())
+            .when(title, |v| {
+                v.child(
+                    view()
+                        .h(px(28.))
+                        .flex_shrink_0()
+                        .items_center()
+                        .px_3()
+                        .child(
+                            text(self.placeholder.clone())
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_size(px(15.))
+                                .truncate(),
+                        ),
+                )
+            })
+            .when(search, |v| {
+                v.child(
+                    view()
+                        .h(px(56.))
+                        .flex_shrink_0()
+                        .justify_center()
+                        .px_3()
+                        .child(super::search_field(
+                            query,
+                            "搜索选项",
+                            |_| nsh_core::element::dismiss_keyboard(),
+                            || {},
+                        )),
+                )
+            })
+            .child(
+                scroll()
+                    .element_ref(&viewport)
+                    .min_h(px(0.))
+                    .flex_shrink(1.)
+                    .keyboard_taps(KeyboardTaps::Handled)
+                    // 末端留白随内容一起滚动，视口一直延伸到屏幕底部。
+                    .h(move || {
+                        px(height.min(available()) + 12.) + nsh_core::element::safe_area().bottom
+                    })
+                    .child(dynamic(move || {
+                        let filter = query.get().trim().to_lowercase();
+                        let items: Vec<_> = self
+                            .items
+                            .iter()
+                            .filter(|item| {
+                                filter.is_empty()
+                                    || item.title.to_lowercase().contains(&filter)
+                                    || item
+                                        .keywords
+                                        .iter()
+                                        .any(|k| k.to_lowercase().contains(&filter))
+                            })
+                            .collect();
+                        self.panel_rows(&items, open, value, choose.clone())
+                    })),
+            )
+    }
+
+    fn panel_rows(
+        &self,
+        items: &[&SelectItem],
+        open: Signal<bool>,
+        value: impl Fn() -> Option<SharedString> + Copy + 'static,
+        choose: Rc<dyn Fn(SharedString)>,
+    ) -> View {
+        let tint_selection = self.mode.resolved() == SelectMode::Basic
+            && nsh_core::element::os() == nsh_core::platform::Os::Android;
+        if items.is_empty() {
+            return view()
+                .p_4()
+                .items_center()
+                .child(text("没有匹配的选项").text_color(|| theme().muted_foreground));
+        }
+        let mut list = view()
+            .w_full()
+            .px_3()
+            .pb_safe_area_plus(px(12.))
+            .gap(px(14.));
+        for group in items.chunk_by(|a, b| a.group == b.group) {
             let mut block = view();
-            if data.group_titles
+            if self.group_titles
                 && let Some(name) = group[0].group.as_ref().filter(|name| !name.is_empty())
             {
                 block = block.child(
@@ -635,6 +783,15 @@ impl NativeSelect {
                         .gap_3()
                         .disabled(item.disabled)
                         .selected(selected)
+                        .when(tint_selection, |v| {
+                            v.bg(move || {
+                                if selected.get() {
+                                    theme().primary.opacity(0.16)
+                                } else {
+                                    AdaptiveColor::TRANSPARENT
+                                }
+                            })
+                        })
                         .accessibility_label(item.title.clone())
                         .when(item.disabled, |v| v.opacity(0.4_f32))
                         .when(index > 0, |v| {
@@ -655,7 +812,7 @@ impl NativeSelect {
                             open.set(false);
                             choose(id.clone());
                         })
-                        .when_some(data.swatches.get(item.value.as_str()), |v, hex| {
+                        .when_some(self.swatches.get(item.value.as_str()), |v, hex| {
                             v.child(swatch(*hex))
                         })
                         .child(
@@ -666,7 +823,7 @@ impl NativeSelect {
                                 .text_color(|| theme().card_foreground),
                         )
                         .child(when(
-                            move || selected.get(),
+                            move || !tint_selection && selected.get(),
                             || {
                                 nsh_longbridge::icon()
                                     .name(nsh_longbridge::IconName::Check)
@@ -679,50 +836,7 @@ impl NativeSelect {
             }
             list = list.child(block.child(card));
         }
-        let show_title = data.sheet_title && !data.placeholder.is_empty();
-        let height = data.sheet_list_height();
-        let limit = data.sheet_max_height;
-        let fraction = data.sheet_fraction;
-        let trigger_el = nsh_base::button()
-            .w_full()
-            .disabled(disabled)
-            .accessibility_label(data.placeholder.clone())
-            .on_press(move || open.set(true))
-            .child(trigger);
-        let sheet = super::native_sheet::bottom_sheet()
-            .open(move || Some(open.get()))
-            .accessibility_label(data.placeholder.clone())
-            .on_open_change(move |_: &nsh_base::SheetEvent| open.set(false))
-            .popup_style(|s| super::native_sheet::panel_style(s).bg(theme().muted))
-            .child(super::native_sheet::handle())
-            .when(show_title, |v| {
-                v.child(
-                    view().h(px(36.)).items_center().child(
-                        text(data.placeholder.clone())
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_size(px(17.))
-                            .truncate(),
-                    ),
-                )
-            })
-            .child(
-                scroll()
-                    .h(move || {
-                        let safe = nsh_core::element::safe_area();
-                        let available =
-                            (nsh_core::element::window().height - safe.top - safe.bottom).0;
-                        let cap = limit.map_or(available * fraction, |h| h.0).min(available);
-                        let chrome = if show_title { 72. } else { 36. };
-                        px(height.min((cap - chrome).max(48.)))
-                    })
-                    .mb_3()
-                    .child(list),
-            );
-        view()
-            .w_full()
-            .child(hold_to_open(open, disabled).child(trigger_el))
-            .child(sheet)
-            .into_element()
+        list
     }
 }
 
@@ -739,6 +853,9 @@ mod tests {
             SelectItem::new("4", "四").group("A"),
         ]);
         assert_eq!(select.sheet_list_height(), 4. * 48. + 2. * 14. + 2. * 28.);
+        assert_eq!(select.height_through(Some("3")), 3. * 48. + 14. + 28.);
+        assert_eq!(select.height_through(Some("4")), select.sheet_list_height());
+        assert_eq!(select.height_through(Some("missing")), 0.);
         let select = select.sheet_group_titles(false);
         assert_eq!(select.sheet_list_height(), 4. * 48. + 2. * 14.);
         assert_eq!(select.sheet_fraction, 0.5);
