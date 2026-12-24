@@ -73,9 +73,9 @@ ListRow::new("favorites", "最爱的歌曲")
     .trailing_menu("⋯", &["播放全部", "分享歌单", "编辑歌单"])
 ```
 
-普通操作行的正文发出 `ListAction::Press`，尾部按钮单独打开菜单，选项发出 `ListAction::Dropdown`。长按正文仍可使用行菜单，进入编辑时隐藏尾部操作。`glyph` 接受短字符图标和 RGB 色值，优先于 `symbol`。彩色 emoji 可能采用系统颜色。这里不支持任意视图和图片封面。
+Basic 列表按下正文时高亮覆盖整行，包括尾部按钮下方。普通操作行的正文发出 `ListAction::Press`，尾部按钮单独打开菜单，选项发出 `ListAction::Dropdown`。长按正文仍可使用行菜单，进入编辑时隐藏尾部操作。`glyph` 接受短字符图标和 RGB 色值，优先于 `symbol`。彩色 emoji 可能采用系统颜色。这里不支持任意视图和图片封面。
 
-`ListSection::header_menu_arrow(false)` 隐藏分区菜单箭头。`ListRow::dialog_picker` 在启用原生控件的 Android 上显示单选对话框，可叠加 `swatch`。其他平台及关闭原生控件时使用普通 Picker，统一通过 `ListAction::Choose` 提交。
+`ListSection::header_menu_arrow(false)` 隐藏分区菜单箭头。`ListRow::dialog_picker` 在启用原生控件的 Android 上显示单选对话框，可叠加 `swatch`。默认使用行名作为标题，追加 `.dialog_title(false)` 可隐藏弹窗标题，列表仍显示行名。完整填写 `ListRow` 结构体时请补上 `dialog_title: true` 或使用 `..Default::default()`。其他平台及关闭原生控件时使用普通 Picker，统一通过 `ListAction::Choose` 提交。
 
 ## 下拉刷新与触摸反馈
 

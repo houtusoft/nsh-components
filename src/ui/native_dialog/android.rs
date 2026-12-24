@@ -180,7 +180,6 @@ fn present(
     let mut vertical = sheet || order.len() > 3;
     let mut width = 0;
     for (index, action) in order {
-        let cancel = action.role == AlertDialogRole::Cancel;
         let tint = match action.role {
             AlertDialogRole::Destructive => palette.danger,
             AlertDialogRole::Default if sheet => palette.text,
@@ -228,18 +227,7 @@ fn present(
                 "(Landroid/content/res/ColorStateList;)V",
                 &[Object(&JObject::null())],
             )?;
-            let fill = if sheet && cancel {
-                0x10000000 | (palette.text & 0xffffff)
-            } else {
-                0
-            };
-            ripple(
-                env,
-                &button,
-                fill,
-                0x36000000 | (tint & 0xffffff),
-                24. * scale,
-            )?;
+            ripple(env, &button, 0, 0x36000000 | (tint & 0xffffff), 24. * scale)?;
             env.call_method(
                 &button,
                 "setPadding",

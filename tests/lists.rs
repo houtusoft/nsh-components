@@ -689,6 +689,34 @@ mod gallery_test {
     }
 
     #[test]
+    fn basic_action_highlight_spans_the_independent_trailing_menu() {
+        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<ListsPage>());
+        cfg.environment.os = nsh_core::platform::Os::MacOs;
+        cfg.environment.idiom = nsh_core::platform::Idiom::Desktop;
+        cfg.viewport = nsh_core::Size::new(px(390.), px(1500.));
+        let mut app = Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        let screen = app.screen();
+        let button = screen.press_target("text:最爱的歌曲").unwrap().unwrap();
+        let bounds = screen
+            .layout_nodes()
+            .into_iter()
+            .find(|n| n.id == button)
+            .unwrap()
+            .bounds;
+        let menu = screen.layout("text:⋯").unwrap().unwrap().bounds;
+        assert!(bounds.origin.x + bounds.size.width >= menu.origin.x + menu.size.width);
+        app.press("text:⋯").unwrap();
+        app.wait_for("text:播放全部").unwrap();
+        assert!(!app.shows("最近动作：点击最爱的歌曲"));
+        app.press("text:播放全部").unwrap();
+        app.wait_for("text:最近动作：最爱的歌曲 · 播放全部")
+            .unwrap();
+        app.press("text:最爱的歌曲").unwrap();
+        app.wait_for("text:最近动作：点击最爱的歌曲").unwrap();
+    }
+
+    #[test]
     fn section_sort_reorders_navigation_rows() {
         let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<ListsPage>());
         cfg.environment.os = nsh_core::platform::Os::MacOs;
@@ -821,8 +849,16 @@ fn trailing_menu_and_dialog_preserve_row_identity() {
                     .glyph("♥", 0xf43f69)
                     .trailing_menu("⋯", &["播放全部"]),
             )
-            .row(ListRow::new("color", "主题").dialog_picker(&["红色", "蓝色"], "蓝色")),
+            .row(
+                ListRow::new("color", "主题")
+                    .dialog_picker(&["红色", "蓝色"], "蓝色")
+                    .dialog_title(false),
+            ),
     );
+    assert!(ListRow::default().dialog_title);
+    let color = model.row_mut("color").unwrap();
+    assert!(color.picker_dialog && !color.dialog_title);
+    assert_eq!(color.title, "主题");
     assert!(model.sections[0].hide_header_arrow);
     assert_eq!(model.press("songs"), Some(ListAction::Press));
     let action = ListAction::Dropdown("播放全部".into());

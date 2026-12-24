@@ -122,6 +122,7 @@ fn initial_list_model() -> ListModel {
         section.rows.push(
             Row::new("dialog", "单选对话框")
                 .dialog_picker(&["蓝色", "绿色", "粉色"], "蓝色")
+                .dialog_title(false)
                 .swatch("蓝色", 0x2563eb)
                 .swatch("绿色", 0x16a34a)
                 .swatch("粉色", 0xec4899)

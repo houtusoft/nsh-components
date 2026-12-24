@@ -59,6 +59,7 @@ pub struct ListRow {
     pub glyph: Option<(String, u32)>,
     pub trailing_menu: Option<(String, Vec<String>)>,
     pub picker_dialog: bool,
+    pub dialog_title: bool,
     pub kind: ListKind,
     pub disabled: bool,
     pub selectable: bool,
@@ -80,6 +81,7 @@ impl Default for ListRow {
             glyph: None,
             trailing_menu: None,
             picker_dialog: false,
+            dialog_title: true,
             kind: ListKind::default(),
             disabled: false,
             selectable: false,
@@ -155,6 +157,12 @@ impl ListRow {
             picker_dialog: true,
             ..self.picker(items, value)
         }
+    }
+
+    /// Android 原生单选对话框默认显示行标题。此设置不影响列表中的行名。
+    pub fn dialog_title(mut self, visible: bool) -> Self {
+        self.dialog_title = visible;
+        self
     }
 
     pub fn picker(mut self, items: &[&str], value: &str) -> Self {

@@ -72,6 +72,7 @@ pub struct NativeSelect {
     sheet_fraction: f32,
     sheet_expandable: bool,
     sheet_title: bool,
+    dialog_title: bool,
     group_titles: bool,
     arrow: bool,
     trigger: Option<AnyElement>,
@@ -96,6 +97,7 @@ pub fn native_select(items: Vec<SelectItem>) -> NativeSelect {
         sheet_fraction: 0.5,
         sheet_expandable: false,
         sheet_title: true,
+        dialog_title: true,
         group_titles: true,
         arrow: true,
         trigger: None,
@@ -214,6 +216,12 @@ impl NativeSelect {
     /// 是否显示 Sheet 主标题。隐藏时仍保留无障碍名称。
     pub fn sheet_title(mut self, visible: bool) -> Self {
         self.sheet_title = visible;
+        self
+    }
+
+    /// Android 单选对话框默认显示占位文案作为标题。隐藏时保留触发器文案。
+    pub fn dialog_title(mut self, visible: bool) -> Self {
+        self.dialog_title = visible;
         self
     }
 
@@ -534,6 +542,7 @@ impl NativeSelect {
                         "plain": label.is_some(),
                         "arrow": snapshot.arrow,
                         "sheetTitle": snapshot.sheet_title,
+                        "dialogTitle": snapshot.dialog_title,
                         "groupTitles": snapshot.group_titles,
                         "sheetHeight": snapshot.sheet_list_height(),
                         "maxHeight": snapshot.sheet_max_height.map(|height| height.0),

@@ -211,12 +211,28 @@ fn show(
             "(Landroid/content/Context;)V",
             &[Object(&context)],
         )?;
-        let title = env.new_string(state["prompt"].as_str().unwrap_or_default())?;
+        let prompt = state["prompt"].as_str().unwrap_or_default();
+        let titled = state["dialogTitle"] != false && !prompt.trim().is_empty();
+        if titled {
+            let title = env.new_string(prompt)?;
+            env.call_method(
+                &builder,
+                "setTitle",
+                "(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;",
+                &[Object(&title)],
+            )?;
+        }
+        // 留白放在选项外，首项的选中背景和水波纹也与标题保持距离。
         env.call_method(
-            &builder,
-            "setTitle",
-            "(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;",
-            &[Object(&title)],
+            &list,
+            "setPadding",
+            "(IIII)V",
+            &[
+                Int(0),
+                Int(dp(if titled { 12. } else { 8. })),
+                Int(0),
+                Int(dp(8.)),
+            ],
         )?;
         env.call_method(
             &builder,

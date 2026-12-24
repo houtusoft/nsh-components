@@ -21,6 +21,17 @@ fn platform_modes() {
 }
 
 #[test]
+fn hiding_dialog_title_preserves_trigger_and_selection() {
+    let select = ui::native_select(vec![SelectItem::new("blue", "蓝色")])
+        .mode(Mode::Dialog)
+        .placeholder("选择颜色")
+        .dialog_title(false);
+    assert_eq!(select.label(None), "选择颜色");
+    assert_eq!(select.label(Some("blue")), "蓝色");
+    assert!(select.can_choose("blue"));
+}
+
+#[test]
 fn controlled_selection() {
     let s = ui::native_select(vec![
         SelectItem::new("a", "浅色").group("主题"),

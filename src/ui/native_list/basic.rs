@@ -544,56 +544,11 @@ fn row(
             }
         }
     }
-    if !m.editing
-        && r.kind == ListKind::Action
-        && let Some((glyph, items)) = &r.trailing_menu
-    {
-        let key = r.id.clone();
-        let pulse = animated_value(0.);
-        let content = nsh_base::button()
-            .flex_1()
-            .min_w_0()
-            .disabled(disabled)
-            .on_press(move || {
-                play_tap(pulse);
-                send(&key, ListAction::Press);
-            })
-            .child(row)
-            .child(tap_layer(pulse));
-        let icon = view().size(px(44.)).justify_center().items_center().child(
-            text(glyph.clone())
-                .text_size(px(22.))
-                .text_color(|| theme().muted_foreground),
-        );
-        let key = r.id.clone();
-        let accessory = if disabled || items.is_empty() {
-            icon.opacity(0.45_f32).into_element()
-        } else {
-            choice(
-                ChoiceTrigger {
-                    row: None,
-                    swatches: Default::default(),
-                    content: icon.into_element(),
-                    label: glyph.clone(),
-                    arrow: false,
-                },
-                items,
-                None,
-                "更多操作",
-                native,
-                ui::SelectMode::Auto,
-                move |v| send(&key, ListAction::Dropdown(v)),
-            )
-        };
-        return view()
-            .flex_row()
-            .items_center()
-            .pr_2()
-            .child(content)
-            .child(accessory)
-            .into_element();
-    }
-    if m.press(&r.id).is_none() {
+    let trailing = r
+        .trailing_menu
+        .as_ref()
+        .filter(|_| !m.editing && r.kind == ListKind::Action);
+    if m.press(&r.id).is_none() && trailing.is_none() {
         return row.into_element();
     }
     let key = r.id.clone();
@@ -695,6 +650,47 @@ fn row(
                 button = button.bg(move || nav_background(selected.get()));
             }
         }
+    }
+    if let Some((glyph, items)) = trailing {
+        let icon = view().size(px(44.)).justify_center().items_center().child(
+            text(glyph.clone())
+                .text_size(px(22.))
+                .text_color(|| theme().muted_foreground),
+        );
+        let key = r.id.clone();
+        let accessory = if disabled || items.is_empty() {
+            icon.opacity(0.45_f32).into_element()
+        } else {
+            choice(
+                ChoiceTrigger {
+                    row: None,
+                    swatches: Default::default(),
+                    content: icon.into_element(),
+                    label: glyph.clone(),
+                    arrow: false,
+                    dialog_title: true,
+                },
+                items,
+                None,
+                "更多操作",
+                native,
+                ui::SelectMode::Auto,
+                move |v| send(&key, ListAction::Dropdown(v)),
+            )
+        };
+        // 正文按钮铺满整行，尾部菜单独立命中，按下和松开后的高亮共用普通行逻辑。
+        return view()
+            .child(button.disabled(disabled).pr(px(52.)).child(row))
+            .child(
+                view()
+                    .absolute()
+                    .top(px(0.))
+                    .bottom(px(0.))
+                    .right(px(8.))
+                    .justify_center()
+                    .child(accessory),
+            )
+            .into_element();
     }
     button.child(row).into_element()
 }
@@ -871,6 +867,7 @@ fn header(
                     content: trigger.into_element(),
                     label: menu.title.clone(),
                     arrow: !s.hide_header_arrow,
+                    dialog_title: true,
                 },
                 &menu.items,
                 Some(&menu.selected),
@@ -929,6 +926,7 @@ fn choice_row(
             content: trigger.into_element(),
             label: r.value.clone(),
             arrow: true,
+            dialog_title: r.dialog_title,
         },
         items,
         (!dropdown).then_some(&r.value),
@@ -954,6 +952,7 @@ struct ChoiceTrigger {
     content: AnyElement,
     label: String,
     arrow: bool,
+    dialog_title: bool,
 }
 
 fn choice(
@@ -1001,6 +1000,7 @@ fn choice(
             .actions_only(value.is_none())
             .mode(mode)
             .trigger_arrow(trigger.arrow)
+            .dialog_title(trigger.dialog_title)
             .placeholder(title.to_owned())
             .bind_content(
                 #[cfg(any(target_os = "ios", target_os = "android"))]
