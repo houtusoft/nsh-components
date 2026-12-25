@@ -354,6 +354,7 @@ void nsh_select_update(NSHCSelect *button, NSString *json) {
     BOOL system = [state[@"system"] boolValue];
     if (system || [state[@"plain"] boolValue]) {
         UIButtonConfiguration *config = UIButtonConfiguration.plainButtonConfiguration;
+        config.baseForegroundColor = button.tintColor;
         if (!system) {
             config.contentInsets = NSDirectionalEdgeInsetsZero;
             config.titleLineBreakMode = NSLineBreakByTruncatingTail;

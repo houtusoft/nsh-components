@@ -734,15 +734,28 @@ fn GlassEffectPage(cx: Scope<NoEvent>) -> impl IntoElement {
                 return view().absolute().bottom(px(0.)).left(px(16.)).right(px(16.))
                     .mb_keyboard_plus(px(8.))
                     .pb(move || (cx.insets().bottom - nsh_core::element::keyboard_height()).max(px(0.)))
+                    .flex_row().items_center()
                     .child(
                         apply_glass_surface(kind(), interactive.get(), tint_idx.get(), tint_alpha_idx.get(), radius_idx.get(), false)
-                            .p_2()
+                            .flex_1().min_w_0().p_2()
                             .child(ui::search_field(
                                 query, "搜索色卡",
                                 move |_| nsh_core::element::dismiss_keyboard(),
                                 || {},
                             ).bg(AdaptiveColor::TRANSPARENT).border(px(0.))),
-                    );
+                    )
+                    // 只挂载右侧按钮，保持输入框的焦点、光标和搜索内容。
+                    .child(when(toolbar, move || {
+                        apply_glass_surface(kind(), interactive.get(), tint_idx.get(), tint_alpha_idx.get(), radius_idx.get(), true)
+                            .ml_2().size(px(52.)).items_center().justify_center()
+                            .child(ui::button()
+                                .variant(ui::ButtonVariant::Ghost)
+                                .icon_only(true)
+                                .child(ui::icon().name(ui::IconName::X).w(px(26.)).h(px(26.)))
+                                .w_full().h_full().rounded_full()
+                                .accessibility_label("收起搜索键盘")
+                                .on_press(|_: &_| nsh_core::element::dismiss_keyboard()))
+                    }));
             }
             let is_top = mode.as_ref() == "top";
             let is_capsule = mode.as_ref() == "capsule";

@@ -107,6 +107,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
 
 @interface NSHListController : UIViewController <UICollectionViewDelegate, UITextViewDelegate, UITextFieldDelegate, UIGestureRecognizerDelegate>
 @property(nonatomic,strong) UICollectionView *collectionView;
+@property(nonatomic,strong) NSHashTable<UIButton *> *selectTriggers;
 @property(nonatomic,weak) UIView *focusedInput;
 @property(nonatomic,assign) CGFloat keyboardOverlap;
 @property(nonatomic,assign) CGRect keyboardFrame;
@@ -229,6 +230,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     if (!header || ![menu isKindOfClass:NSDictionary.class]) return view;
 
     UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
+    config.baseForegroundColor = self.collectionView.tintColor;
     config.attributedTitle = [[NSAttributedString alloc] initWithString:menu[@"title"] attributes:@{
         NSFontAttributeName: [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline]
     }];
@@ -240,6 +242,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     config.titleLineBreakMode = NSLineBreakByTruncatingTail;
     NSHListMenuButton *button = [NSHListMenuButton buttonWithType:UIButtonTypeCustom];
     button.configuration = config;
+    [self.selectTriggers addObject:button];
     button.showsMenuAsPrimaryAction = YES;
     button.enabled = ![menu[@"disabled"] boolValue];
     button.accessibilityValue = menu[@"selected"];
@@ -319,7 +322,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     } else if ([kind isEqual:@"choose"] || [kind isEqual:@"dropdown"] || [kind isEqual:@"wheel"]) {
         UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
         config.attributedTitle = NSHSelectTitle(r[@"value"], r[@"swatches"][r[@"value"]]);
-        // 继承列表 tintColor，主题切换时未重新配置的按钮也同步更新。
+        config.baseForegroundColor = self.collectionView.tintColor;
         config.contentInsets = NSDirectionalEdgeInsetsMake(0, 8, 0, 0);
         UIImageSymbolConfiguration *sym = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightMedium scale:UIImageSymbolScaleSmall];
         config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:sym];
@@ -344,6 +347,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
             trigger.showsMenuAsPrimaryAction = YES;
             button = trigger;
         }
+        [self.selectTriggers addObject:button];
         button.enabled = !disabled && [r[@"options"] count] > 0;
         button.accessibilityLabel = r[@"title"];
         button.accessibilityValue = r[@"value"];
@@ -439,6 +443,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
+    self.selectTriggers = [NSHashTable weakObjectsHashTable];
     self.collectionView.delegate = self;
     self.collectionView.backgroundColor = self.plain ? UIColor.systemBackgroundColor : UIColor.systemGroupedBackgroundColor;
     self.collectionView.alwaysBounceVertical = YES;
@@ -678,7 +683,16 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     self.overrideUserInterfaceStyle = [model[@"dark"] boolValue] ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
     unsigned color = [model[@"color"] unsignedIntValue];
     UIColor *tint = [UIColor colorWithRed:(color>>24)/255. green:((color>>16)&255)/255. blue:((color>>8)&255)/255. alpha:(color&255)/255.];
-    if (![self.view.tintColor isEqual:tint]) self.view.tintColor = tint;
+    if (![self.view.tintColor isEqual:tint]) {
+        self.view.tintColor = tint;
+        // iOS 26 的 Sheet 会为 plain 按钮另选前景色。原位同步行和分组触发器，
+        // 弱引用也覆盖预取的单元格，不必在菜单收起时重载列表。
+        for (UIButton *button in self.selectTriggers) {
+            UIButtonConfiguration *config = button.configuration;
+            config.baseForegroundColor = tint;
+            button.configuration = config;
+        }
+    }
     NSNumber *delay = model[@"delaysContentTouches"];
     if ([delay isKindOfClass:NSNumber.class]) self.collectionView.delaysContentTouches = delay.boolValue;
     [self syncRefresh:model];

@@ -91,19 +91,32 @@ fn glass_search_follows_keyboard_without_remounting() {
     app.set_environment("底部安全区", |e| e.safe_area.bottom = px(34.))
         .unwrap();
     let field = "label:搜索色卡";
-    let y = |app: &Headless| app.screen().layout(field).unwrap().unwrap().bounds.origin.y;
-    let initial = y(&app);
+    let bounds = |app: &Headless| app.screen().layout(field).unwrap().unwrap().bounds;
+    let close = "label:收起搜索键盘";
+    let initial = bounds(&app).origin.y;
+    assert_eq!(app.screen().count(close).unwrap(), 0);
     let id = app.screen().id(field).unwrap();
     app.type_text(field, "玫红").unwrap();
     assert!(app.shows("2. 落日玫红"));
     assert!(!app.shows("1. 极光青蓝"));
+    let full_width = bounds(&app).size.width;
     app.set_environment("打开键盘", |e| e.keyboard_height = px(310.))
         .unwrap();
-    assert_eq!(y(&app), initial - px(310. - 34.));
+    assert_eq!(bounds(&app).origin.y, initial - px(310. - 34.));
     assert_eq!(app.screen().id(field).unwrap(), id);
-    app.set_environment("关闭键盘", |e| e.keyboard_height = px(0.))
-        .unwrap();
-    assert_eq!(y(&app), initial);
+    assert!(bounds(&app).size.width < full_width);
+    app.press(close).unwrap();
+    assert!(!app.shows("1. 极光青蓝"));
+    app.set_environment("关闭键盘", |e| {
+        e.keyboard_height = px(0.);
+        e.keyboard_duration = 250.;
+    })
+    .unwrap();
+    app.wait(std::time::Duration::from_millis(300)).unwrap();
+    assert_eq!(bounds(&app).origin.y, initial);
+    assert_eq!(bounds(&app).size.width, full_width);
+    assert_eq!(app.screen().id(field).unwrap(), id);
+    assert_eq!(app.screen().count(close).unwrap(), 0);
     app.press("label:清除搜索").unwrap();
     assert!(app.shows("1. 极光青蓝"));
 }
