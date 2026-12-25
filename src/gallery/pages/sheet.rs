@@ -7,7 +7,7 @@ pub fn render() -> impl IntoElement {
         .gap_4()
         .child(
             section_desc(
-                "Sheet（nsh-longbridge 跨平台抽屉）",
+                "Sheet（nsh-ui 跨平台抽屉）",
                 "支持顶部、底部、右侧、左侧四个方向与下滑手势关闭；如需 iOS 原生 UISheetPresentationController 并在非 iOS 自动回退通用 Sheet，请使用 NativeSheet。",
             )
             .child(

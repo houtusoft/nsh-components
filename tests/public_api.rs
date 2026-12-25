@@ -1,20 +1,20 @@
-use nsh_components::{base, longbridge, theme, ui};
+use nsh_components::{base, nsh_ui, theme, ui};
 
 #[test]
 fn public_types_match_upstream() {
-    let _: fn() -> longbridge::ButtonElement = ui::button;
-    let _: fn(bool) -> longbridge::ButtonElement = ui::button_with_haptics;
-    let _: fn(bool) -> longbridge::CheckboxElement = ui::checkbox_with_haptics;
-    let _: fn(bool) -> longbridge::RadioGroupElement = ui::radio_group_with_haptics;
-    let _: fn(bool) -> longbridge::ToggleElement = ui::toggle_with_haptics;
-    let _: fn() -> longbridge::ToggleGroupElement = ui::toggle_group;
-    let _: fn(bool) -> longbridge::ToggleGroupElement = ui::toggle_group_with_haptics;
-    let _: fn(bool) -> longbridge::TabsElement = ui::tabs_with_haptics;
-    let _: fn() -> longbridge::DialogElement = ui::dialog;
-    let _: fn() -> longbridge::SheetElement = ui::sheet;
-    let _: fn() -> longbridge::AvatarElement = ui::avatar;
-    let _: fn() -> longbridge::BadgeElement = ui::badge;
-    let _: fn() -> longbridge::ToasterElement = ui::toaster;
+    let _: fn() -> nsh_ui::ButtonElement = ui::button;
+    let _: fn(bool) -> nsh_ui::ButtonElement = ui::button_with_haptics;
+    let _: fn(bool) -> nsh_ui::CheckboxElement = ui::checkbox_with_haptics;
+    let _: fn(bool) -> nsh_ui::RadioGroupElement = ui::radio_group_with_haptics;
+    let _: fn(bool) -> nsh_ui::ToggleElement = ui::toggle_with_haptics;
+    let _: fn() -> nsh_ui::ToggleGroupElement = ui::toggle_group;
+    let _: fn(bool) -> nsh_ui::ToggleGroupElement = ui::toggle_group_with_haptics;
+    let _: fn(bool) -> nsh_ui::TabsElement = ui::tabs_with_haptics;
+    let _: fn() -> nsh_ui::DialogElement = ui::dialog;
+    let _: fn() -> nsh_ui::SheetElement = ui::sheet;
+    let _: fn() -> nsh_ui::AvatarElement = ui::avatar;
+    let _: fn() -> nsh_ui::BadgeElement = ui::badge;
+    let _: fn() -> nsh_ui::ToasterElement = ui::toaster;
     let _: fn() -> base::LinkElement = ui::link;
     let _: fn() -> base::AlertDialogOptions = ui::native_dialog;
     let _: fn() -> std::sync::Arc<base::Theme> = theme::theme;

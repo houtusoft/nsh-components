@@ -124,7 +124,7 @@ pub fn render() -> impl IntoElement {
                 if cfg!(any(target_os = "ios", target_os = "android")) {
                     "移动端系统原生开关"
                 } else {
-                    "系统开关（桌面端回退 nsh-longbridge）"
+                    "系统开关（桌面端回退 nsh-ui）"
                 },
                 "保留系统外观、原生触感与受控状态同步。",
             )

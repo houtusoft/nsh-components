@@ -1,4 +1,4 @@
-//! 复用 NSH 与 `nsh-longbridge` 的主题令牌。组件库不主动覆盖宿主的主题设置。
+//! 复用 NSH 与 `nsh-ui` 的主题令牌。组件库不主动覆盖宿主的主题设置。
 
 mod launch;
 
@@ -8,7 +8,7 @@ pub use launch::{
 pub use nsh_base::{DEFAULT_THEME, Theme, ThemeError, theme, theme_overrides, tokens_of};
 pub use nsh_core::element::{Tokens, set_color_scheme, set_tokens, tokens};
 pub use nsh_core::platform::Appearance;
-pub use nsh_longbridge::theme::{
+pub use nsh_ui::theme::{
     HostConvention, HostConventions, ScopeTokens, Theme as LongbridgeTheme, ThemeAppearance,
     ThemeScope, ThemeScopeElement, ThemeScopeProps, default_theme_json, provide_theme_scope,
     provide_theme_scope_with, theme as longbridge_theme, theme_scope,
@@ -33,7 +33,7 @@ pub const PRESETS: [(&str, u32); 9] = [
 ];
 
 /// 组件库默认全局基础圆角（22pt）。
-/// `nsh-longbridge` 会自动派生 `radius-sm`（18pt）、`radius-md`（20pt，按钮/输入框）、
+/// `nsh-ui` 会自动派生 `radius-sm`（18pt）、`radius-md`（20pt，按钮/输入框）、
 /// `radius-lg`（22pt，弹窗/浮层）与 `radius-xl`（26pt，卡片）。
 pub const DEFAULT_RADIUS: f32 = 22.0;
 
@@ -64,7 +64,7 @@ pub fn default_tokens() -> Tokens {
 }
 
 /// 以低 24 位 RGB 生成局部语义覆盖。用返回值的 `over` 合并宿主原始令牌，
-/// 自动驱动 `nsh-longbridge` 与本库扩展组件的明暗主色与焦点环。
+/// 自动驱动 `nsh-ui` 与本库扩展组件的明暗主色与焦点环。
 pub fn from_seed(seed: u32) -> Tokens {
     let color: Hsla = rgb(seed & 0xffffff).into();
     let black: Hsla = rgb(0).into();

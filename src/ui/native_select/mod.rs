@@ -3,7 +3,7 @@
 
 use crate::theme::theme;
 use nsh_core::{overlay::Align, prelude::*};
-pub use nsh_longbridge::SelectItem;
+pub use nsh_ui::SelectItem;
 use std::rc::Rc;
 
 #[cfg(target_os = "ios")]
@@ -366,7 +366,7 @@ impl NativeSelect {
         if mode == SelectMode::Basic {
             let item_data = data.clone();
             let value_data = data.clone();
-            let mut select = nsh_longbridge::select().align(data.dropdown_align.unwrap_or(
+            let mut select = nsh_ui::select().align(data.dropdown_align.unwrap_or(
                 if cfg!(any(target_os = "android", target_os = "ios")) {
                     Align::Start
                 } else {
@@ -377,7 +377,7 @@ impl NativeSelect {
                 select = select.icon_class("hidden");
             }
             if data.native_trigger {
-                select = select.variant(nsh_longbridge::InputVariant::Unstyled);
+                select = select.variant(nsh_ui::InputVariant::Unstyled);
             } else {
                 // 上游输入框在深色下使用半透明填充，普通触发器统一跟随页面背景令牌。
                 select = select.trigger_style(|s| s.bg(theme().background));
@@ -401,7 +401,7 @@ impl NativeSelect {
                 .searchable(data.searchable && !mobile)
                 .search_placeholder("搜索选项")
                 .cleanable(clear.is_some())
-                .value(move || nsh_longbridge::SelectValue::Controlled(value()))
+                .value(move || nsh_ui::SelectValue::Controlled(value()))
                 .on_change(move |v: &Option<SharedString>| {
                     if let Some(id) = v {
                         pick(id.clone());
@@ -412,8 +412,8 @@ impl NativeSelect {
                 .w_full()
                 .disabled(disabled)
                 .open(move || Some(!mobile && open.get()))
-                .on_open_change(move |event: &nsh_longbridge::SelectEvent| {
-                    if let nsh_longbridge::SelectEvent::OpenChange(next, _) = event {
+                .on_open_change(move |event: &nsh_ui::SelectEvent| {
+                    if let nsh_ui::SelectEvent::OpenChange(next, _) = event {
                         open.set(*next);
                     }
                 });
@@ -480,11 +480,11 @@ impl NativeSelect {
                 }))
                 .when(data.arrow, |v| {
                     v.child(
-                        nsh_longbridge::icon()
+                        nsh_ui::icon()
                             .name(if minimal {
-                                nsh_longbridge::IconName::ChevronsUpDown
+                                nsh_ui::IconName::ChevronsUpDown
                             } else {
-                                nsh_longbridge::IconName::ChevronDown
+                                nsh_ui::IconName::ChevronDown
                             })
                             .text_color(move || {
                                 if minimal {
@@ -847,8 +847,8 @@ impl NativeSelect {
                         .child(when(
                             move || !tint_selection && selected.get(),
                             || {
-                                nsh_longbridge::icon()
-                                    .name(nsh_longbridge::IconName::Check)
+                                nsh_ui::icon()
+                                    .name(nsh_ui::IconName::Check)
                                     .w(px(21.))
                                     .h(px(21.))
                                     .text_color(|| theme().primary)

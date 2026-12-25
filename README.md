@@ -1,17 +1,17 @@
 # nsh-components
 
-面向 [NSH](https://github.com/longbridge/nsh) 的跨平台 Rust 组件库，定位为 [nsh-longbridge](https://github.com/longbridge/nsh-longbridge) 的薄封装与移动端原生扩展层：
+面向 [NSH](https://github.com/longbridge/nsh) 的跨平台 Rust 组件库，定位为 [nsh-ui](https://github.com/native-shell/nsh-ui) 的薄封装与移动端原生扩展层：
 
-- **样式与动效底座**：完整接入 `nsh-longbridge` 的全部 56 个标准组件（`Button`、`Dialog`、`Sheet`、`Select`、`DataTable`、`Command`、`Tree`、`Toaster`、`ResizablePanelGroup`、`Stepper` 等），沿用其语义令牌、交互动效与设计规范，不重复造轮子。
-- **核心原生与扩展能力**：在 `nsh-longbridge` 之外提供 7 项专属组件/预设，以及移动端原生控件扩展：
+- **样式与动效底座**：完整接入 `nsh-ui` 的全部 56 个标准组件（`Button`、`Dialog`、`Sheet`、`Select`、`DataTable`、`Command`、`Tree`、`Toaster`、`ResizablePanelGroup`、`Stepper` 等），沿用其语义令牌、交互动效与设计规范，不重复造轮子。
+- **核心原生与扩展能力**：在 `nsh-ui` 之外提供 7 项专属组件/预设，以及移动端原生控件扩展：
   - [`Dropdown`](docs/menus.md) 支持分组、子菜单、勾选和自定义触发器。移动端默认使用原生菜单，桌面和 Web 使用 Basic。
   - `NativeList`：iOS `UICollectionView List` 分组列表（支持分组标题菜单、导航高亮联动、编辑多选、上下文菜单、Switch/Picker/Dropdown/Wheel/Input 与 **ColorPicker 颜色行**），Android、桌面及显式选择 Basic 的 iOS 使用 NSH Item 分组列表。
   - `NativeDialog`：直接暴露 NSH 底层 `nsh_base::alert_dialog()`（iOS `UIAlertController` / Android `AlertDialog` 与 ActionSheet）。
   - `GlassEffect`：封装 iOS 26 液态玻璃（`UIGlassEffect`）能力检测与低版本卡片降级。
-  - `ColorPicker`：基于 `nsh_base::color_picker` 与 `nsh-longbridge` 主题令牌构建，支持与 `NativeList` 颜色行无缝联动。
+  - `ColorPicker`：基于 `nsh_base::color_picker` 与 `nsh-ui` 主题令牌构建，支持与 `NativeList` 颜色行无缝联动。
   - `Link`：基于 `nsh_base::link()` 的轻量主题超链接。
-  - `SearchField`：基于 `nsh-longbridge::InputGroup` 的搜索框预设函数。
-  - 移动端原生扩展：`system_button`（含 iOS 26 Glass / ProminentGlass）、`system_switch`、`system_slider`、`native_select`（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，桌面自动回退 `nsh-longbridge::Select`）、`NativeSheet` / `native_sheet()`（iOS 原生 `PageSheet`/`FormSheet`，非 iOS 使用 `nsh_base::Sheet`），以及预留用于后续对标 Burnt 的原生 Toast 接口（`native_toast_banner`）。
+  - `SearchField`：基于 `nsh-ui::InputGroup` 的搜索框预设函数。
+  - 移动端原生扩展：`system_button`（含 iOS 26 Glass / ProminentGlass）、`system_switch`、`system_slider`、`native_select`（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，桌面自动回退 `nsh-ui::Select`）、`NativeSheet` / `native_sheet()`（iOS 原生 `PageSheet`/`FormSheet`，非 iOS 使用 `nsh_base::Sheet`），以及预留用于后续对标 Burnt 的原生 Toast 接口（`native_toast_banner`）。
 
 启用 `gallery` 后，通过 `gallery::home()` 挂载基于 NSH 原生 `nav_stack` + `NativeList` 构建的 64 项组件目录（含调试首页、组件总览、主题切换与关于页），或用 `gallery::page("native-list")` 单独嵌入单页。主题支持 9 个预设和自定义 RGB 主色，使用 `theme::from_seed(0x2563eb).over(&base)` 保留宿主其他令牌。各平台验证情况见[进度与验收](docs/status.md)。TSX 接口留待 Rust API 稳定后统一设计。
 
@@ -56,7 +56,7 @@ nsh-build --project-root examples/gallery dev android
 nsh-components = { path = "../nsh-components" }
 ```
 
-通过 `nsh_components::longbridge`、`nsh_components::base` 和 `nsh_components::core` 访问上游 API；通过 `nsh_components::ui` 统一使用全部 `nsh-longbridge` 组件以及本库提供的原生/扩展能力；`theme` 沿用 NSH 的全局/作用域主题设置，无需强制 Provider。
+通过 `nsh_components::nsh_ui`、`nsh_components::base` 和 `nsh_components::core` 访问上游 API；通过 `nsh_components::ui` 统一使用全部 `nsh-ui` 组件以及本库提供的原生/扩展能力；`theme` 沿用 NSH 的全局/作用域主题设置，无需强制 Provider。
 
 ```rust
 use nsh_components::{core::prelude::*, theme::theme, ui};
@@ -166,7 +166,7 @@ let model = ListModel {
 
 | Cargo feature | 作用 |
 | --- | --- |
-| 默认 | 导出全部 `nsh-longbridge` 组件与移动端原生扩展，关闭示例模块 |
+| 默认 | 导出全部 `nsh-ui` 组件与移动端原生扩展，关闭示例模块 |
 | `gallery` | 编译可嵌入的 64 项组件示例目录与页面 |
 | `full` | 开启下列 7 项上游能力，独立于 `gallery` |
 | `editor`、`rich-editor`、`term`、`plot`、`highlight`、`emoji-picker`、`math` | 按需转发至 `nsh-base` |

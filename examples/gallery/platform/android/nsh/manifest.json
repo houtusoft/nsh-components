@@ -10,6 +10,6 @@
     "nsh/mobile.gradle": "6619e7c03491356f87acef122f91b1ef88d18bc02ca7eaadcf945e4946674c16"
   },
   "nativeProtocol": 2,
-  "nshVersion": "0.10.1",
+  "nshVersion": "0.11.0",
   "templateVersion": 3
 }

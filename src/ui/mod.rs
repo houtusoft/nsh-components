@@ -1,11 +1,11 @@
-//! 公开组件入口：完整重导出 `nsh-longbridge` 全部组件与基础类型，
+//! 公开组件入口：完整重导出 `nsh-ui` 全部组件与基础类型，
 //! 并附加本库独有的移动端原生增强与补充组件。
 
 pub use nsh_core::prelude::{text, view};
 
-// 完整重导出 nsh-longbridge 的全部组件、日期类型与基础类型（不重导出 theme 模块以避免命名冲突）。
-pub use nsh_longbridge::chrono;
-pub use nsh_longbridge::{
+// 完整重导出 nsh-ui 的全部组件、日期类型与基础类型（不重导出 theme 模块以避免命名冲突）。
+pub use nsh_ui::chrono;
+pub use nsh_ui::{
     Accordion, AccordionElement, AccordionEvent, AccordionItem, AccordionItemElement,
     AccordionItemProps, AccordionPanel, AccordionPanelElement, AccordionPanelProps, AccordionProps,
     AccordionTrigger, AccordionTriggerElement, AccordionTriggerIconSide, AccordionTriggerProps,

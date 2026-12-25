@@ -1502,10 +1502,10 @@ dependencies = [
  "nsh-base",
  "nsh-core",
  "nsh-engine",
- "nsh-longbridge",
  "nsh-platform-android",
  "nsh-platform-ios",
  "nsh-testing",
+ "nsh-ui",
  "objc2",
  "objc2-core-foundation",
  "objc2-foundation",
@@ -1580,17 +1580,6 @@ dependencies = [
  "tokio",
  "ureq",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "nsh-longbridge"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "log",
- "nsh-base",
- "nsh-core",
- "serde_json",
 ]
 
 [[package]]
@@ -1694,6 +1683,18 @@ dependencies = [
  "nsh-engine",
  "regex",
  "url",
+]
+
+[[package]]
+name = "nsh-ui"
+version = "0.2.0"
+source = "git+https://github.com/native-shell/nsh-ui?rev=a76fd460eb052afaca003ace4aa7ac48a66b3372#a76fd460eb052afaca003ace4aa7ac48a66b3372"
+dependencies = [
+ "chrono",
+ "log",
+ "nsh-base",
+ "nsh-core",
+ "serde_json",
 ]
 
 [[package]]

@@ -11,9 +11,7 @@ pub fn render() -> impl IntoElement {
         section("SearchField（InputGroup 预设）").child(
             ui::card_content()
                 .gap_3()
-                .child(note(
-                    "由 `nsh-longbridge::InputGroup` 组合前置搜索图标与清除按钮。",
-                ))
+                .child(note("由 `nsh-ui::InputGroup` 组合前置搜索图标与清除按钮。"))
                 .child(ui::search_field(
                     query,
                     "搜索组件或文章…",

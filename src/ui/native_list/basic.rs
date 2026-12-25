@@ -192,8 +192,8 @@ impl RowMenu<'_> {
                 .open(move || Some(open.get()))
                 .align(nsh_core::overlay::Align::Center)
                 .trigger(view().w_full().h(px(0.)))
-                .on_open_change(move |e: &nsh_longbridge::DropdownMenuEvent| {
-                    if let nsh_longbridge::DropdownMenuEvent::OpenChange(next, _) = e {
+                .on_open_change(move |e: &nsh_ui::DropdownMenuEvent| {
+                    if let nsh_ui::DropdownMenuEvent::OpenChange(next, _) = e {
                         open.set(*next);
                     }
                 });
@@ -1080,8 +1080,8 @@ fn choice(
         .align(nsh_core::overlay::Align::End)
         .open(move || Some(open.get()))
         .trigger(trigger)
-        .on_open_change(move |event: &nsh_longbridge::DropdownMenuEvent| {
-            if let nsh_longbridge::DropdownMenuEvent::OpenChange(next, reason) = event {
+        .on_open_change(move |event: &nsh_ui::DropdownMenuEvent| {
+            if let nsh_ui::DropdownMenuEvent::OpenChange(next, reason) = event {
                 if *next
                     && !open.get_untracked()
                     && *reason == nsh_base::OpenChangeReason::TriggerPress

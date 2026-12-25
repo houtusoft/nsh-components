@@ -7,11 +7,7 @@ pub fn render() -> impl IntoElement {
         section("HoverCard 悬停预览卡片").child(
             ui::card_content().child(
                 ui::hover_card()
-                    .trigger(
-                        ui::button()
-                            .variant(ButtonVariant::Link)
-                            .child("@nsh-longbridge"),
-                    )
+                    .trigger(ui::button().variant(ButtonVariant::Link).child("@nsh-ui"))
                     .child(
                         view()
                             .flex_row()
@@ -21,7 +17,7 @@ pub fn render() -> impl IntoElement {
                             .child(
                                 view()
                                     .gap_1()
-                                    .child(text("nsh-longbridge").font_weight(FontWeight::SEMIBOLD))
+                                    .child(text("nsh-ui").font_weight(FontWeight::SEMIBOLD))
                                     .child(note("长桥官方 NSH 标准样式组件库")),
                             ),
                     ),

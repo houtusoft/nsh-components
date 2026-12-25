@@ -69,7 +69,7 @@ fn chromatic_seeds_preserve_color_instead_of_black_or_white() {
 
 #[cfg(feature = "gallery")]
 #[test]
-fn switching_theme_updates_longbridge_button_primary_color() {
+fn switching_theme_updates_nsh_ui_button_primary_color() {
     use nsh_components::{core::prelude::*, gallery};
     use nsh_core::platform::{Idiom, Os};
     use nsh_engine::EngineConfig;

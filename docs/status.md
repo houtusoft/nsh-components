@@ -1,5 +1,11 @@
 # 进度与验收
 
+## 2026-12-25 切换到官方 nsh-ui 和同步原生工程版本
+
+- 移除本地兼容副本与交互补丁，锁定 [nsh-ui 0.2.0 官方提交](https://github.com/native-shell/nsh-ui/commit/a76fd460eb052afaca003ace4aa7ac48a66b3372)。上游组件统一通过 `nsh_components::nsh_ui` 导出，移除旧兼容别名。工作区、应用描述和两端 Debug 入口均使用同一套 NSH 0.11.0。
+- 使用 `nsh-build --project-root examples/gallery upgrade` 核对两端脚本，只有两份清单的 NSH 版本从 0.10.1 更新至 0.11.0。重复执行无需更新，doctor 无版本差异提示。
+- 默认 29 项、Gallery 96 项测试通过，覆盖默认主题的 Dialog 居中与 Tabs 双向切换。示例配置、格式、full、示例包、工作区与双端严格 Clippy、打包清单、Android arm64 和 iOS 模拟器 Debug 构建通过。未安装到设备，未复验 Tabs 动画闪烁。
+
 ## 2026-12-25 Select 外观与 Stack Sheet 导航栏
 
 - Basic 和搜索触发器跟随主题背景。iOS Gallery 的通用详情页把背景放到滚动视图外层，保留系统导航栏渐变。在 iPhone 17 Pro 模拟器（iOS 26.4.1）上复现原问题，修复后停留在 Select 底部从浅色切到深色再切回，标题与背景均同步，滚动位置保持。
@@ -101,7 +107,7 @@
 ## 2026-12-24 升级 NSH 0.11.0
 
 - 主库和 Gallery 的 NSH 依赖统一到 0.11.0。官方 `nsh-platform-ios` 已包含 [#6855 的修复](https://github.com/longbridge/nsh/issues/6855)，移除了临时 Git 补丁。工作区、CLI 描述工程及两端入口均只解析到一套来自 crates.io 的 NSH 框架包。
-- `nsh-longbridge` 上游仍依赖 NSH 0.10。暂用[原锁定提交的源码](../vendor/nsh-longbridge/README.md)，只调整构建清单，保留原组件和图标。工作区外的路径依赖示例编译通过，发布到 crates.io 前需换回支持 0.11 的正式依赖。
+- `nsh-longbridge` 上游仍依赖 NSH 0.10。当时暂用原锁定提交的源码，只调整构建清单，保留原组件和图标。工作区外的路径依赖示例编译通过，发布到 crates.io 前需换回支持 0.11 的正式依赖。
 - 默认 20 项、Gallery 73 项、示例配置和格式检查通过。`full`、示例应用、iOS 真机目标编译检查、工作区与移动端严格 Clippy、发布文件清单检查均通过。
 - `nsh-build` 在 CLI 0.11.0 下通过两端预检与自有工程 Debug 构建。iOS 模拟器 arm64 产物最低版本为 15.0，Android arm64-v8a APK 含原生库和 NSH 资源。未安装到设备，未复测 iOS 18 真机侧滑返回。
 

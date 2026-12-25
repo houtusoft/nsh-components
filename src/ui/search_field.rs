@@ -1,12 +1,12 @@
-//! 输入预设组合。基础输入控件（Input、Textarea、InputGroup、Field、Label）直接复用 `nsh-longbridge`。
+//! 输入预设组合。基础输入控件（Input、Textarea、InputGroup、Field、Label）直接复用 `nsh-ui`。
 
 use nsh_core::{ReturnKeyType, prelude::*};
-use nsh_longbridge::{
+use nsh_ui::{
     IconName, InputGroupAlign, InputGroupElement, icon, input, input_group, input_group_addon,
     input_group_button,
 };
 
-/// 基于 `nsh-longbridge::InputGroup` 的搜索框预设：内置前置搜索图标与输入非空时的清除按钮。
+/// 基于 `nsh-ui::InputGroup` 的搜索框预设：内置前置搜索图标与输入非空时的清除按钮。
 pub fn search_field(
     query: Signal<String>,
     placeholder: impl Into<SharedString>,

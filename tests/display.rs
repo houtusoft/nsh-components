@@ -1,9 +1,9 @@
-use nsh_components::{base, longbridge, ui};
+use nsh_components::{base, nsh_ui, ui};
 
 #[test]
 fn builders_keep_upstream_types() {
-    let _: fn() -> longbridge::AvatarElement = ui::avatar;
-    let _: fn() -> longbridge::BadgeElement = ui::badge;
+    let _: fn() -> nsh_ui::AvatarElement = ui::avatar;
+    let _: fn() -> nsh_ui::BadgeElement = ui::badge;
     let _: fn() -> base::LinkElement = ui::link;
 }
 
@@ -32,7 +32,7 @@ mod examples {
     }
 
     #[test]
-    fn static_and_new_longbridge_sections() {
+    fn static_and_new_nsh_ui_sections() {
         for (app, label) in [
             (page!("avatar"), "四档尺寸与在线角标"),
             (page!("badge"), "Default"),
@@ -42,7 +42,7 @@ mod examples {
             (page!("description-list"), "nsh-components"),
             (page!("kbd"), "Kbd 快捷键提示"),
             (page!("table"), "UIKit"),
-            (page!("data-table"), "nsh-longbridge"),
+            (page!("data-table"), "nsh-ui"),
             (page!("tree"), "选中节点：src/lib.rs"),
             (page!("shimmer"), "正在思考与检索上下文…"),
         ] {

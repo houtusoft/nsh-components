@@ -23,13 +23,13 @@ pub fn render() -> impl IntoElement {
                                 ui::table_row()
                                     .child(ui::table_cell().child("iOS"))
                                     .child(ui::table_cell().child("UIKit"))
-                                    .child(ui::table_cell().child("nsh-longbridge")),
+                                    .child(ui::table_cell().child("nsh-ui")),
                             )
                             .child(
                                 ui::table_row()
                                     .child(ui::table_cell().child("Android / Desktop"))
                                     .child(ui::table_cell().child("共享分组"))
-                                    .child(ui::table_cell().child("nsh-longbridge")),
+                                    .child(ui::table_cell().child("nsh-ui")),
                             ),
                     ),
             ),

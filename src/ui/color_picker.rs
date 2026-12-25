@@ -1,4 +1,4 @@
-//! 颜色选择器封装。基于 `nsh_base::color_picker` 并遵循 `nsh-longbridge` 语义令牌，
+//! 颜色选择器封装。基于 `nsh_base::color_picker` 并遵循 `nsh-ui` 语义令牌，
 //! 便于后续上游补充官方 ColorPicker 后平滑替换。
 
 use crate::theme::theme;
@@ -64,7 +64,7 @@ pub fn color_swatch() -> base::ColorSwatchElement {
         .selected_style(|s| s.border_2().border_color(|| theme().ring))
 }
 
-/// 颜色值输入框（遵循 `nsh-longbridge` 输入框外观）。
+/// 颜色值输入框（遵循 `nsh-ui` 输入框外观）。
 pub fn color_field(format: ColorFormat) -> base::ColorFieldElement {
     base::color_field()
         .format(format)

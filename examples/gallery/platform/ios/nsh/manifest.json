@@ -9,6 +9,6 @@
     "nsh/build.sh": "195bda7392a1a9dc088e1d0a15afc8b13dcc9b67b9feb74e6caa876ba1017e16"
   },
   "nativeProtocol": 2,
-  "nshVersion": "0.10.1",
+  "nshVersion": "0.11.0",
   "templateVersion": 3
 }

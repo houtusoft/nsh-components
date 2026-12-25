@@ -4,5 +4,3 @@ target/
 .DS_Store
 /docs/superpowers/.sdd/
 /docs/superpowers/.brainstorm/
-
-/vendor/nsh-longbridge/

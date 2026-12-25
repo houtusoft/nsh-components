@@ -13,10 +13,7 @@ pub fn render() -> impl IntoElement {
     };
 
     let rows = DataTableRows::new(4)
-        .texts(
-            "name",
-            ["nsh-components", "nsh-longbridge", "nsh-core", "nsh-base"],
-        )
+        .texts("name", ["nsh-components", "nsh-ui", "nsh-core", "nsh-base"])
         .texts("version", ["0.1.0", "0.1.0", "0.11.0", "0.11.0"])
         .texts("status", ["就绪", "已接入", "最新", "最新"]);
 

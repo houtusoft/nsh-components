@@ -4,16 +4,15 @@
 
 ```text
 nsh-components/
-├── Cargo.toml                 库清单、功能开关和 workspace（NSH 0.11 + nsh-longbridge）
+├── Cargo.toml                 库清单、功能开关和 workspace（NSH 0.11 + nsh-ui）
 ├── Cargo.lock                 开发与示例共用的解析结果
-├── vendor/nsh-longbridge/     上游库源码与许可，清单适配 NSH 0.11，不作为工作区成员
 ├── build.rs                   iOS Objective-C 静态编译（table.m / basic.m / Select.m / launch.m）
 ├── src/
-│   ├── lib.rs                 公开入口、上游重导出（core/base/longbridge）、NSH 模块注册
+│   ├── lib.rs                 公开入口、上游重导出（core/base/nsh_ui）、NSH 模块注册
 │   ├── theme/                 NSH 主题、OKLab 派生令牌、默认圆角与移动端启动外观同步（mod.rs / launch.rs / launch.m）
 │   ├── ui/                    按组件组织的公开入口（经 `mod.rs` 扁平重导出为 `ui::*`）
-│   │   ├── mod.rs             重导出全部 nsh-longbridge 组件 + 导出本库原生/扩展组件与跨平台 `app_window`
-│   │   ├── color_picker.rs    ColorPicker（遵循 nsh-longbridge 令牌，可嵌入 NativeList）
+│   │   ├── mod.rs             重导出全部 nsh-ui 组件 + 导出本库原生/扩展组件与跨平台 `app_window`
+│   │   ├── color_picker.rs    ColorPicker（遵循 nsh-ui 令牌，可嵌入 NativeList）
 │   │   ├── dropdown.rs        Dropdown 操作菜单（Basic、UIKit UIMenu、Android PopupWindow）
 │   │   ├── glass_effect.rs    GlassEffect（iOS 26 UIGlassEffect 与降级）
 │   │   ├── link.rs            Link 轻量主题超链接
@@ -48,15 +47,15 @@ nsh-components/
 Gallery 示例应用或业务应用
   └── nsh-components
         ├── gallery（可选）→ ui → theme
-        ├── ui → nsh-longbridge / nsh-base / 平台原生适配（iOS objc2+ObjC / Android JNI）
-        ├── longbridge → nsh-longbridge
+        ├── ui → nsh-ui / nsh-base / 平台原生适配（iOS objc2+ObjC / Android JNI）
+        ├── nsh_ui → nsh-ui
         ├── base → nsh-base
         └── core → nsh-core
 ```
 
 - 页面与少量示例数据放在 `src/gallery/`。该模块通过库公开 API 组合内容，使用原生 `nsh_base::nav_stack` + `nav_page` 与 `ui::native_list` 构建首页导航。窗口、应用级偏好和大资源留在应用侧。
 - 根包的模块入口声明为 `#[native_module("nsh-components")]`，按编译目标在 iOS / Android 上注册平台原生组件（`nsh-components/list`、`nsh-components/switch`、`nsh-components/slider`、`nsh-components/button`、`nsh-components/select`、`nsh-components/toast`）。
-- 根包只向下依赖 NSH 与 `nsh-longbridge`。核心模块不能引用 gallery。当前通过路径或 Git 使用整个仓库。切回兼容的官方依赖后再发布到 crates.io。
+- 根包只向下依赖 NSH 与 `nsh-ui`。核心模块不能引用 gallery。当前锁定官方 Git 提交，发布到 crates.io 前需切换到兼容的已发布版本。
 - 项目源码与公开文档均在本仓库维护。技能和开发说明不作为构建输入。
 
 ## 示例宿主

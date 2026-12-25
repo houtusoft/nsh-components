@@ -1,5 +1,5 @@
 //! 移动端系统原生控件封装（Switch、Slider、Button / iOS 26 液态玻璃按钮）。
-//! 通用跨平台按钮、开关、滑块请直接使用 `ui::button`、`ui::switch`、`ui::slider`（来自 `nsh-longbridge`）。
+//! 通用跨平台按钮、开关、滑块请直接使用 `ui::button`、`ui::switch`、`ui::slider`（来自 `nsh-ui`）。
 
 use crate::theme::theme;
 use nsh_core::prelude::*;
@@ -122,8 +122,8 @@ pub(crate) fn list_button(
     #[cfg(not(target_os = "ios"))]
     {
         let _ = style;
-        nsh_longbridge::button()
-            .variant(nsh_longbridge::ButtonVariant::Ghost)
+        nsh_ui::button()
+            .variant(nsh_ui::ButtonVariant::Ghost)
             .w(px(size.0))
             .h(px(size.1))
             .px_1()
@@ -146,13 +146,13 @@ pub enum AndroidSwitchStyle {
 macro_rules! selection_control {
     ($builder:ident, $configured:ident, $element:ident, $value:ty) => {
         /// 移动端在用户更改选择时提供一次系统触感。
-        pub fn $builder() -> nsh_longbridge::$element {
+        pub fn $builder() -> nsh_ui::$element {
             $configured(true)
         }
 
         /// 选择是否在移动端更改选择时提供触感。
-        pub fn $configured(enabled: bool) -> nsh_longbridge::$element {
-            let control = nsh_longbridge::$builder();
+        pub fn $configured(enabled: bool) -> nsh_ui::$element {
+            let control = nsh_ui::$builder();
             if enabled && cfg!(any(target_os = "ios", target_os = "android")) {
                 control.on_change(|_: &$value| haptic(Haptic::Selection))
             } else {
@@ -180,8 +180,8 @@ selection_control!(tabs, tabs_with_haptics, TabsElement, SharedString);
 selection_control!(switch, switch_with_haptics, SwitchElement, bool);
 
 /// 普通按钮默认无触感。调用此入口可在确认点击时提供一次系统触感。
-pub fn button_with_haptics(enabled: bool) -> nsh_longbridge::ButtonElement {
-    let button = nsh_longbridge::button();
+pub fn button_with_haptics(enabled: bool) -> nsh_ui::ButtonElement {
+    let button = nsh_ui::button();
     if enabled && cfg!(any(target_os = "ios", target_os = "android")) {
         button.on_press(|_: &_| haptic(Haptic::Selection))
     } else {
@@ -189,7 +189,7 @@ pub fn button_with_haptics(enabled: bool) -> nsh_longbridge::ButtonElement {
     }
 }
 
-/// 移动端原生开关（iOS `UISwitch` / Android `Switch`），桌面端回退为 `nsh-longbridge` 的 `switch()`。
+/// 移动端原生开关（iOS `UISwitch` / Android `Switch`），桌面端回退为 `nsh-ui` 的 `switch()`。
 /// 由宿主保存受控布尔值，开关与标签共用同一变更回调。
 pub fn system_switch(
     label: &'static str,
@@ -229,7 +229,7 @@ pub fn system_switch_with_haptics(
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {
         let _ = (style, haptics);
-        nsh_longbridge::switch()
+        nsh_ui::switch()
             .accessibility_label(label)
             .checked(checked)
             .disabled(disabled)
@@ -329,7 +329,7 @@ impl SliderHaptics {
 
 #[derive(Clone, Copy, Default)]
 struct SliderGesture {
-    previous: Option<nsh_longbridge::SliderValue>,
+    previous: Option<nsh_ui::SliderValue>,
     last_tick: Option<std::time::Instant>,
 }
 
@@ -337,7 +337,7 @@ impl SliderGesture {
     fn tick(
         &mut self,
         feedback: SliderHaptics,
-        value: nsh_longbridge::SliderValue,
+        value: nsh_ui::SliderValue,
         now: std::time::Instant,
     ) -> bool {
         let crossed = self.previous.replace(value).is_none_or(|old| {
@@ -358,17 +358,17 @@ impl SliderGesture {
 }
 
 /// 共享滑块，移动端默认每跨过一个数值单位提供一次触感。
-pub fn slider() -> nsh_longbridge::SliderElement {
+pub fn slider() -> nsh_ui::SliderElement {
     slider_with_haptics(SliderHaptics::Auto)
 }
 
 /// 以一次用户操作为单位计档，支持单值、双滑块和自定义范围。
-pub fn slider_with_haptics(feedback: SliderHaptics) -> nsh_longbridge::SliderElement {
-    let control = nsh_longbridge::slider();
+pub fn slider_with_haptics(feedback: SliderHaptics) -> nsh_ui::SliderElement {
+    let control = nsh_ui::slider();
     if feedback == SliderHaptics::Off || !cfg!(any(target_os = "ios", target_os = "android")) {
         return control;
     }
-    use nsh_longbridge::SliderValue;
+    use nsh_ui::SliderValue;
     let gesture = std::rc::Rc::new(std::cell::Cell::new(SliderGesture::default()));
     let reset = gesture.clone();
     control
@@ -384,7 +384,7 @@ pub fn slider_with_haptics(feedback: SliderHaptics) -> nsh_longbridge::SliderEle
 }
 
 /// 移动端原生单值横向滑块（iOS `UISlider` / Android `SeekBar`，范围 0..=100，步长 0 表示连续）。
-/// 桌面端回退为 `nsh-longbridge` 的 `slider()`。
+/// 桌面端回退为 `nsh-ui` 的 `slider()`。
 pub fn system_slider(
     label: &'static str,
     value: impl Fn() -> f64 + Copy + 'static,
@@ -407,12 +407,12 @@ pub fn system_slider_with_haptics(
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {
         let _ = feedback;
-        nsh_longbridge::slider()
+        nsh_ui::slider()
             .accessibility_label(label)
-            .value(move || Some(nsh_longbridge::SliderValue::Single(value())))
+            .value(move || Some(nsh_ui::SliderValue::Single(value())))
             .disabled(disabled)
             .step(step)
-            .on_change(move |v: &nsh_longbridge::SliderValue| change(v.end()))
+            .on_change(move |v: &nsh_ui::SliderValue| change(v.end()))
     }
     #[cfg(any(target_os = "ios", target_os = "android"))]
     {
@@ -455,7 +455,7 @@ pub fn system_slider_with_haptics(
     }
 }
 
-/// 移动端原生按钮（iOS `UIButton` / 液态玻璃按钮，Android `Button`），桌面端回退 `nsh-longbridge` 的 `button()`。
+/// 移动端原生按钮（iOS `UIButton` / 液态玻璃按钮，Android `Button`），桌面端回退 `nsh-ui` 的 `button()`。
 pub fn system_button(
     label: &'static str,
     style: SystemButtonStyle,
@@ -478,13 +478,13 @@ pub fn system_button_with_size(
     {
         let _ = symbol;
         let variant = match style {
-            SystemButtonStyle::Standard => nsh_longbridge::ButtonVariant::Ghost,
-            SystemButtonStyle::Glass => nsh_longbridge::ButtonVariant::Outline,
+            SystemButtonStyle::Standard => nsh_ui::ButtonVariant::Ghost,
+            SystemButtonStyle::Glass => nsh_ui::ButtonVariant::Outline,
             SystemButtonStyle::Filled | SystemButtonStyle::ProminentGlass => {
-                nsh_longbridge::ButtonVariant::Default
+                nsh_ui::ButtonVariant::Default
             }
         };
-        nsh_longbridge::button()
+        nsh_ui::button()
             .variant(variant)
             .w(px(size.0))
             .h(px(size.1))
@@ -552,7 +552,7 @@ fn switch_track_follows_thumb() {
 #[test]
 fn shared_slider_limits_both_thumbs_without_delayed_ticks() {
     use SliderHaptics::{Interval, Off};
-    use nsh_longbridge::SliderValue::Range;
+    use nsh_ui::SliderValue::Range;
     let start = std::time::Instant::now();
     let at = |ms| start + std::time::Duration::from_millis(ms);
     let mut drag = SliderGesture::default();

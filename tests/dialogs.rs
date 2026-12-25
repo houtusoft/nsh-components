@@ -1,10 +1,10 @@
-use nsh_components::{base, longbridge, ui};
+use nsh_components::{base, nsh_ui, ui};
 
 #[test]
 fn builders_keep_upstream_and_native_types() {
-    let _: fn() -> longbridge::DialogElement = ui::dialog;
-    let _: fn() -> longbridge::SheetElement = ui::sheet;
-    let _: fn() -> longbridge::ToasterElement = ui::toaster;
+    let _: fn() -> nsh_ui::DialogElement = ui::dialog;
+    let _: fn() -> nsh_ui::SheetElement = ui::sheet;
+    let _: fn() -> nsh_ui::ToasterElement = ui::toaster;
     let opts = ui::native_dialog()
         .title("处理当前草稿")
         .cancel("cancel", "取消")
@@ -151,7 +151,7 @@ mod gallery_tests {
 
     #[test]
     fn dialog_origin_defaults_to_center_and_accepts_scope_override() {
-        use nsh_components::{longbridge::components::dialog::DIALOG_FROM_PRESS, theme};
+        use nsh_components::{nsh_ui::components::dialog::DIALOG_FROM_PRESS, theme};
         #[component]
         fn DialogOrigin() -> impl IntoElement {
             let base = theme::longbridge_theme();

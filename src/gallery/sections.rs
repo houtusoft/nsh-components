@@ -257,7 +257,7 @@ pub(super) fn about_page() -> impl IntoElement {
                     .row(
                         ListRow::new("base", "样式底座")
                             .symbol("paintbrush")
-                            .value("nsh-longbridge"),
+                            .value("nsh-ui"),
                     )
                     .row(
                         ListRow::new("nsh", "底层框架")

@@ -9,7 +9,7 @@ pub fn render() -> impl IntoElement {
     view()
         .gap_4()
         .child(
-            section_desc("基础 Toast（六种语义）", "自绘 Toast 完全使用 nsh-longbridge::Toaster。").child(
+            section_desc("基础 Toast（六种语义）", "自绘 Toast 完全使用 nsh-ui::Toaster。").child(
                 ui::card_content().gap_3().child(
                     row()
                         .child(

@@ -1,5 +1,5 @@
 //! 面向后续对标 Burnt 的移动端原生 Toast 扩展口子。
-//! 跨平台自绘通知请优先使用 `ui::toast(...)` + `ui::toaster()`（来自 `nsh-longbridge`）。
+//! 跨平台自绘通知请优先使用 `ui::toast(...)` + `ui::toaster()`（来自 `nsh-ui`）。
 
 use nsh_core::prelude::*;
 
@@ -58,7 +58,7 @@ impl NativeToastOptions {
     }
 }
 
-/// 原生 Toast 宿主视图入口（当前为 iOS/Android 桥接占位实现，桌面端回退 `nsh-longbridge` 卡片提示）。
+/// 原生 Toast 宿主视图入口（当前为 iOS/Android 桥接占位实现，桌面端回退 `nsh-ui` 卡片提示）。
 /// 跨平台自绘通知请优先使用 `ui::toast(...)` + `ui::toaster()`。
 pub fn native_toast_banner(options: NativeToastOptions) -> AnyElement {
     #[cfg(any(target_os = "android", target_os = "ios"))]

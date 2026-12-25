@@ -21,13 +21,9 @@ pub fn render() -> impl IntoElement {
                     .child(
                         ui::description_item()
                             .child(ui::description_term().child("样式底座"))
-                            .child(
-                                ui::description_details().child(
-                                    ui::badge()
-                                        .variant(BadgeVariant::Secondary)
-                                        .child("nsh-longbridge"),
-                                ),
-                            ),
+                            .child(ui::description_details().child(
+                                ui::badge().variant(BadgeVariant::Secondary).child("nsh-ui"),
+                            )),
                     ),
             ),
         ),

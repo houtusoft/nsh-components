@@ -81,7 +81,7 @@ fn loading_disables_button_until_save_completes() {
     let mut app = render::<Buttons>();
     app.press("text:保存更改").unwrap();
     app.wait_for("text:正在保存…").unwrap();
-    // Repeated press during loading must be ignored by nsh-longbridge::Button
+    // Repeated press during loading must be ignored by nsh-ui::Button
     let _ = app.press("text:正在保存…");
     app.wait(std::time::Duration::from_millis(850)).unwrap();
     app.wait_for("text:保存更改").unwrap();

@@ -1,10 +1,10 @@
-//! 基于 NSH 与 `nsh-longbridge` 的跨平台 Rust 组件库。启用 `gallery` 可嵌入示例内容。
+//! 基于 NSH 与 `nsh-ui` 的跨平台 Rust 组件库。启用 `gallery` 可嵌入示例内容。
 
 use nsh_core::prelude::{Registry, native_module};
 
 pub use nsh_base as base;
 pub use nsh_core as core;
-pub use nsh_longbridge as longbridge;
+pub use nsh_ui;
 
 pub mod theme;
 pub mod ui;

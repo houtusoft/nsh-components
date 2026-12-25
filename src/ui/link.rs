@@ -1,9 +1,9 @@
-//! 补充基础展示组件。常规展示组件（Card、Badge、Avatar、Alert、Icon 等）直接复用 `nsh-longbridge`。
+//! 补充基础展示组件。常规展示组件（Card、Badge、Avatar、Alert、Icon 等）直接复用 `nsh-ui`。
 
 use crate::theme::theme;
 use nsh_core::prelude::*;
 
-/// 遵循 `nsh-longbridge` 令牌的轻量文本超链接，底层使用 `nsh_base::link()` 以保留系统链接与读屏语义。
+/// 遵循 `nsh-ui` 令牌的轻量文本超链接，底层使用 `nsh_base::link()` 以保留系统链接与读屏语义。
 pub fn link() -> nsh_base::LinkElement {
     nsh_base::link()
         .self_start()

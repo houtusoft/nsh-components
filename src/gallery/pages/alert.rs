@@ -18,8 +18,7 @@ pub fn render() -> impl IntoElement {
                             .child(ui::icon().name(IconName::Info))
                             .child(ui::alert_title().child("提示信息"))
                             .child(
-                                ui::alert_description()
-                                    .child("当前已启用 nsh-longbridge 统一视觉规范。"),
+                                ui::alert_description().child("当前已启用 nsh-ui 统一视觉规范。"),
                             ),
                     )
                     .child(

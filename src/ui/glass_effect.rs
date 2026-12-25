@@ -1,5 +1,5 @@
 //! 平台专属反馈容器：iOS 26 液态玻璃（`UIGlassEffect`）与跨平台表面降级。
-//! Progress、Skeleton、Shimmer、Spinner 均直接复用 `nsh-longbridge`。
+//! Progress、Skeleton、Shimmer、Spinner 均直接复用 `nsh-ui`。
 
 use crate::theme::theme;
 pub use nsh_core::GlassEffect;
@@ -17,7 +17,7 @@ pub fn ios_glass_available() -> bool {
     }
 }
 
-/// 液态玻璃材质容器：iOS 26+ 使用 NSH 原生 `glass_effect`，其余平台按 `nsh-longbridge` 卡片表面降级。
+/// 液态玻璃材质容器：iOS 26+ 使用 NSH 原生 `glass_effect`，其余平台按 `nsh-ui` 卡片表面降级。
 pub fn glass_effect(style: GlassEffect, interactive: bool) -> View {
     let root = view().rounded(px(24.)).overflow_hidden();
     if style == GlassEffect::None {

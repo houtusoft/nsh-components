@@ -19,7 +19,7 @@ pub fn render() -> impl IntoElement {
                                 .value("a")
                                 .child(ui::accordion_trigger().child("设计体系来自哪里？"))
                                 .child(ui::accordion_panel().child(
-                                    "基础样式与动效完全复用 nsh-longbridge，三层 Design Tokens 统一驱动。",
+                                    "基础样式与动效完全复用 nsh-ui，三层 Design Tokens 统一驱动。",
                                 )),
                         )
                         .child(

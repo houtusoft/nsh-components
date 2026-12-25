@@ -8,11 +8,17 @@
 
 ## NSH 0.11 依赖
 
-[上游修复 #6855](https://github.com/longbridge/nsh/issues/6855) 已包含在 crates.io 的 `nsh-platform-ios 0.11.0` 中。升级到 0.11 的应用可以移除原有的 iOS 18 导航栏补丁。已有 Gallery 工程的 `nshVersion` 记录初始化时的 CLI 版本，保留原值。
+[上游修复 #6855](https://github.com/longbridge/nsh/issues/6855) 已包含在 crates.io 的 `nsh-platform-ios 0.11.0` 中。升级到 0.11 的应用可以移除原有的 iOS 18 导航栏补丁。
 
-`nsh-longbridge` 暂用[仓库内的兼容副本](../vendor/nsh-longbridge/README.md)，确保应用和组件共享同一套 `nsh-core` 类型。通过路径或 Git 引用时需保留整个仓库。单独打包主库不会包含路径依赖，发布到 crates.io 前需换回支持 0.11 的已发布版本。
+组件库直接使用 [nsh-ui 0.2.0 的官方提交](https://github.com/native-shell/nsh-ui/commit/a76fd460eb052afaca003ace4aa7ac48a66b3372)，与应用共享同一套 NSH 0.11 类型。首次构建需要访问 GitHub。发布到 crates.io 前需确认兼容版本已发布并切换到注册表依赖。Tabs 使用上游交互实现。Gallery 和本库默认主题已设置 `dialog-from-press` 为 0。直接使用上游主题的宿主可调用 `tokens.set_number("dialog-from-press", 0.)`。
 
-本地 `vendor/nsh-longbridge` 在 Git 忽略列表中。当前工作区已应用 [Dialog 与 Tabs 交互补丁](../patches/nsh-longbridge-interactions.patch)。如需在从原始 `e5a0b3e` 重建的兼容副本上复现旧补丁，可在仓库根执行一次 `patch -d vendor/nsh-longbridge -p1 < patches/nsh-longbridge-interactions.patch`。切回官方依赖时无需重放补丁。Tabs 的文字过渡和指示器由上游内部管理，切换后须重新检查闪烁。Gallery 和本库默认主题已设置 `dialog-from-press` 为 0。直接使用上游主题的宿主如需居中动效，可在自己的令牌上调用 `tokens.set_number("dialog-from-press", 0.)`。
+升级 NSH CLI 后，使用支持 `upgrade` 的 nsh-build 核对两个自有工程并同步版本记录。该操作不会更新 Cargo 依赖。
+
+```sh
+nsh-build --project-root examples/gallery upgrade --dry-run
+nsh-build --project-root examples/gallery upgrade
+nsh-build --project-root examples/gallery doctor
+```
 
 Android 的原生滚动容器会把顶部 `content_inset` 转成平台内边距，NSH 浮层锚点计算不会包含这段位移。Gallery 详情页把顶部避让设在滚动内容的 `padding` 上。iOS 继续使用 `content_inset`，以保留系统导航栏的滚动行为。
 

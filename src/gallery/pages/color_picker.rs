@@ -18,7 +18,7 @@ pub fn render() -> impl IntoElement {
     view()
         .gap_4()
         .child(
-            section("ColorPicker（遵循 nsh-longbridge 令牌）").child(
+            section("ColorPicker（遵循 nsh-ui 令牌）").child(
                 ui::card_content()
                     .gap_3()
                     .child(
