@@ -378,6 +378,9 @@ impl NativeSelect {
             }
             if data.native_trigger {
                 select = select.variant(nsh_longbridge::InputVariant::Unstyled);
+            } else {
+                // 上游输入框在深色下使用半透明填充，普通触发器统一跟随页面背景令牌。
+                select = select.trigger_style(|s| s.bg(theme().background));
             }
             if !data.swatches.is_empty() {
                 select = select

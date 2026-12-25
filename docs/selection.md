@@ -30,7 +30,7 @@ pub fn appearance() -> impl IntoElement {
 | Wheel | PageSheet 中的 UIPickerView | Basic | Basic |
 | Dialog | Basic | AlertDialog 单选列表 | Basic |
 
-通过 resolved() 获取当前编译目标采用的模式。unsupported_reason() 说明显式请求的模式为何回退。iOS 的 `Auto` 和 `Dropdown` 默认使用带边框的触发器，菜单锚定尾部箭头。iOS 26 展开时由 UIKit 隐藏触发器，取消或选择后恢复。`trigger(element)` 可自定义内容，原生菜单会将自定义触发器作为预览。`native_trigger(true)` 使用无底色的文字和双箭头，`trigger_arrow(false)` 可以隐藏箭头。iOS 原生模式由 UIButton 绘制，Android 原生菜单用透明按钮承接手势并定位，内容由 NSH 排版。Basic 沿用共享 Select 的无边框变体。
+通过 resolved() 获取当前编译目标采用的模式。unsupported_reason() 说明显式请求的模式为何回退。iOS 的 `Auto` 和 `Dropdown` 默认使用带边框的触发器，菜单锚定尾部箭头。iOS 26 展开时由 UIKit 隐藏触发器，取消或选择后恢复。`trigger(element)` 可自定义内容，原生菜单会将自定义触发器作为预览。`native_trigger(true)` 使用无底色的文字和双箭头，`trigger_arrow(false)` 可以隐藏箭头。iOS 原生模式由 UIButton 绘制，Android 原生菜单用透明按钮承接手势并定位，内容由 NSH 排版。Basic 在 `native_trigger(true)` 时沿用共享 Select 的无边框变体。默认带边框的 Basic 和搜索触发器与其他普通触发器共用 `theme().background`，跟随明暗外观更新。
 
 `NativeSelect` 支持轻点和长按触发器。iOS 下拉菜单由 UIButton 处理按住和滑动选取，Wheel 和 Sheet 在长按时打开面板。Android 的 PopupWindow 与 Dialog 也可长按打开。Basic 和共享 Sheet 在手指移出容差范围、触摸取消或多指操作时放弃长按。展开本身不提交值。Gallery 的标准 Select 和嵌套弹窗也接入了共享长按处理。直接使用上游 `ui::select()` 时保留其原有行为。
 

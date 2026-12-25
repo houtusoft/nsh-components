@@ -33,6 +33,29 @@ let page = nsh_base::nav_page()
     .child(text("详情"));
 ```
 
+### 自定义 Stack Sheet 右上角
+
+移动端 Gallery 的调试首页、分区面板和 Stack Sheet 省略了右上角的关闭按钮，桌面端保留关闭入口。导航栏属于每个 `nav_page`，因此可以只在需要操作的页面传入 `.header_right(...)`。下面的按钮文字随主题主色变化，也可换成图标或其他 NSH 视图。
+
+```rust
+use nsh_components::{base, core::prelude::*, theme::theme, ui};
+
+fn editor_page(save: impl Fn() + 'static) -> impl IntoElement {
+    base::nav_page()
+        .key("editor")
+        .title("编辑")
+        .header_right(
+            ui::button()
+                .variant(ui::ButtonVariant::Ghost)
+                .on_press(move |_: &_| save())
+                .child(text("保存").text_color(|| theme().primary)),
+        )
+        .child(text("编辑内容"))
+}
+```
+
+将页面放在 `native_sheet` 内的 `nav_stack` 中。iOS 如需 UIKit 按钮、SF Symbol 或菜单，可使用 `.header_right_items(...)`，非空时它优先于 `.header_right(...)`。需要精确控制文字颜色时，使用上面的自定义视图。桌面端通过 `.header(...)` 提供整条标题栏。
+
 完整示例见 [NativeSheet 的嵌套导航](../src/gallery/pages/native_sheet.rs)。
 
 ## Toast

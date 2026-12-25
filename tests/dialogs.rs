@@ -206,6 +206,8 @@ mod gallery_tests {
         let mut app = Headless::start(cfg).unwrap();
         app.first_render().unwrap();
         app.press("打开 Stack Sheet").unwrap();
+        app.wait_for("进入二级详情页").unwrap();
+        assert!(!app.screen().shows("关闭"));
         app.press("进入二级详情页").unwrap();
         app.wait_for("Sheet 内二级页").unwrap();
         app.back().unwrap();

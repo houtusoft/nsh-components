@@ -14,10 +14,7 @@ use crate::{
     theme::{self, theme},
     ui::{self, ListAction, ListModel, ListRow, ListSection},
 };
-use nsh_core::{
-    element::{color, header::HeaderItem},
-    prelude::*,
-};
+use nsh_core::{element::color, prelude::*};
 
 fn header_style(s: nsh_core::element::StyleRefinement) -> nsh_core::element::StyleRefinement {
     let s = s.tint_color(|| theme().primary);
@@ -90,9 +87,8 @@ fn DetailScrollFrame(props: DetailScrollFrameProps, cx: Scope<NoEvent>) -> impl 
     } else {
         (scroll(), None)
     };
-    ui::follow_sheet_header(ui::page_scroll(container))
+    let content = ui::follow_sheet_header(ui::page_scroll(container))
         .flex_1()
-        .bg(page_bg)
         .when(android, |v| v.scrollbar_inset(move || cx.insets()))
         .content_inset(move || {
             let insets = cx.insets();
@@ -119,7 +115,13 @@ fn DetailScrollFrame(props: DetailScrollFrameProps, cx: Scope<NoEvent>) -> impl 
                 .child(note(move || props.subtitle.get()))
                 .child(props.children)
                 .child(delay_switch),
-        )
+        );
+    // iOS 26 会沿用滚动视图原先的底色绘制导航栏边缘渐变，让透明视口透出页面背景。
+    if cfg!(target_os = "ios") {
+        view().flex_1().bg(page_bg).child(content).into_element()
+    } else {
+        content.bg(page_bg).into_element()
+    }
 }
 
 /// 统一的详情页滚动容器。
@@ -351,7 +353,7 @@ fn component_examples_stack(
         opened_example.set(None);
     };
 
-    let mut list_page = nsh_base::nav_page()
+    let list_page = nsh_base::nav_page()
         .key("sheet-component-examples")
         .title("组件示例")
         .header_transparent(transparent_header())
@@ -375,19 +377,6 @@ fn component_examples_stack(
                 .bg(page_bg)
                 .child(navigation_list(catalog_model, on_catalog_action)),
         );
-
-    if let Some(close) = on_close_sheet {
-        let close_ios = close.clone();
-        list_page = list_page
-            .header_right_items(vec![HeaderItem::new("关闭").on_press(move || close_ios())])
-            .header_right(
-                ui::button()
-                    .variant(ui::ButtonVariant::Ghost)
-                    .size(ui::Size::Sm)
-                    .on_press(move |_: &_| close())
-                    .child("关闭"),
-            );
-    }
 
     nsh_base::nav_stack()
         .flex_1()
@@ -466,7 +455,7 @@ fn debug_panel_stack(
         }
     };
 
-    let mut root_page = nsh_base::nav_page()
+    let root_page = nsh_base::nav_page()
         .key(if in_sheet { "sheet-home" } else { "home" })
         .title(home_title.clone())
         .header_large_title(!in_sheet)
@@ -500,19 +489,6 @@ fn debug_panel_stack(
                 .bg(page_bg)
                 .child(navigation_list(home_model, on_home_action)),
         );
-
-    if let Some(close) = on_close_panel {
-        let close_ios = close.clone();
-        root_page = root_page
-            .header_right_items(vec![HeaderItem::new("关闭").on_press(move || close_ios())])
-            .header_right(
-                ui::button()
-                    .variant(ui::ButtonVariant::Ghost)
-                    .size(ui::Size::Sm)
-                    .on_press(move |_: &_| close())
-                    .child("关闭"),
-            );
-    }
 
     let section_title = |key: &str| match key {
         "component-examples" => "组件示例",
@@ -618,16 +594,6 @@ fn debug_panel_stack(
                                     .header_transparent(transparent_header())
                                     .header_background_on_scroll(transparent_header())
                                     .header_style_with(crate::gallery::header_style)
-                                    .header_right_items(vec![
-                                        HeaderItem::new("关闭").on_press(dismiss),
-                                    ])
-                                    .header_right(
-                                        ui::button()
-                                            .variant(ui::ButtonVariant::Ghost)
-                                            .size(ui::Size::Sm)
-                                            .on_press(move |_: &_| dismiss())
-                                            .child("关闭"),
-                                    )
                                     .header(desktop_nav_header(
                                         title,
                                         None::<fn()>,

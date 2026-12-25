@@ -3,7 +3,7 @@ use crate::gallery::{
 };
 use crate::theme::theme;
 use crate::ui;
-use nsh_core::{element::header::HeaderItem, prelude::*};
+use nsh_core::prelude::*;
 
 fn fraction(value: f32) -> SheetDetent {
     SheetDetent::Fraction(Percentage(value))
@@ -206,14 +206,6 @@ fn stack_demo() -> impl IntoElement {
                                     .header_transparent(transparent_header())
                                     .header_background_on_scroll(transparent_header())
                                     .header_style_with(header_style)
-                                    .header_right_items(vec![
-                                        HeaderItem::new("关闭").on_press(close),
-                                    ])
-                                    .header_right(
-                                        action("关闭", close)
-                                            .variant(ui::ButtonVariant::Ghost)
-                                            .size(ui::Size::Sm),
-                                    )
                                     .header(desktop_nav_header(
                                         title,
                                         None::<fn()>,

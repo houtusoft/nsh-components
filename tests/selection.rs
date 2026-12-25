@@ -238,3 +238,48 @@ fn mobile_basic_search_preserves_groups_state_and_cancels() {
         app.wait_for("text:选择=pink").unwrap();
     }
 }
+
+#[test]
+fn basic_trigger_tracks_background_on_system_change() {
+    use nsh_core::platform::ColorScheme;
+
+    #[component]
+    fn Triggers() -> impl IntoElement {
+        let trigger = |label: &'static str, search| {
+            ui::native_select(vec![SelectItem::new("blue", "蓝色")])
+                .placeholder(label)
+                .mode(Mode::Basic)
+                .searchable(search)
+                .bind(|| Some("blue".into()), |_| {})
+        };
+        view()
+            .child(
+                view()
+                    .test_id("canvas")
+                    .size(px(10.))
+                    .bg(|| nsh_components::theme::theme().background),
+            )
+            .child(trigger("普通", false))
+            .child(trigger("搜索", true))
+    }
+    let mut cfg = nsh_engine::EngineConfig::new(nsh_testing::windowed_root::<Triggers>());
+    cfg.environment.os = Os::Android;
+    cfg.environment.idiom = nsh_core::platform::Idiom::Phone;
+    let mut app = nsh_testing::Headless::start(cfg).unwrap();
+    app.first_render().unwrap();
+    for scheme in [ColorScheme::Dark, ColorScheme::Light] {
+        app.set_environment("系统外观", |e| e.color_scheme = scheme)
+            .unwrap();
+        let fill = |selector| {
+            app.screen()
+                .view_style(selector)
+                .unwrap()
+                .unwrap()
+                .background_color
+                .unwrap()
+        };
+        for selector in ["label:普通", "label:搜索"] {
+            assert_eq!(fill(selector), fill("id:canvas"));
+        }
+    }
+}
