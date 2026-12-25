@@ -36,11 +36,16 @@ pub struct DropdownProps {
     pub close_on_check: Prop<bool>,
 }
 
-fn default_align() -> Align {
+fn mobile_menu() -> bool {
     use nsh_core::platform::Os;
-    match nsh_core::element::try_os() {
-        Some(Os::Ios | Os::Android) => Align::Center,
-        _ => Align::End,
+    matches!(nsh_core::element::try_os(), Some(Os::Ios | Os::Android))
+}
+
+fn default_align() -> Align {
+    if mobile_menu() {
+        Align::Center
+    } else {
+        Align::End
     }
 }
 
@@ -254,8 +259,8 @@ pub fn Dropdown(props: DropdownProps, cx: Scope<DropdownEvent>) -> impl IntoElem
             .child(dynamic(move || {
                 let rows = items.get();
                 // 外层菜单按可用空间收缩，内层限制调用方指定的高度。
-                scroll()
-                    .bounces(nsh_core::element::os() == nsh_core::platform::Os::Ios)
+                ui::menu_scroll()
+                    .bounces(mobile_menu())
                     .max_h(props.max_height.get())
                     .child(entries(
                         &rows,

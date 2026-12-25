@@ -563,9 +563,16 @@ pub fn native_list_with_options(
         return ios::table(model, send, delays, refreshing, on_refresh, feedback);
     }
     let make_list = move || {
-        let mut list = scroll()
-            .flex_1()
-            .when(inset, |v| v.child(navigation_inset()));
+        let mut list = ui::page_scroll(scroll()).flex_1().when(inset, |v| {
+            let top = signal(px(56.));
+            v.scrollbar_inset(move || EdgeInsets {
+                top: top.get(),
+                ..Default::default()
+            })
+            .child(navigation_inset().on_layout(move |frame: &Bounds<Points>| {
+                top.set(frame.size.height);
+            }))
+        });
         if let Some(delays) = &delays {
             list = list.delays_content_touches(delays.clone());
         }

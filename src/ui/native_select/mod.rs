@@ -548,7 +548,6 @@ impl NativeSelect {
                         "maxHeight": snapshot.sheet_max_height.map(|height| height.0),
                         "maxFraction": snapshot.sheet_fraction,
                         "expandable": snapshot.sheet_expandable,
-                        "radius": theme().radius.0,
                         "header": header,
                         "value": id.as_deref(),
                         "prompt": snapshot.placeholder.as_ref() as &str,
@@ -714,6 +713,17 @@ impl NativeSelect {
             .child(
                 scroll()
                     .element_ref(&viewport)
+                    .when(
+                        nsh_core::element::os() == nsh_core::platform::Os::Ios,
+                        |v| {
+                            // 单独内收滚动条，保持列表宽度、底部留白和安全区不变。
+                            v.scrollbar_inset(EdgeInsets {
+                                left: px(5.),
+                                right: px(5.),
+                                ..Default::default()
+                            })
+                        },
+                    )
                     .min_h(px(0.))
                     .flex_shrink(1.)
                     .keyboard_taps(KeyboardTaps::Handled)

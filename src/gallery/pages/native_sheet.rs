@@ -168,7 +168,7 @@ struct StackBodyProps {
 #[component]
 fn StackBody(props: StackBodyProps, cx: Scope<NoEvent>) -> impl IntoElement {
     let android = nsh_core::element::os() == nsh_core::platform::Os::Android;
-    scroll()
+    ui::page_scroll(scroll())
         .flex_1()
         .when(android, |s| s.bg(|| theme().background))
         .content_inset(move || cx.insets())

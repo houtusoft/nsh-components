@@ -597,3 +597,56 @@ pub(crate) fn register_android(components: &Components) {
         )
     }
 }
+
+pub(super) fn configure_scroll(
+    env: &mut JNIEnv<'_>,
+    node: nsh_core::NodeId,
+    dark: bool,
+    menu: bool,
+) -> Result<()> {
+    let Some(host) = nsh::native_view(env, node)? else {
+        return Ok(());
+    };
+    // NSH Scroll 的直接子视图还包含刷新指示器，只处理竖向 ScrollView。
+    if !env.is_instance_of(&host, "android/view/ViewGroup")? {
+        return Ok(());
+    }
+    for index in 0..env.call_method(&host, "getChildCount", "()I", &[])?.i()? {
+        let view = env
+            .call_method(&host, "getChildAt", "(I)Landroid/view/View;", &[Int(index)])?
+            .l()?;
+        if !env.is_instance_of(&view, "android/widget/ScrollView")? {
+            continue;
+        }
+        if menu {
+            // 外层 Base Menu 本身也是 ScrollView。不要把内层到达边界后的位移
+            // 传给外层，否则 Android 会跳过自身的 EdgeEffect。
+            env.call_method(&view, "setNestedScrollingEnabled", "(Z)V", &[Bool(0)])?;
+        }
+        // 自 Android 10 起可通过公开 API 指定系统滚动条的滑块。
+        if env
+            .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")?
+            .i()?
+            < 29
+        {
+            break;
+        }
+        let scale = density(env, &view)?;
+        let color = if dark {
+            0x80ffffffu32 as i32
+        } else {
+            0x73000000
+        };
+        let thumb = rounded(env, color, 2. * scale)?;
+        let size = (3. * scale).round() as i32;
+        env.call_method(&thumb, "setSize", "(II)V", &[Int(size), Int(size)])?;
+        env.call_method(
+            &view,
+            "setVerticalScrollbarThumbDrawable",
+            "(Landroid/graphics/drawable/Drawable;)V",
+            &[Object(&thumb)],
+        )?;
+        break;
+    }
+    Ok(())
+}

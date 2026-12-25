@@ -71,6 +71,6 @@ let select = ui::native_select(items)
 
 - Sheet 和 CustomSheet 默认用 placeholder 作主标题，使用 `.sheet_title(false)` 可隐藏。移动端 Basic 默认只显示抓手和可选搜索框。共享面板的滚动区域延伸到屏幕底部，安全区留白随最后一行滚动。隐藏分组标题后仍按相邻同组的选项拆分卡片。每行按 48 pt、组间距 14 pt、可见分组标题 28 pt 估算。长列表滚动，短列表按内容收紧。
 - `sheet_max_fraction` 接受大于 0 且不超过 1 的比例，默认可用高度的一半。`sheet_max_height(px(260.))` 改用固定上限，两者以最后一次有效设置为准。上限包含抓手和主标题，不含底部安全区，至少为交互保留一行。旧版固定上限只计算共享面板的滚动区。
-- iOS 16 起使用自定义停靠高度，根据实际表格内容和导航栏高度校正，短列表不显示滚动条。`sheet_expandable(true)` 额外提供系统大档，可从初始高度继续上拉。iOS 15 仅提供系统中档和可选大档。需要在该版本精确限高时可选 CustomSheet。
+- iOS 原生 Sheet 和 Wheel 使用系统外圆角，Wheel 的取消和完成按钮跟随应用主色。iOS 16 起使用自定义停靠高度，根据实际表格内容和导航栏高度校正，短列表不显示滚动条。`sheet_expandable(true)` 额外提供系统大档，可从初始高度继续上拉。iOS 15 仅提供系统中档和可选大档。需要在该版本精确限高时可选 CustomSheet。
 
 启用 gallery 后打开 `gallery::page("select")`。示例覆盖搜索、清除、空值和禁用状态，并用同一个受控颜色对照各平台的普通触发器、NativeTrigger、分组菜单、Sheet、Wheel 和 Dialog。桌面通过 Tab 聚焦 Basic，方向键移动，Enter 提交，Esc 取消。运行 `cargo test --features gallery --test selection` 验证示例初值、模式回退、共享 Sheet 和桌面键盘交互。

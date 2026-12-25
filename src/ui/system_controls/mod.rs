@@ -13,6 +13,44 @@ mod android;
 #[cfg(target_os = "android")]
 pub(crate) use android::register_android;
 
+pub(crate) fn page_scroll(scroll: Scroll) -> Scroll {
+    themed_scroll(scroll, false)
+}
+
+pub(crate) fn menu_scroll() -> Scroll {
+    themed_scroll(scroll(), true)
+}
+
+// Android 系统滚动条跟随 Activity，而应用可以独立切换明暗。挂载后只更新滑块，
+// 沿用系统对滚动进度、淡出时间和触摸的处理。
+fn themed_scroll(scroll: Scroll, menu: bool) -> Scroll {
+    #[cfg(target_os = "android")]
+    {
+        let anchor = element_ref();
+        let mounted = signal(None);
+        effect(move || {
+            let Some(node) = mounted.get() else { return };
+            let dark = nsh_core::element::dark();
+            spawn(async move {
+                let _ = run_on_main_thread(move || {
+                    nsh::with_env(|env| android::configure_scroll(env, node, dark, menu))
+                })
+                .await;
+            });
+        });
+        scroll
+            .element_ref(&anchor)
+            .on_layout(move |_: &Bounds<Points>| {
+                mounted.set(anchor.node());
+            })
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = menu;
+        scroll
+    }
+}
+
 /// iOS 滚动容器的触摸选项。其他平台沿用原有交互。
 pub trait ScrollTouchExt {
     /// 控制当前 UIScrollView 是否延迟向内容发送触摸。省略时保持系统默认值。

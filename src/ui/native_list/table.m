@@ -319,7 +319,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     } else if ([kind isEqual:@"choose"] || [kind isEqual:@"dropdown"] || [kind isEqual:@"wheel"]) {
         UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
         config.attributedTitle = NSHSelectTitle(r[@"value"], r[@"swatches"][r[@"value"]]);
-        config.baseForegroundColor = self.collectionView.tintColor;
+        // 继承列表 tintColor，主题切换时未重新配置的按钮也同步更新。
         config.contentInsets = NSDirectionalEdgeInsetsMake(0, 8, 0, 0);
         UIImageSymbolConfiguration *sym = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightMedium scale:UIImageSymbolScaleSmall];
         config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:sym];
@@ -687,6 +687,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
     NSDiffableDataSourceSnapshot *snapshot = [NSDiffableDataSourceSnapshot new];
     NSMutableDictionary *rows = [NSMutableDictionary dictionary], *groups = [NSMutableDictionary dictionary];
     NSMutableArray *reload = [NSMutableArray array];
+    NSMutableArray *choices = [NSMutableArray array];
     for (NSDictionary *group in model[@"sections"]) {
         NSString *section = group[@"id"];
         groups[section] = group;
@@ -715,11 +716,13 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
                 // 触觉选项只影响下次点击，无需重载行。
                 updated[@"haptics"] = r[@"haptics"];
                 if (colorRow) updated[@"swatch"] = r[@"swatch"];
-                if (colorRow || inputRow) updated[@"value"] = r[@"value"];
+                BOOL choice = [r[@"kind"] isEqual:@"choose"];
+                if (colorRow || inputRow || choice) updated[@"value"] = r[@"value"];
                 if (![r isEqual:updated]) {
                     [reload addObject:key];
                     continue;
                 }
+                if (choice && control) [choices addObject:key];
                 if (colorRow) [(NSHListColorAccessory *)control update:r];
                 if ([r[@"kind"] isEqual:@"press"] && !control)
                     cell.accessories = checked ? @[[UICellAccessoryCheckmark new]] : @[];
@@ -744,6 +747,25 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
         [self.wheelPanel dismissViewControllerAnimated:YES completion:nil];
     self.source.groups = groups;
     self.source.rows = rows;
+    // UIKit 收起菜单时仍持有原触发器。只改变选值时保留按钮、单元格和滚动手势。
+    for (NSString *key in choices) {
+        NSIndexPath *path = [self.source indexPathForItemIdentifier:key];
+        NSHListCell *cell = [self.collectionView cellForItemAtIndexPath:path];
+        if (![cell.accessoryView isKindOfClass:NSHListMenuButton.class]) continue;
+        NSHListMenuButton *button = (NSHListMenuButton *)cell.accessoryView;
+        NSDictionary *row = rows[key];
+        UIButtonConfiguration *config = button.configuration;
+        config.attributedTitle = NSHSelectTitle(row[@"value"], row[@"swatches"][row[@"value"]]);
+        button.configuration = config;
+        button.accessibilityValue = row[@"value"];
+        button.menu = [self menu:row[@"options"] key:key kind:@"choose"];
+        CGFloat maxW = self.collectionView.bounds.size.width * 0.5;
+        CGFloat width = MIN([button sizeThatFits:CGSizeMake(maxW, 44)].width, maxW);
+        if (width > 0 && fabs(width - button.bounds.size.width) > 0.5) {
+            button.bounds = CGRectMake(0, 0, width, 44);
+            cell.accessories = @[NSHTrailingView(button)];
+        }
+    }
     NSString *opened = model[@"opened"];
     self.opened = [opened isKindOfClass:NSString.class] && [rows[opened][@"kind"] isEqual:@"open"] && ![rows[opened][@"disabled"] boolValue] ? opened : nil;
     [snapshot reloadItemsWithIdentifiers:reload];
@@ -835,7 +857,7 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     [self attach];
-    self.controller.view.frame = self.bounds;
+    if (!CGRectEqualToRect(self.controller.view.frame, self.bounds)) self.controller.view.frame = self.bounds;
     [self.controller updateKeyboardAvoidance:NO];
     [self syncNavigationContentScrollView];
 }

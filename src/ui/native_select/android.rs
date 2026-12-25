@@ -439,11 +439,36 @@ fn show(
         let prompt = state["prompt"].as_str().unwrap_or_default();
         let titled = state["dialogTitle"] != false && !prompt.trim().is_empty();
         if titled {
-            let title = env.new_string(prompt)?;
+            // Activity 的明暗模式可能与应用不同，标题和列表共用应用的前景与窗口底色。
+            let title = env.new_object(
+                "android/widget/TextView",
+                "(Landroid/content/Context;)V",
+                &[Object(&context)],
+            )?;
+            let label = env.new_string(prompt)?;
+            env.call_method(
+                &title,
+                "setText",
+                "(Ljava/lang/CharSequence;)V",
+                &[Object(&label)],
+            )?;
+            env.call_method(&title, "setTextSize", "(F)V", &[Float(20.)])?;
+            env.call_method(
+                &title,
+                "setTextColor",
+                "(I)V",
+                &[Int(argb(&state["foreground"]))],
+            )?;
+            env.call_method(
+                &title,
+                "setPadding",
+                "(IIII)V",
+                &[Int(dp(20.)), Int(dp(20.)), Int(dp(20.)), Int(0)],
+            )?;
             env.call_method(
                 &builder,
-                "setTitle",
-                "(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;",
+                "setCustomTitle",
+                "(Landroid/view/View;)Landroid/app/AlertDialog$Builder;",
                 &[Object(&title)],
             )?;
         }
@@ -465,12 +490,6 @@ fn show(
             "(Landroid/view/View;)Landroid/app/AlertDialog$Builder;",
             &[Object(&scroll)],
         )?;
-        env.call_method(
-            &scroll,
-            "setBackgroundColor",
-            "(I)V",
-            &[Int(argb(&state["background"]))],
-        )?;
         let popup = env
             .call_method(builder, "create", "()Landroid/app/AlertDialog;", &[])?
             .l()?;
@@ -480,6 +499,37 @@ fn show(
             "(Landroid/content/DialogInterface$OnDismissListener;)V",
             &[Object(listener)],
         )?;
+        let window = env
+            .call_method(&popup, "getWindow", "()Landroid/view/Window;", &[])?
+            .l()?;
+        let decor = env
+            .call_method(&window, "getDecorView", "()Landroid/view/View;", &[])?
+            .l()?;
+        // 保留系统窗口的圆角与外边距，只替换底色。
+        let surface = env
+            .call_method(
+                &decor,
+                "getBackground",
+                "()Landroid/graphics/drawable/Drawable;",
+                &[],
+            )?
+            .l()?;
+        if !surface.is_null() {
+            let drawable = env
+                .call_method(
+                    &surface,
+                    "mutate",
+                    "()Landroid/graphics/drawable/Drawable;",
+                    &[],
+                )?
+                .l()?;
+            env.call_method(
+                &drawable,
+                "setTint",
+                "(I)V",
+                &[Int(argb(&state["background"]))],
+            )?;
+        }
         env.call_method(&popup, "show", "()V", &[])?;
         return env.new_global_ref(popup);
     }

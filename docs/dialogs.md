@@ -8,13 +8,15 @@
 
 `ui::alert_dialog()` 和 `ui::native_dialog()` 返回相同的 NSH 系统选项。调用 `.show()` 后等待答复，按 action ID 处理，系统取消可能返回空值。iOS 使用 UIAlertController，Android 使用 AlertDialog，桌面由 NSH 平台后端呈现。Android 普通确认框最多三个操作。不要在这些系统弹窗中嵌入任意视图。
 
-对相同的选项调用 `ui::show_native_dialog(options).await` 可使用 Gallery 的展示方式。Android 使用原生 AlertDialog 和 Button，按下显示圆角水波纹。普通按钮放不下时纵向排列。ActionSheet 始终纵向排列，取消操作移到底部，与其他操作一样静止时背景透明，返回值仍按原始 action ID 匹配。系统取消返回空操作。Android 端仅使用 Tokio 的 sync 功能接收一次性结果，页面任务释放时关闭窗口。
+对相同的选项调用 `ui::show_native_dialog(options).await` 可使用 Gallery 的展示方式。Android 使用原生 AlertDialog 和 Button，按下显示圆角水波纹。普通按钮放不下时纵向排列。ActionSheet 始终纵向排列，取消操作移到底部，与其他操作一样静止时背景透明，返回值仍按原始 action ID 匹配。Android 普通弹窗可用 `.close_on_backdrop_press(true)` 开启点背景关闭，ActionSheet 默认开启。点背景或按返回键会得到 `action == None`，点取消按钮则返回该按钮设置的 ID。Android 端仅使用 Tokio 的 sync 功能接收一次性结果，页面任务释放时关闭窗口。
 
 输入弹窗、空操作列表和其他平台仍由 NSH 处理。需要手动调用 `closer()` 时保留 `options.show()`。
 
 ## Sheet
 
 `ui::sheet()` 返回共享面板。使用 `ui::native_sheet()` 时，iOS 默认采用 PageSheet，设置 `.form(true)` 使用 FormSheet。Android 和桌面使用 `nsh_base::sheet`，按档位映射高度。它与 Select 的共享面板共用抓手和主题圆角，拖动时遮罩一起变淡，关闭动画从松手时的偏移继续。直接使用 `ui::sheet()` 仍沿用 nsh-longbridge。
+
+通用面板可通过 `.panel_background(|| Some(page_bg()))` 将抓手区域和页面设置为同一底色，`page_bg` 返回当前主题对应的 Hsla 值。省略时使用主题背景，iOS 原生 Sheet 保留系统材质。
 
 让 NativeSheet 保持挂载，将可见性绑定到 `.open(open)`，在 `.on_open_change(move |next: &bool| open.set(*next))` 中更新状态。关闭时直接卸载外层面板会跳过退出动画。面板内容按需挂载，适合在打开时读取本次详情或创建取色草稿。
 

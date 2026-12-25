@@ -280,7 +280,7 @@ fn GlassEffectPage(cx: Scope<NoEvent>) -> impl IntoElement {
         .relative()
         .bg(page_bg)
         .child(
-            scroll()
+            ui::page_scroll(scroll())
                 .flex_1()
                 .content_inset(move || {
                     let insets = cx.insets();

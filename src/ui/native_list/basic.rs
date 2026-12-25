@@ -720,12 +720,25 @@ fn checkmark() -> impl IntoElement {
 }
 
 fn tap_layer(pulse: AnimatedValue) -> View {
-    view()
+    let layer = view()
         .absolute()
         .inset_0()
-        .pointer_events(PointerEvents::None)
-        .bg(|| theme().card_foreground.opacity(0.14))
-        .bind_opacity(&pulse)
+        .pointer_events(PointerEvents::None);
+    // Android 离屏视图重新绘制时可能重置 View.alpha。直接动画背景色，
+    // 静止时背景本身透明，不依赖另一条透明度绑定来隐藏整行的浅色层。
+    #[cfg(target_os = "android")]
+    {
+        let ink = theme().card_foreground;
+        layer.bind_background(
+            &pulse.interpolate_colors(&[0., 1.], &[ink.opacity(0.), ink.opacity(0.14)]),
+        )
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        layer
+            .bg(|| theme().card_foreground.opacity(0.14))
+            .bind_opacity(&pulse)
+    }
 }
 
 fn play_tap(pulse: AnimatedValue) {

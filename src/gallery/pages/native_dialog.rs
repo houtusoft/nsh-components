@@ -8,6 +8,7 @@ pub fn render() -> impl IntoElement {
         let opts = match kind {
             0 => ui::native_dialog()
                 .title("处理当前草稿")
+                .close_on_backdrop_press(true)
                 .description("这是平台原生确认弹窗（UIAlertController / Android AlertDialog）。")
                 .cancel("cancel", "取消")
                 .action("archive", "归档")
@@ -45,9 +46,11 @@ pub fn render() -> impl IntoElement {
         section("系统原生弹窗 / ActionSheet").child(
             ui::card_content()
                 .gap_3()
-                .child(note(
-                    "按操作 ID 接收结果。Android 操作菜单将取消单独放在底部。",
-                ))
+                .child(note(if cfg!(target_os = "android") {
+                    "点“打开原生弹窗”后可轻点背景取消。“普通确认”需点按钮或按返回键。"
+                } else {
+                    "按操作 ID 接收结果。系统关闭弹窗时显示取消。"
+                }))
                 .child(
                     row()
                         .child(

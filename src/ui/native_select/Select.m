@@ -82,6 +82,9 @@ NSAttributedString *NSHSelectTitle(NSString *title, id hex) {
         self.tableView.scrollEnabled = NO;
         self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"取消" style:UIBarButtonItemStylePlain target:self action:@selector(cancel)];
         self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"完成" style:UIBarButtonItemStylePlain target:self action:@selector(done)];
+        // iOS 26 玻璃栏按钮默认按系统前景色绘制，显式使用应用主色。
+        self.navigationItem.leftBarButtonItem.tintColor = self.navigationController.navigationBar.tintColor;
+        self.navigationItem.rightBarButtonItem.tintColor = self.navigationController.navigationBar.tintColor;
         NSInteger index = [[self.rows valueForKey:@"id"] indexOfObject:self.value];
         if (index != NSNotFound) [self.wheel selectRow:index inComponent:0 animated:NO];
     }
@@ -182,7 +185,6 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
     } else {
         nav.navigationBarHidden = !panel.title.length;
         sheet.prefersGrabberVisible = YES;
-        sheet.preferredCornerRadius = [state[@"radius"] doubleValue];
         BOOL expand = [state[@"expandable"] boolValue];
         UISheetPresentationControllerDetent *initial = UISheetPresentationControllerDetent.mediumDetent;
         if (@available(iOS 16.0, *)) {
@@ -201,6 +203,7 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
         sheet.detents = expand ? @[initial, UISheetPresentationControllerDetent.largeDetent] : @[initial];
     }
     nav.view.tintColor = tint;
+    nav.navigationBar.tintColor = tint;
     nav.overrideUserInterfaceStyle = vc.traitCollection.userInterfaceStyle;
     [vc presentViewController:nav animated:YES completion:nil];
     return nav;
@@ -341,6 +344,7 @@ void nsh_select_update(NSHCSelect *button, NSString *json) {
     uint32_t rgba = [state[@"color"] unsignedIntValue];
     button.tintColor = [UIColor colorWithRed:(rgba>>24)/255. green:((rgba>>16)&255)/255. blue:((rgba>>8)&255)/255. alpha:(rgba&255)/255.];
     button.panel.view.tintColor = button.tintColor;
+    button.panel.navigationBar.tintColor = button.tintColor;
     BOOL system = [state[@"system"] boolValue];
     if (system || [state[@"plain"] boolValue]) {
         UIButtonConfiguration *config = UIButtonConfiguration.plainButtonConfiguration;

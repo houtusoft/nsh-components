@@ -1,5 +1,13 @@
 # 进度与验收
 
+## 2026-12-25 移动端主题、滚动条和菜单回弹
+
+- iOS 原生 Wheel 的取消和完成按钮跟随主色，原生 Select Sheet 与 Wheel 使用系统外圆角。Basic 选择面板仅将滚动条向内移 5 pt。NativeList 的选择按钮继承列表主色，单独改变选值时原地更新按钮和菜单。
+- Android Gallery 的滚动条避让标题栏，Android 10 及以上根据应用明暗模式调整滑块颜色，旧版保留系统颜色。Basic NativeList 直接对点击层的背景色做动画。分区 NativeSheet 的抓手和内容共用页面底色，Select Dialog 的标题和列表共用窗口底色。NativeDialog 示例增加点背景取消的对照。
+- Android Basic Dropdown 恢复系统纵向边缘反馈。API 35 模拟器对照验证，仅开启回弹时外层滚动容器仍接收边缘位移。关闭菜单内层的嵌套滚动后能看到拉伸和复位，长菜单可滚到末项。
+- iPhone 17 Pro 模拟器（iOS 26.4.1）复现并修复切换主题后触发器残留旧色，复测连续切换、拖动和三种选择面板。Android API 35 模拟器复测明暗滚动条、分区面板、选择对话框、背景取消和深色列表轻点反馈。修改前未稳定复现 iOS 拖动争抢和 Android 随机浅色行，这两项仍需真机复验。未测 iOS 15 运行时。
+- 默认测试 28 项、Gallery 95 项通过。示例配置、格式、full、示例包、工作区与移动端严格 Clippy、打包清单、Android arm64 和 iOS 模拟器 Debug 构建通过。
+
 ## 2026-12-25 浮层定位、Stack Sheet 和触感复测
 
 - Android Gallery 详情页把顶部避让计入内容布局。API 35 模拟器复现并复测 Popover、HoverCard、Dropdown 和滚动后的多选菜单。Stack Sheet 两页都使用应用主题背景。单选和多选 ToggleGroup 各点按一次，系统各记录一次 TOUCH。

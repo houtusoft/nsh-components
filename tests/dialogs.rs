@@ -216,6 +216,21 @@ mod gallery_tests {
     }
 
     #[test]
+    fn native_dismiss_then_reopen() {
+        let mut app = mount::<NativePage>();
+        app.answer_dialogs_myself();
+        app.press("打开原生弹窗").unwrap();
+        assert!(app.screen().dialogs()[0].cancelable);
+        app.answer_dialog(nsh_testing::DialogAnswer::Dismiss)
+            .unwrap();
+        app.wait_for("最近结果：取消").unwrap();
+        app.press("普通确认").unwrap();
+        app.answer_dialog(nsh_testing::DialogAnswer::Press("保存".into()))
+            .unwrap();
+        app.wait_for("最近结果：保存").unwrap();
+    }
+
+    #[test]
     fn native_request() {
         let mut app = mount::<NativePage>();
         app.answer_dialogs_myself();

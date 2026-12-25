@@ -81,6 +81,8 @@ pub struct NativeSheetProps {
     /// 通用 Sheet 由滚动内容自行处理底部安全区，让视口延伸至屏幕底部。
     #[prop(default)]
     pub edge_to_edge: Prop<bool>,
+    /// 通用面板的背景色，覆盖抓手和安全区。iOS 原生 Sheet 沿用系统材质。
+    pub panel_background: Prop<Option<Hsla>>,
     /// 无障碍名称。
     pub accessibility_label: Prop<Option<SharedString>>,
     /// 面板内容。
@@ -226,7 +228,11 @@ pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl
                 }
             })
             .popup_style(move |s| {
-                let s = panel_style(s).gap_0();
+                let s = panel_style(s).gap_0().bg(move || {
+                    props.panel_background.get().unwrap_or_else(|| {
+                        nsh_core::element::color(crate::theme::theme().background)
+                    })
+                });
                 let s = if props.edge_to_edge.get() {
                     s.pb_0()
                 } else {

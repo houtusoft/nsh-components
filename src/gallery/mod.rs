@@ -90,9 +90,10 @@ fn DetailScrollFrame(props: DetailScrollFrameProps, cx: Scope<NoEvent>) -> impl 
     } else {
         (scroll(), None)
     };
-    container
+    ui::page_scroll(container)
         .flex_1()
         .bg(page_bg)
+        .when(android, |v| v.scrollbar_inset(move || cx.insets()))
         .content_inset(move || {
             let insets = cx.insets();
             EdgeInsets {
@@ -565,6 +566,7 @@ fn debug_panel_stack(
         .child(
             ui::native_sheet()
                 .edge_to_edge(nsh_core::element::os() == nsh_core::platform::Os::Android)
+                .panel_background(|| Some(page_bg()))
                 .open(move || sheet_section.get().is_some())
                 .default_detent(SheetDetent::Fraction(Percentage(0.85)))
                 .detents(vec![
