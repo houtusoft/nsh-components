@@ -22,6 +22,15 @@ fn TabsDemo() -> impl IntoElement {
 }
 
 #[component]
+fn BothTabs() -> impl IntoElement {
+    view()
+        .flex_1()
+        .flex_col()
+        .child(gallery::page("tabs"))
+        .child(gallery::page("nsh-tabs"))
+}
+
+#[component]
 fn SplitDemo() -> impl IntoElement {
     gallery::page("resizable-panel-group")
 }
@@ -82,4 +91,19 @@ fn tabs_switch_in_both_directions_on_mobile() {
             app.wait_for(content).unwrap();
         }
     }
+}
+
+#[test]
+fn official_and_custom_tabs_keep_independent_selections() {
+    let mut app = start::<BothTabs>(Os::Android);
+    app.press("text:设置").unwrap();
+    app.press("text:本月").unwrap();
+    app.wait_for("本月的活动。").unwrap();
+    app.press("text:安全").unwrap();
+    app.wait_for("管理登录设备。").unwrap();
+    assert!(app.screen().shows("管理项目偏好与成员权限。"));
+    app.press("text:概览 >> nth=1").unwrap();
+    app.wait_for("下划线风格适合内容分区导航。").unwrap();
+    assert!(app.screen().shows("本月的活动。"));
+    assert!(app.screen().shows("管理项目偏好与成员权限。"));
 }

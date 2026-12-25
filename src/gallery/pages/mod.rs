@@ -37,6 +37,7 @@ pub mod link;
 pub mod native_dialog;
 pub mod native_list;
 pub mod native_sheet;
+pub mod nsh_tabs;
 pub mod number_input;
 pub mod pagination;
 pub mod popover;

@@ -145,6 +145,9 @@ pub enum AndroidSwitchStyle {
 // 与 Switch 一样只监听变更请求，受控值回写、初始化和禁用状态均不触发。
 macro_rules! selection_control {
     ($builder:ident, $configured:ident, $element:ident, $value:ty) => {
+        selection_control!($builder, $configured, $element, $value, $builder);
+    };
+    ($builder:ident, $configured:ident, $element:ident, $value:ty, $upstream:ident) => {
         /// 移动端在用户更改选择时提供一次系统触感。
         pub fn $builder() -> nsh_ui::$element {
             $configured(true)
@@ -152,7 +155,7 @@ macro_rules! selection_control {
 
         /// 选择是否在移动端更改选择时提供触感。
         pub fn $configured(enabled: bool) -> nsh_ui::$element {
-            let control = nsh_ui::$builder();
+            let control = nsh_ui::$upstream();
             if enabled && cfg!(any(target_os = "ios", target_os = "android")) {
                 control.on_change(|_: &$value| haptic(Haptic::Selection))
             } else {
@@ -176,7 +179,13 @@ selection_control!(
     ToggleGroupElement,
     Vec<SharedString>
 );
-selection_control!(tabs, tabs_with_haptics, TabsElement, SharedString);
+selection_control!(
+    nsh_tabs,
+    nsh_tabs_with_haptics,
+    TabsElement,
+    SharedString,
+    tabs
+);
 selection_control!(switch, switch_with_haptics, SwitchElement, bool);
 
 /// 普通按钮默认无触感。调用此入口可在确认点击时提供一次系统触感。

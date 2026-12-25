@@ -1,6 +1,4 @@
-use crate::gallery::{
-    desktop_nav_header, header_style, note, row, section_desc, transparent_header,
-};
+use crate::gallery::{Header, desktop_nav_header, note, row, section_desc};
 use crate::theme::theme;
 use crate::ui;
 use nsh_core::prelude::*;
@@ -200,12 +198,10 @@ fn stack_demo() -> impl IntoElement {
                         nsh_base::nav_stack()
                             .flex_1()
                             .child(
-                                nsh_base::nav_page()
+                                Header::Inline
+                                    .page()
                                     .key("demo-sheet-root")
                                     .title(title)
-                                    .header_transparent(transparent_header())
-                                    .header_background_on_scroll(transparent_header())
-                                    .header_style_with(header_style)
                                     .header(desktop_nav_header(
                                         title,
                                         None::<fn()>,
@@ -221,13 +217,11 @@ fn stack_demo() -> impl IntoElement {
                                     ),
                             )
                             .child(when(detail, move || {
-                                nsh_base::nav_page()
+                                Header::Inline
+                                    .page()
                                     .key("demo-sheet-detail")
                                     .title("二级详情")
                                     .child(ui::sheet_page_back().on_back(back))
-                                    .header_transparent(transparent_header())
-                                    .header_background_on_scroll(transparent_header())
-                                    .header_style_with(header_style)
                                     .on_dismiss(back)
                                     .header(desktop_nav_header("二级详情", Some(back), None))
                                     .child(

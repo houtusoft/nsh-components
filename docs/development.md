@@ -10,7 +10,7 @@
 
 [上游修复 #6855](https://github.com/longbridge/nsh/issues/6855) 已包含在 crates.io 的 `nsh-platform-ios 0.11.0` 中。升级到 0.11 的应用可以移除原有的 iOS 18 导航栏补丁。
 
-组件库直接使用 [nsh-ui 0.2.0 的官方提交](https://github.com/native-shell/nsh-ui/commit/a76fd460eb052afaca003ace4aa7ac48a66b3372)，与应用共享同一套 NSH 0.11 类型。首次构建需要访问 GitHub。发布到 crates.io 前需确认兼容版本已发布并切换到注册表依赖。Tabs 使用上游交互实现。Gallery 和本库默认主题已设置 `dialog-from-press` 为 0。直接使用上游主题的宿主可调用 `tokens.set_number("dialog-from-press", 0.)`。
+组件库直接使用 [nsh-ui 0.2.0 的官方提交](https://github.com/native-shell/nsh-ui/commit/a76fd460eb052afaca003ace4aa7ac48a66b3372)，与应用共享同一套 NSH 0.11 类型。首次构建需要访问 GitHub。发布到 crates.io 前需确认兼容版本已发布并切换到注册表依赖。`ui::tabs()` 在 nsh-base 上独立实现水平选项卡，`ui::nsh_tabs()` 保留上游实现。Gallery 和本库默认主题已设置 `dialog-from-press` 为 0。直接使用上游主题的宿主可调用 `tokens.set_number("dialog-from-press", 0.)`。
 
 升级 NSH CLI 后，使用支持 `upgrade` 的 nsh-build 核对两个自有工程并同步版本记录。该操作不会更新 Cargo 依赖。
 
@@ -20,7 +20,9 @@ nsh-build --project-root examples/gallery upgrade
 nsh-build --project-root examples/gallery doctor
 ```
 
-Android 的原生滚动容器会把顶部 `content_inset` 转成平台内边距，NSH 浮层锚点计算不会包含这段位移。Gallery 详情页把顶部避让设在滚动内容的 `padding` 上。iOS 继续使用 `content_inset`，以保留系统导航栏的滚动行为。
+Android 的原生滚动容器会把顶部 `content_inset` 转成平台内边距，NSH 浮层锚点计算不会包含这段位移。Gallery 详情页把顶部避让设在滚动内容的 `padding` 上。iOS 继续使用 `content_inset`，NSH 回报的顶部安全区已经扣除导航栏占用的布局高度。
+
+Gallery 在 iOS 15 上保留调试首页和「组件示例」目录的大标题滚动效果。大标题折叠后仍由 UIKit 管理。使用小标题的详情页和 Sheet 内页面关闭 `header_transparent` 与 `header_background_on_scroll`，设置标题前景色，保留 UIKit 默认背景材质。NSH 0.11 在仅设置 tint 时会让系统自行决定滚动边缘的外观，指定标题色后会为常规和滚动边缘显式设置相同材质。iOS 16 起保留原有滚动行为。升级 NSH 时在 iOS 15 上检查首页、Select、主题切换和 Stack Sheet 的顶部留白、上下滚动和侧滑返回。
 
 ## Gallery 示例应用
 

@@ -1,8 +1,8 @@
-//! 组件目录单一数据源：完整覆盖 `nsh-ui` 全部 56 组件 + 本库 8 项专属组件（共 64 项）。
+//! 组件目录单一数据源：完整覆盖 `nsh-ui` 全部 56 组件 + 本库 9 项专属组件（共 65 项）。
 //!
 //! 列表分为两组，每组内部严格按组件名称字母升序排列：
-//! 1. **原生扩展与自定义组件（13 项）**：当前仓库新增或提供移动端原生/定制扩展能力的组件。
-//! 2. **NSH 官方组件（51 项）**：完全无改动、直接透传 `nsh-ui` 的官方组件。
+//! 1. **原生扩展与自定义组件（14 项）**：当前仓库新增或提供移动端原生/定制扩展能力的组件。
+//! 2. **NSH 官方组件（51 项）**：使用 `nsh-ui` 的官方组件。
 
 use super::*;
 
@@ -33,6 +33,7 @@ pub(super) const GROUPS: &[Group] = &[
             ("select", "Select", "chevron.up.chevron.down"),
             ("slider", "Slider", "slider.horizontal.3"),
             ("switch", "Switch", "switch.2"),
+            ("tabs", "Tabs", "square.split.2x1"),
             ("toaster", "Toaster", "bell.badge"),
         ],
     },
@@ -81,6 +82,7 @@ pub(super) const GROUPS: &[Group] = &[
             ("item", "Item", "rectangle.grid.1x2"),
             ("kbd", "Kbd", "keyboard"),
             ("label", "Label", "tag"),
+            ("nsh-tabs", "NshTabs", "square.split.2x1"),
             ("number-input", "NumberInput", "plusminus"),
             ("pagination", "Pagination", "ellipsis.rectangle"),
             ("popover", "Popover", "bubble.middle.bottom"),
@@ -100,7 +102,6 @@ pub(super) const GROUPS: &[Group] = &[
             ("spinner", "Spinner", "progress.indicator"),
             ("stepper", "Stepper", "123.rectangle"),
             ("table", "Table", "list.number"),
-            ("tabs", "Tabs", "square.split.2x1"),
             ("textarea", "Textarea", "text.alignleft"),
             ("time-field", "TimeField", "clock"),
             ("toggle", "Toggle", "bold"),
@@ -113,7 +114,7 @@ pub(super) const GROUPS: &[Group] = &[
 
 /// 扁平化目录清单（供测试与外部宿主枚举稳定 key，与 `GROUPS` 顺序保持一致）。
 pub const CATALOG: &[(&str, &str)] = &[
-    // 原生扩展与自定义组件 (13)
+    // 原生扩展与自定义组件 (14)
     ("button", "Button"),
     ("color-picker", "ColorPicker"),
     ("dropdown", "Dropdown"),
@@ -126,6 +127,7 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("select", "Select"),
     ("slider", "Slider"),
     ("switch", "Switch"),
+    ("tabs", "Tabs"),
     ("toaster", "Toaster"),
     // NSH 官方组件 (51)
     ("accordion", "Accordion"),
@@ -157,6 +159,7 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("item", "Item"),
     ("kbd", "Kbd"),
     ("label", "Label"),
+    ("nsh-tabs", "NshTabs"),
     ("number-input", "NumberInput"),
     ("pagination", "Pagination"),
     ("popover", "Popover"),
@@ -172,7 +175,6 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("spinner", "Spinner"),
     ("stepper", "Stepper"),
     ("table", "Table"),
-    ("tabs", "Tabs"),
     ("textarea", "Textarea"),
     ("time-field", "TimeField"),
     ("toggle", "Toggle"),
@@ -187,7 +189,7 @@ pub(super) fn find_title(key: &str) -> Option<&'static str> {
 
 pub(super) fn render(key: &str) -> AnyElement {
     match key {
-        // 原生扩展与自定义组件 (13)
+        // 原生扩展与自定义组件 (14)
         "button" => pages::button::render().into_element(),
         "color-picker" => pages::color_picker::render().into_element(),
         "dropdown" => pages::dropdown::render().into_element(),
@@ -200,6 +202,7 @@ pub(super) fn render(key: &str) -> AnyElement {
         "select" => pages::select::render().into_element(),
         "slider" => pages::slider::render().into_element(),
         "switch" => pages::switch::render().into_element(),
+        "tabs" => pages::tabs::render().into_element(),
         "toaster" => pages::toaster::render().into_element(),
         // NSH 官方组件 (51)
         "accordion" => pages::accordion::render().into_element(),
@@ -231,6 +234,7 @@ pub(super) fn render(key: &str) -> AnyElement {
         "item" => pages::item::render().into_element(),
         "kbd" => pages::kbd::render().into_element(),
         "label" => pages::label::render().into_element(),
+        "nsh-tabs" => pages::nsh_tabs::render().into_element(),
         "number-input" => pages::number_input::render().into_element(),
         "pagination" => pages::pagination::render().into_element(),
         "popover" => pages::popover::render().into_element(),
@@ -246,7 +250,6 @@ pub(super) fn render(key: &str) -> AnyElement {
         "spinner" => pages::spinner::render().into_element(),
         "stepper" => pages::stepper::render().into_element(),
         "table" => pages::table::render().into_element(),
-        "tabs" => pages::tabs::render().into_element(),
         "textarea" => pages::textarea::render().into_element(),
         "time-field" => pages::time_field::render().into_element(),
         "toggle" => pages::toggle::render().into_element(),
@@ -272,8 +275,11 @@ mod tests {
         assert_eq!(GROUPS.len(), 2);
         assert_eq!(GROUPS[0].id, "extended");
         assert_eq!(GROUPS[1].id, "official");
-        assert_eq!(GROUPS[0].items.len(), 13);
+        assert_eq!(GROUPS[0].items.len(), 14);
         assert_eq!(GROUPS[1].items.len(), 51);
+
+        assert!(GROUPS[0].items.iter().any(|item| item.0 == "tabs"));
+        assert!(GROUPS[1].items.iter().any(|item| item.0 == "nsh-tabs"));
 
         let mut flattened = Vec::new();
         for group in GROUPS {

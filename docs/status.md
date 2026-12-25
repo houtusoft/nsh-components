@@ -1,5 +1,17 @@
 # 进度与验收
 
+## 2026-12-26 Tabs 默认入口与 iOS 15 导航栏
+
+- 自研水平选项卡使用 `ui::tabs()` 与 `ui::tabs_*`，官方版本使用 `ui::nsh_tabs()` 与 `ui::nsh_tabs_*`。两套类型分别以 Tabs、NshTabs 开头。Gallery 新增独立的官方示例 `nsh-tabs`，自研 `tabs` 归入「原生扩展与自定义组件」，共 65 页。
+- Gallery 在 iOS 15 仅为小标题页面（含 Sheet 内导航）常驻 UIKit 默认材质。调试首页和「组件示例」目录的大标题保留顶部透明、滚动时显示材质的行为。iOS 16 及以上与 Android 的导航栏策略保持不变。
+- 默认 32 项和 Gallery 101 项测试通过，包含 iOS 15 大标题和小标题的滚动策略回归测试。示例检查、格式、full、示例包、工作区及双端严格 Clippy、打包清单、iOS 模拟器和 Android arm64 Debug 构建通过。iPhone 17 Pro 模拟器（iOS 26.4.1）验证两个入口、水平和纵向切换、返回目录。构建产物最低版本为 iOS 15.0，未在 iOS 15 运行，未复验 Android 真机。
+
+## 2026-12-26 Basic Tabs 与官方 Tabs 对照
+
+- [Basic Tabs](../src/ui/tabs.rs) 使用 nsh-base 的选中项跟踪、键盘导航和无障碍语义，复用 nsh-ui 的主题令牌。指示器独立滑动，文字直接切换颜色。支持水平胶囊、下划线、受控和非受控模式、禁用项及移动端可关闭的选择触感。
+- Tabs 示例同页保留官方版本，NativeList 和 GlassEffect 示例使用 Basic Tabs。iPhone 17 Pro 模拟器（iOS 26.4.1）逐帧对照，官方标签取消选中后短暂变浅再恢复，Basic Tabs 未出现该变化。验证胶囊往返、下划线切换、禁用项和页面内明暗切换。
+- 默认 32 项、Gallery 100 项测试通过。示例配置、格式、full、示例包、工作区及移动端严格 Clippy、打包清单、Android arm64 和 iOS 模拟器 Debug 构建通过。Android 无界面测试通过，未验证 Android 实际渲染、实体机触感或 iOS 15 运行时。
+
 ## 2026-12-25 切换到官方 nsh-ui 和同步原生工程版本
 
 - 移除本地兼容副本与交互补丁，锁定 [nsh-ui 0.2.0 官方提交](https://github.com/native-shell/nsh-ui/commit/a76fd460eb052afaca003ace4aa7ac48a66b3372)。上游组件统一通过 `nsh_components::nsh_ui` 导出，移除旧兼容别名。工作区、应用描述和两端 Debug 入口均使用同一套 NSH 0.11.0。

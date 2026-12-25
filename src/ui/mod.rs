@@ -126,10 +126,7 @@ pub use nsh_ui::{
     TableCaptionElement, TableCaptionProps, TableCell, TableCellElement, TableCellProps,
     TableElement, TableFooter, TableFooterElement, TableHead, TableHeadElement, TableHeader,
     TableHeaderElement, TableHeaderProps, TableProps, TableRow, TableRowElement, TableRowProps,
-    Tabs, TabsClose, TabsCloseElement, TabsCloseProps, TabsContent, TabsContentElement,
-    TabsContentProps, TabsElement, TabsEvent, TabsList, TabsListElement, TabsListOverflow,
-    TabsListProps, TabsProps, TabsTrigger, TabsTriggerElement, TabsTriggerEvent, TabsTriggerProps,
-    TabsVariant, Textarea, TextareaApi, TextareaElement, TextareaEvent, TextareaProps, TimeField,
+    Textarea, TextareaApi, TextareaElement, TextareaEvent, TextareaProps, TimeField,
     TimeFieldElement, TimeFieldEvent, TimeFieldProps, TimeOfDay, TimePrecision, ToastAnswer,
     ToastAnswerFuture, ToastAutoClose, ToastBuilder, ToastButton, ToastCloseButton, ToastDismiss,
     ToastEntrance, ToastIcon, ToastKind, ToastOffset, ToastOptions, ToastPlacement, ToastResult,
@@ -164,10 +161,26 @@ pub use nsh_ui::{
     selection_bar_separator, separator, set_translator, sheet, sheet_close, sheet_content,
     sheet_description, sheet_footer, sheet_header, sheet_title, shimmer, skeleton, spinner,
     stepper, stepper_item, table, table_body, table_caption, table_cell, table_footer, table_head,
-    table_header, table_row, tabs_close, tabs_content, tabs_list, tabs_trigger, textarea,
-    time_field, toast, toaster, toaster_outlet, toggle_group_item, tooltip, tree,
+    table_header, table_row, textarea, time_field, toast, toaster, toaster_outlet,
+    toggle_group_item, tooltip, tree,
 };
 
+// 官方选项卡和本库选项卡各有自己的选择上下文，子组件也按同一前缀区分。
+pub use nsh_ui::{
+    Tabs as NshTabs, TabsClose as NshTabsClose, TabsCloseElement as NshTabsCloseElement,
+    TabsCloseProps as NshTabsCloseProps, TabsContent as NshTabsContent,
+    TabsContentElement as NshTabsContentElement, TabsContentProps as NshTabsContentProps,
+    TabsElement as NshTabsElement, TabsEvent as NshTabsEvent, TabsList as NshTabsList,
+    TabsListElement as NshTabsListElement, TabsListOverflow as NshTabsListOverflow,
+    TabsListProps as NshTabsListProps, TabsProps as NshTabsProps, TabsTrigger as NshTabsTrigger,
+    TabsTriggerElement as NshTabsTriggerElement, TabsTriggerEvent as NshTabsTriggerEvent,
+    TabsTriggerProps as NshTabsTriggerProps, TabsVariant as NshTabsVariant,
+    tabs_close as nsh_tabs_close, tabs_content as nsh_tabs_content, tabs_list as nsh_tabs_list,
+    tabs_trigger as nsh_tabs_trigger,
+};
+
+pub mod tabs;
+pub use tabs::*;
 pub mod dropdown;
 pub use dropdown::*;
 pub mod color_picker;

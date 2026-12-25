@@ -3,17 +3,19 @@
 面向 [NSH](https://github.com/longbridge/nsh) 的跨平台 Rust 组件库，定位为 [nsh-ui](https://github.com/native-shell/nsh-ui) 的薄封装与移动端原生扩展层：
 
 - **样式与动效底座**：完整接入 `nsh-ui` 的全部 56 个标准组件（`Button`、`Dialog`、`Sheet`、`Select`、`DataTable`、`Command`、`Tree`、`Toaster`、`ResizablePanelGroup`、`Stepper` 等），沿用其语义令牌、交互动效与设计规范，不重复造轮子。
-- **核心原生与扩展能力**：在 `nsh-ui` 之外提供 7 项专属组件/预设，以及移动端原生控件扩展：
+- **核心原生与扩展能力**：在 `nsh-ui` 之外提供 9 项专属组件/预设，以及移动端原生控件扩展：
   - [`Dropdown`](docs/menus.md) 支持分组、子菜单、勾选和自定义触发器。移动端默认使用原生菜单，桌面和 Web 使用 Basic。
   - `NativeList`：iOS `UICollectionView List` 分组列表（支持分组标题菜单、导航高亮联动、编辑多选、上下文菜单、Switch/Picker/Dropdown/Wheel/Input 与 **ColorPicker 颜色行**），Android、桌面及显式选择 Basic 的 iOS 使用 NSH Item 分组列表。
+  - `NativeSheet` 在 iOS 使用系统 PageSheet 或 FormSheet，其他平台使用 `nsh_base::Sheet`。
   - `NativeDialog`：直接暴露 NSH 底层 `nsh_base::alert_dialog()`（iOS `UIAlertController` / Android `AlertDialog` 与 ActionSheet）。
   - `GlassEffect`：封装 iOS 26 液态玻璃（`UIGlassEffect`）能力检测与低版本卡片降级。
   - `ColorPicker`：基于 `nsh_base::color_picker` 与 `nsh-ui` 主题令牌构建，支持与 `NativeList` 颜色行无缝联动。
   - `Link`：基于 `nsh_base::link()` 的轻量主题超链接。
   - `SearchField`：基于 `nsh-ui::InputGroup` 的搜索框预设函数。
-  - 移动端原生扩展：`system_button`（含 iOS 26 Glass / ProminentGlass）、`system_switch`、`system_slider`、`native_select`（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，桌面自动回退 `nsh-ui::Select`）、`NativeSheet` / `native_sheet()`（iOS 原生 `PageSheet`/`FormSheet`，非 iOS 使用 `nsh_base::Sheet`），以及预留用于后续对标 Burnt 的原生 Toast 接口（`native_toast_banner`）。
+  - [Tabs](#tabs-与官方-nshtabs) 提供胶囊和下划线两种水平选项卡。
+  - 移动端原生扩展：`system_button`（含 iOS 26 Glass / ProminentGlass）、`system_switch`、`system_slider`、`native_select`（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，桌面自动回退 `nsh-ui::Select`），以及预留用于后续对标 Burnt 的原生 Toast 接口（`native_toast_banner`）。
 
-启用 `gallery` 后，通过 `gallery::home()` 挂载基于 NSH 原生 `nav_stack` + `NativeList` 构建的 64 项组件目录（含调试首页、组件总览、主题切换与关于页），或用 `gallery::page("native-list")` 单独嵌入单页。主题支持 9 个预设和自定义 RGB 主色，使用 `theme::from_seed(0x2563eb).over(&base)` 保留宿主其他令牌。各平台验证情况见[进度与验收](docs/status.md)。TSX 接口留待 Rust API 稳定后统一设计。
+启用 `gallery` 后，通过 `gallery::home()` 挂载基于 NSH 原生 `nav_stack` + `NativeList` 构建的 65 项组件目录（含调试首页、组件总览、主题切换与关于页），或用 `gallery::page("native-list")` 单独嵌入单页。主题支持 9 个预设和自定义 RGB 主色，使用 `theme::from_seed(0x2563eb).over(&base)` 保留宿主其他令牌。各平台验证情况见[进度与验收](docs/status.md)。TSX 接口留待 Rust API 稳定后统一设计。
 
 ## iOS 按钮与滚动触摸
 
@@ -95,7 +97,28 @@ pub fn App() -> impl IntoElement {
 
 移动端 `ui::checkbox()`、`ui::radio_group()`、`ui::toggle()`、`ui::toggle_group()` 和 `ui::tabs()` 默认在用户改变选择时反馈一次。对应的 `checkbox_with_haptics(false)`、`radio_group_with_haptics(false)`、`toggle_with_haptics(false)`、`toggle_group_with_haptics(false)` 和 `tabs_with_haptics(false)` 可关闭触感。普通按钮默认无震动，使用 `ui::button_with_haptics(true).child("确认")` 开启。以上入口保留原 Builder 和业务回调。
 
-Gallery 和 `theme::default_tokens()` 通过 `dialog-from-press = 0` 让 Dialog 和 AlertDialog 从面板中心缩放。在调用方已有的主题令牌中设置 `tokens.set_number("dialog-from-press", 1.0)`，或给局部作用域传入 `theme::ScopeTokens::new().set("dialog-from-press", 1.0)`，可恢复从按下位置展开的效果。当前兼容副本的改动见[开发指南](docs/development.md)。
+Gallery 和 `theme::default_tokens()` 通过 `dialog-from-press = 0` 让 Dialog 和 AlertDialog 从面板中心缩放。在调用方已有的主题令牌中设置 `tokens.set_number("dialog-from-press", 1.0)`，或给局部作用域传入 `theme::ScopeTokens::new().set("dialog-from-press", 1.0)`，可恢复从按下位置展开的效果。
+
+### Tabs 与官方 NshTabs
+
+`ui::tabs()` 用于水平分段切换。标签文字直接切换颜色，选中指示器跟随目标滑动。默认是胶囊样式，在列表上设置 `.variant(ui::TabsVariant::Line)` 可改为下划线。移动端默认开启选择触感，在根组件上设置 `.haptics(false)` 可关闭。
+
+```rust
+ui::tabs()
+    .default_value("overview")
+    .child(
+        ui::tabs_list()
+            .accessibility_label("项目")
+            .child(ui::tabs_trigger().value("overview").child("概览"))
+            .child(ui::tabs_trigger().value("activity").child("动态")),
+    )
+    .child(ui::tabs_content().value("overview").child("项目概览"))
+    .child(ui::tabs_content().value("activity").child("最近动态"))
+```
+
+受控模式使用 `.value(...)` 和 `.on_change(...)`，显示内容以外部传入值为准。Gallery 的「原生扩展与自定义组件」中可查看 [Tabs 示例](src/gallery/pages/tabs.rs)。
+
+需要纵向布局、溢出菜单或可关闭标签时，使用「NSH 官方组件」中的 [NshTabs](src/gallery/pages/nsh_tabs.rs)。原来依赖官方实现的调用请将根组件和子组件一起改为 `ui::nsh_tabs()`、`ui::nsh_tabs_list()`、`ui::nsh_tabs_trigger()`、`ui::nsh_tabs_content()` 和 `ui::nsh_tabs_close()`，类型使用 `ui::NshTabsVariant` 等。用 `ui::nsh_tabs_with_haptics(false)` 可关闭官方版触感。两套组件可在同一页面独立使用。`nsh_components::nsh_ui` 下的上游名称保持原样。
 
 ### NativeSheet 档位
 
@@ -167,7 +190,7 @@ let model = ListModel {
 | Cargo feature | 作用 |
 | --- | --- |
 | 默认 | 导出全部 `nsh-ui` 组件与移动端原生扩展，关闭示例模块 |
-| `gallery` | 编译可嵌入的 64 项组件示例目录与页面 |
+| `gallery` | 编译可嵌入的 65 项组件示例目录与页面 |
 | `full` | 开启下列 7 项上游能力，独立于 `gallery` |
 | `editor`、`rich-editor`、`term`、`plot`、`highlight`、`emoji-picker`、`math` | 按需转发至 `nsh-base` |
 

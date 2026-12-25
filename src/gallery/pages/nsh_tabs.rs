@@ -1,0 +1,66 @@
+use crate::{
+    gallery::{note, section},
+    ui,
+};
+use nsh_core::{geometry::Axis, prelude::*};
+
+pub fn render() -> impl IntoElement {
+    view()
+        .gap_4()
+        .child(
+            section("时间范围").child(
+                ui::card_content().child(
+                    ui::nsh_tabs()
+                        .default_value("day")
+                        .child(
+                            ui::nsh_tabs_list()
+                                .accessibility_label("时间范围")
+                                .child(ui::nsh_tabs_trigger().value("day").child("今天"))
+                                .child(ui::nsh_tabs_trigger().value("week").child("本周"))
+                                .child(ui::nsh_tabs_trigger().value("month").child("本月")),
+                        )
+                        .child(
+                            ui::nsh_tabs_content()
+                                .value("day")
+                                .child(note("今天的活动。")),
+                        )
+                        .child(
+                            ui::nsh_tabs_content()
+                                .value("week")
+                                .child(note("本周的活动。")),
+                        )
+                        .child(
+                            ui::nsh_tabs_content()
+                                .value("month")
+                                .child(note("本月的活动。")),
+                        ),
+                ),
+            ),
+        )
+        .child(
+            section("纵向标签").child(
+                ui::card_content().child(
+                    ui::nsh_tabs()
+                        .orientation(Axis::Vertical)
+                        .default_value("profile")
+                        .child(
+                            ui::nsh_tabs_list()
+                                .variant(ui::NshTabsVariant::Line)
+                                .accessibility_label("账户管理")
+                                .child(ui::nsh_tabs_trigger().value("profile").child("资料"))
+                                .child(ui::nsh_tabs_trigger().value("security").child("安全")),
+                        )
+                        .child(
+                            ui::nsh_tabs_content()
+                                .value("profile")
+                                .child(note("编辑头像与昵称。")),
+                        )
+                        .child(
+                            ui::nsh_tabs_content()
+                                .value("security")
+                                .child(note("管理登录设备。")),
+                        ),
+                ),
+            ),
+        )
+}

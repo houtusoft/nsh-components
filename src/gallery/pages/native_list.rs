@@ -524,11 +524,10 @@ pub(in crate::gallery) fn screens(root: nsh_core::element::NavPage) -> Vec<AnyEl
                 "added" => "新增行",
                 _ => "工作区详情",
             };
-            nsh_base::nav_page()
+            crate::gallery::Header::Fixed
+                .page()
                 .key(format!("native-list-{id}"))
                 .title(title)
-                .header_transparent(false)
-                .header_style_with(crate::gallery::header_style)
                 .on_dismiss(close)
                 .child(ui::sheet_page_back().on_back(close))
                 .header(desktop_nav_header(title, Some(close), None))

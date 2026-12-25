@@ -1,4 +1,4 @@
-//! 可嵌入的完整组件示例画廊（64 个组件，对标 `rn-ui-kit` 调试首页结构）。
+//! 可嵌入的完整组件示例画廊（65 个组件，对标 `rn-ui-kit` 调试首页结构）。
 //!
 //! 启用 `gallery` feature 后，通过 `gallery::home()` 挂载带原生 `nav_stack`、`NativeList`
 //! 调试首页、独立「组件示例 / 组件总览 / 关于 / 主题切换」与原生 `NativeSheet` 嵌套模式的完整画廊，
@@ -14,15 +14,47 @@ use crate::{
     theme::{self, theme},
     ui::{self, ListAction, ListModel, ListRow, ListSection},
 };
-use nsh_core::{element::color, prelude::*};
+use nsh_core::{element::color, platform::Os, prelude::*};
 
-fn header_style(s: nsh_core::element::StyleRefinement) -> nsh_core::element::StyleRefinement {
-    let s = s.tint_color(|| theme().primary);
-    if cfg!(target_os = "android") {
-        s.bg(|| theme().background)
-            .text_color(|| theme().foreground)
-    } else {
-        s
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Header {
+    Large,
+    Inline,
+    Fixed,
+}
+
+impl Header {
+    // 按页面声明的大标题判断，滚动折叠后仍交给 UIKit 管理。
+    fn follows_scroll(self, os: Os, ios15: bool) -> bool {
+        match os {
+            Os::Ios if ios15 => self == Self::Large,
+            Os::Ios | Os::Android => self != Self::Fixed,
+            _ => false,
+        }
+    }
+
+    fn page(self) -> nsh_core::element::NavPage {
+        #[cfg(target_os = "ios")]
+        let ios15 = !objc2::available!(ios = 16.0);
+        #[cfg(not(target_os = "ios"))]
+        let ios15 = false;
+        let transparent = self.follows_scroll(nsh_core::element::os(), ios15);
+        nsh_base::nav_page()
+            .header_large_title(self == Self::Large)
+            .header_transparent(transparent)
+            .header_background_on_scroll(transparent)
+            .header_style_with(move |s| {
+                let s = s.tint_color(|| theme().primary);
+                if ios15 && !transparent {
+                    // 指定标题色让 NSH 为常规和滚动边缘显式生成相同的系统材质。
+                    s.text_color(|| theme().foreground)
+                } else if cfg!(target_os = "android") {
+                    s.bg(|| theme().background)
+                        .text_color(|| theme().foreground)
+                } else {
+                    s
+                }
+            })
     }
 }
 
@@ -65,10 +97,8 @@ struct DetailScrollFrameProps {
     children: Prop<Children>,
 }
 
-/// 通过 `scroll().content_inset(cx.insets())` 将安全区与导航栏高度作为 `UIScrollView.contentInset`
-/// 交给 UIKit（而不是内层 `view().pt(...)`）：
-/// 静止时 `contentOffset.y == -adjustedContentInset.top`，UIKit 判定处于顶部滚动边缘，
-/// 导航栏保持 100% 透明且内容零重叠；向上滚动后内容滑入导航栏下方，系统自动切换为半透明/液态玻璃背景。
+/// iOS 通过 contentInset 避让安全区。NSH 已从 cx.insets() 扣除常驻导航栏占用的高度。
+/// 大标题页和 iOS 16 起的普通滚动页由 UIKit 根据滚动位置切换透明与系统材质。
 #[component]
 fn DetailScrollFrame(props: DetailScrollFrameProps, cx: Scope<NoEvent>) -> impl IntoElement {
     use ui::ScrollTouchExt;
@@ -284,14 +314,6 @@ pub(super) fn desktop_nav_header(
     bar
 }
 
-// 滚动视口从屏幕顶部开始，内容通过各自的 inset 避让标题栏。
-fn transparent_header() -> bool {
-    matches!(
-        nsh_core::element::os(),
-        nsh_core::platform::Os::Ios | nsh_core::platform::Os::Android
-    )
-}
-
 fn navigation_list(
     model: Signal<ListModel>,
     on: impl Fn(&str, ListAction) + Copy + 'static,
@@ -314,13 +336,15 @@ fn example_pages(
         move || {
             let key = active.get_untracked().unwrap_or_default();
             let title = catalog::find_title(&key).unwrap_or("组件详情");
-            let transparent = transparent_header() && !is_fill_page(&key);
-            let screen = nsh_base::nav_page()
+            let header = if is_fill_page(&key) {
+                Header::Fixed
+            } else {
+                Header::Inline
+            };
+            let screen = header
+                .page()
                 .key(key.clone())
                 .title(title)
-                .header_transparent(transparent)
-                .header_background_on_scroll(transparent)
-                .header_style_with(crate::gallery::header_style)
                 .on_dismiss(close)
                 .child(ui::sheet_page_back().on_back(close))
                 .header(desktop_nav_header(title, Some(close), None));
@@ -353,12 +377,10 @@ fn component_examples_stack(
         opened_example.set(None);
     };
 
-    let list_page = nsh_base::nav_page()
+    let list_page = Header::Inline
+        .page()
         .key("sheet-component-examples")
         .title("组件示例")
-        .header_transparent(transparent_header())
-        .header_background_on_scroll(transparent_header())
-        .header_style_with(crate::gallery::header_style)
         .header(desktop_nav_header(
             "组件示例",
             None::<fn()>,
@@ -455,13 +477,15 @@ fn debug_panel_stack(
         }
     };
 
-    let root_page = nsh_base::nav_page()
+    let home_header = if in_sheet {
+        Header::Inline
+    } else {
+        Header::Large
+    };
+    let root_page = home_header
+        .page()
         .key(if in_sheet { "sheet-home" } else { "home" })
         .title(home_title.clone())
-        .header_large_title(!in_sheet)
-        .header_transparent(transparent_header())
-        .header_background_on_scroll(transparent_header())
-        .header_style_with(crate::gallery::header_style)
         .header(desktop_nav_header(
             home_title,
             None::<fn()>,
@@ -533,14 +557,15 @@ fn debug_panel_stack(
                     move || {
                         let key = active_section.get_untracked().unwrap_or_default();
                         let title = section_title(&key);
-                        let is_large = key == "component-examples" && !in_sheet;
-                        nsh_base::nav_page()
+                        let header = if key == "component-examples" {
+                            home_header
+                        } else {
+                            Header::Inline
+                        };
+                        header
+                            .page()
                             .key(key.clone())
                             .title(title)
-                            .header_large_title(is_large)
-                            .header_transparent(transparent_header())
-                            .header_background_on_scroll(transparent_header())
-                            .header_style_with(crate::gallery::header_style)
                             .on_dismiss(close_section)
                             .child(ui::sheet_page_back().on_back(close_section))
                             .header(desktop_nav_header(title, Some(close_section), None))
@@ -588,12 +613,10 @@ fn debug_panel_stack(
                         nsh_base::nav_stack()
                             .flex_1()
                             .child(
-                                nsh_base::nav_page()
+                                Header::Inline
+                                    .page()
                                     .key(format!("sheet-{key}"))
                                     .title(title)
-                                    .header_transparent(transparent_header())
-                                    .header_background_on_scroll(transparent_header())
-                                    .header_style_with(crate::gallery::header_style)
                                     .header(desktop_nav_header(
                                         title,
                                         None::<fn()>,
@@ -684,4 +707,23 @@ pub fn home() -> impl IntoElement {
 /// 独立示例宿主入口：在 `home()` 基础上启用本地主题偏好持久化（通过 `nsh_core::storage::Storage` 保存并在重启后恢复）。
 pub fn home_with_persisted_theme() -> impl IntoElement {
     home_inner(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Header, Os};
+
+    #[test]
+    fn ios15_keeps_scroll_edge_for_large_titles_only() {
+        for (os, ios15, large, inline) in [
+            (Os::Ios, true, true, false),
+            (Os::Ios, false, true, true),
+            (Os::Android, false, true, true),
+            (Os::MacOs, false, false, false),
+        ] {
+            assert_eq!(Header::Large.follows_scroll(os, ios15), large);
+            assert_eq!(Header::Inline.follows_scroll(os, ios15), inline);
+            assert!(!Header::Fixed.follows_scroll(os, ios15));
+        }
+    }
 }
