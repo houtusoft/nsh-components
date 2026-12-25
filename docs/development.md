@@ -12,7 +12,9 @@
 
 `nsh-longbridge` 暂用[仓库内的兼容副本](../vendor/nsh-longbridge/README.md)，确保应用和组件共享同一套 `nsh-core` 类型。通过路径或 Git 引用时需保留整个仓库。单独打包主库不会包含路径依赖，发布到 crates.io 前需换回支持 0.11 的已发布版本。
 
-本地 `vendor/nsh-longbridge` 在 Git 忽略列表中。当前工作区已应用 [Dialog 与 Tabs 交互补丁](../patches/nsh-longbridge-interactions.patch)。从原始 `e5a0b3e` 重新建立兼容副本时，在仓库根执行一次 `patch -d vendor/nsh-longbridge -p1 < patches/nsh-longbridge-interactions.patch`。更新上游时复核 `dialog-from-press` 默认值、标签文字颜色和选中指示器的连续移动。
+本地 `vendor/nsh-longbridge` 在 Git 忽略列表中。当前工作区已应用 [Dialog 与 Tabs 交互补丁](../patches/nsh-longbridge-interactions.patch)。如需在从原始 `e5a0b3e` 重建的兼容副本上复现旧补丁，可在仓库根执行一次 `patch -d vendor/nsh-longbridge -p1 < patches/nsh-longbridge-interactions.patch`。切回官方依赖时无需重放补丁。Tabs 的文字过渡和指示器由上游内部管理，切换后须重新检查闪烁。Gallery 和本库默认主题已设置 `dialog-from-press` 为 0。直接使用上游主题的宿主如需居中动效，可在自己的令牌上调用 `tokens.set_number("dialog-from-press", 0.)`。
+
+Android 的原生滚动容器会把顶部 `content_inset` 转成平台内边距，NSH 浮层锚点计算不会包含这段位移。Gallery 详情页把顶部避让设在滚动内容的 `padding` 上。iOS 继续使用 `content_inset`，以保留系统导航栏的滚动行为。
 
 ## Gallery 示例应用
 

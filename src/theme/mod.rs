@@ -48,10 +48,12 @@ pub const RADIUS_PRESETS: [(&str, f32); 6] = [
 ];
 
 /// 组件库默认局部令牌覆盖（将基础圆角 `radius` 设为 [`DEFAULT_RADIUS`]）。
-/// 宿主可通过 `theme::default_overrides().over(&host_tokens)` 仅合并默认圆角，保留自身颜色与其他令牌。
+/// 同时让 Dialog 与 AlertDialog 从中心展开。需要显式指定动效时在合并后覆盖。
 pub fn default_overrides() -> Tokens {
     let mut result = Tokens::default();
     result.set_number("radius", DEFAULT_RADIUS);
+    result.set_number("dialog-from-press", 0.);
+    result.mark_unitless("dialog-from-press");
     result
 }
 

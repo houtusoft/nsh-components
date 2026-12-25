@@ -132,6 +132,12 @@ selection_control!(
     SharedString
 );
 selection_control!(toggle, toggle_with_haptics, ToggleElement, bool);
+selection_control!(
+    toggle_group,
+    toggle_group_with_haptics,
+    ToggleGroupElement,
+    Vec<SharedString>
+);
 selection_control!(tabs, tabs_with_haptics, TabsElement, SharedString);
 selection_control!(switch, switch_with_haptics, SwitchElement, bool);
 
@@ -170,9 +176,21 @@ pub fn system_switch_with_style(
     style: AndroidSwitchStyle,
     change: impl Fn(bool) + Copy + 'static,
 ) -> impl IntoElement {
+    system_switch_with_haptics(label, checked, disabled, style, true, change)
+}
+
+/// 控制标签与 Android 原生开关的附加触感。直接拨动 UISwitch 的反馈由 iOS 管理。
+pub fn system_switch_with_haptics(
+    label: &'static str,
+    checked: impl Fn() -> bool + Copy + 'static,
+    disabled: bool,
+    style: AndroidSwitchStyle,
+    haptics: bool,
+    change: impl Fn(bool) + Copy + 'static,
+) -> impl IntoElement {
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {
-        let _ = style;
+        let _ = (style, haptics);
         nsh_longbridge::switch()
             .accessibility_label(label)
             .checked(checked)
@@ -182,21 +200,27 @@ pub fn system_switch_with_style(
     }
     #[cfg(any(target_os = "ios", target_os = "android"))]
     {
-        #[cfg(target_os = "android")]
-        let change = move |next| {
-            haptic(Haptic::Selection);
+        let with_feedback = move |next| {
+            if haptics {
+                haptic(Haptic::Selection);
+            }
             change(next);
         };
+        // 直接操作 UISwitch 时 UIKit 自带反馈，避免重复触发。
+        #[cfg(target_os = "ios")]
+        let on_switch = change;
+        #[cfg(target_os = "android")]
+        let on_switch = with_feedback;
         view()
             .flex_row()
             .items_center()
             .gap(px(if cfg!(target_os = "ios") { 12. } else { 8. }))
-            .child(switch_control(label, checked, disabled, style, change))
+            .child(switch_control(label, checked, disabled, style, on_switch))
             .child(
                 view()
                     .disabled(disabled)
                     .py_3()
-                    .on_press(move || change(!checked()))
+                    .on_press(move || with_feedback(!checked()))
                     .child(text(label)),
             )
     }

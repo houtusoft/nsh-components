@@ -255,7 +255,7 @@ pub fn Dropdown(props: DropdownProps, cx: Scope<DropdownEvent>) -> impl IntoElem
                 let rows = items.get();
                 // 外层菜单按可用空间收缩，内层限制调用方指定的高度。
                 scroll()
-                    .bounces(false)
+                    .bounces(nsh_core::element::os() == nsh_core::platform::Os::Ios)
                     .max_h(props.max_height.get())
                     .child(entries(
                         &rows,

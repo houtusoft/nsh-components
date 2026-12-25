@@ -165,7 +165,9 @@ mod gallery_tests {
                 )
             })
         }
-        let app = mount::<DialogOrigin>();
+        let root = nsh_testing::windowed_root::<DialogOrigin>().tokens(theme::default_tokens());
+        let mut app = Headless::start(EngineConfig::new(root)).unwrap();
+        app.first_render().unwrap();
         assert!(app.screen().shows("默认 0 局部 1"));
     }
 

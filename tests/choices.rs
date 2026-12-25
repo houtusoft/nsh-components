@@ -73,9 +73,15 @@ mod gallery_tests {
 
     #[test]
     fn toggle_group_changes() {
-        let mut app = start::<Formats>(Os::MacOs);
-        app.press("text:斜体").unwrap();
-        assert!(app.screen().shows("已选：bold、italic"));
+        for os in [Os::MacOs, Os::Ios, Os::Android] {
+            let mut app = start::<Formats>(os);
+            app.press("text:斜体").unwrap();
+            assert!(app.screen().shows("已选：bold、italic"));
+            app.press("text:斜体").unwrap();
+            assert!(app.screen().shows("已选：bold"));
+            app.press("text:居中").unwrap();
+            assert!(app.screen().shows("当前对齐：center"));
+        }
     }
 
     #[test]

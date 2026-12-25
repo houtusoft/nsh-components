@@ -39,6 +39,16 @@ pub fn render() -> impl IntoElement {
         ));
     }
 
+    let silent = signal(false);
+    systems = systems.child(ui::system_switch_with_haptics(
+        "静默标签（无附加触感）",
+        move || silent.get(),
+        false,
+        ui::AndroidSwitchStyle::default(),
+        false,
+        move |on| silent.set(on),
+    ));
+
     #[cfg(target_os = "android")]
     {
         let compact = signal(true);

@@ -164,75 +164,37 @@ fn nested() -> impl IntoElement {
 struct StackBodyProps {
     children: Prop<Children>,
 }
-#[derive(Debug, Clone, PartialEq, Event)]
-enum StackBodyEvent {
-    Height(Points),
-}
 
 #[component]
-fn StackBody(props: StackBodyProps, cx: Scope<StackBodyEvent>) -> impl IntoElement {
-    let measured = signal(px(0.));
-    effect(move || {
-        let h = measured.get();
-        if h > px(0.) {
-            let insets = cx.insets();
-            // 手机端计入透明导航栏，Android 还需预留抓手高度。
-            let chrome = match nsh_core::element::os() {
-                nsh_core::platform::Os::Ios => insets.top,
-                nsh_core::platform::Os::Android => insets.top + px(24.),
-                _ => px(80.),
-            };
-            cx.emit(StackBodyEvent::Height(h + chrome + insets.bottom));
-        }
-    });
-    scroll().flex_1().content_inset(move || cx.insets()).child(
-        view()
-            .p_4()
-            .gap_3()
-            .on_layout(move |b: &Bounds<Points>| measured.set(b.size.height))
-            .child(props.children),
-    )
+fn StackBody(props: StackBodyProps, cx: Scope<NoEvent>) -> impl IntoElement {
+    let android = nsh_core::element::os() == nsh_core::platform::Os::Android;
+    scroll()
+        .flex_1()
+        .when(android, |s| s.bg(|| theme().background))
+        .content_inset(move || cx.insets())
+        .child(view().p_4().gap_3().child(props.children))
 }
 
 fn stack_demo() -> impl IntoElement {
     let open = signal(false);
     let detail = signal(false);
-    let auto = signal(false);
-    let root_height = signal(px(260.));
-    let detail_height = signal(px(340.));
     let close = move || open.set(false);
     let back = move || detail.set(false);
-    let show = move |fit| {
-        detail.set(false);
-        auto.set(fit);
-        open.set(true);
-    };
     let title = "Stack Sheet";
     section_desc(
         title,
-        "在面板内进入详情页，比较固定高度和随内容变化的高度。",
+        "面板保持 85% 高度，进入详情后可逐级返回或关闭整个面板。",
     )
     .child(
         ui::card_content()
-            .gap_3()
-            .child(action("打开 Stack Sheet", move || show(false)))
-            .child(action("打开自动高度 Stack Sheet", move || show(true)))
+            .child(action("打开 Stack Sheet", move || {
+                detail.set(false);
+                open.set(true);
+            }))
             .child(
                 ui::native_sheet()
                     .open(open)
-                    .detents(move || {
-                        if !auto.get() {
-                            return vec![fraction(0.85)];
-                        }
-                        let h = if detail.get() {
-                            detail_height.get()
-                        } else {
-                            root_height.get()
-                        };
-                        vec![SheetDetent::Height(
-                            h.min(nsh_core::element::window().height * 0.85),
-                        )]
-                    })
+                    .detents(vec![fraction(0.85)])
                     .on_open_change(move |v: &bool| open.set(*v))
                     .child(
                         nsh_base::nav_stack()
@@ -260,7 +222,6 @@ fn stack_demo() -> impl IntoElement {
                                     .child(
                                         stack_body()
                                             .flex_1()
-                                            .on_height(move |h: &Points| root_height.set(*h))
                                             .child(note("进入详情后，可先返回本页，再关闭面板。"))
                                             .child(action("进入二级详情页", move || {
                                                 detail.set(true)
@@ -280,7 +241,6 @@ fn stack_demo() -> impl IntoElement {
                                     .child(
                                         stack_body()
                                             .flex_1()
-                                            .on_height(move |h: &Points| detail_height.set(*h))
                                             .child(text("Sheet 内二级页").text_size(px(18.)))
                                             .child(note("系统返回键或返回手势只退出当前页面。"))
                                             .child(action("返回上一页", back))

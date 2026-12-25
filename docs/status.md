@@ -1,5 +1,11 @@
 # 进度与验收
 
+## 2026-12-25 浮层定位、Stack Sheet 和触感复测
+
+- Android Gallery 详情页把顶部避让计入内容布局。API 35 模拟器复现并复测 Popover、HoverCard、Dropdown 和滚动后的多选菜单。Stack Sheet 两页都使用应用主题背景。单选和多选 ToggleGroup 各点按一次，系统各记录一次 TOUCH。
+- Stack 示例移除循环测量，保留 85% 档位。iPhone 17 Pro 模拟器（iOS 26.4.1）上首页、进入详情和返回后抓手位置一致。Basic Dropdown 恢复纵向回弹，横拖无横向位移。普通与静默标签均能切换原生开关，禁用标签不响应。未验证真机震感和 iOS 15 运行时。
+- 默认测试 28 项、Gallery 94 项通过。示例配置、格式、full、示例包、工作区与移动端严格 Clippy、打包清单、Android arm64 和 iOS 模拟器 Debug 构建通过。使用 e5a0b3e 未打交互补丁的源码和 0.11 兼容清单复跑 Gallery，94 项通过。该测试不判断 Tabs 逐帧闪烁。
+
 ## 2026-12-25 Dropdown 定位与旧版 iOS 取色按钮
 
 - 独立 Dropdown 在 iOS 和 Android 默认按触发器居中，桌面和 Web 默认尾部对齐。Basic 收回分隔线的负边距，保留纵向滚动与高度上限。Android 图标、子菜单和分组勾选共用原生 PopupWindow。

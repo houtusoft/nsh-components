@@ -75,6 +75,9 @@ struct DetailScrollFrameProps {
 #[component]
 fn DetailScrollFrame(props: DetailScrollFrameProps, cx: Scope<NoEvent>) -> impl IntoElement {
     use ui::ScrollTouchExt;
+    // Android 把 contentInset 放在原生滚动视图的 padding 中，浮层布局看不到这段位移。
+    // 顶部间距参与 NSH 布局，让滚动前后的锚点和按钮位于同一坐标系。
+    let android = nsh_core::element::os() == nsh_core::platform::Os::Android;
     let (container, delay_switch) = if props.show_touch_delay.get() {
         let delays = signal(true);
         let toggle = ui::system_switch(
@@ -93,7 +96,7 @@ fn DetailScrollFrame(props: DetailScrollFrameProps, cx: Scope<NoEvent>) -> impl 
         .content_inset(move || {
             let insets = cx.insets();
             EdgeInsets {
-                top: insets.top,
+                top: if android { px(0.) } else { insets.top },
                 right: px(0.),
                 bottom: insets.bottom,
                 left: px(0.),
@@ -101,7 +104,13 @@ fn DetailScrollFrame(props: DetailScrollFrameProps, cx: Scope<NoEvent>) -> impl 
         })
         .child(
             view()
-                .pt(px(12.))
+                .pt(move || {
+                    if android {
+                        cx.insets().top + px(12.)
+                    } else {
+                        px(12.)
+                    }
+                })
                 .pb(px(32.))
                 .pl(move || cx.insets().left + px(16.))
                 .pr(move || cx.insets().right + px(16.))
@@ -633,8 +642,15 @@ fn debug_panel_stack(
 fn home_inner(persist: bool) -> impl IntoElement {
     let current = theme::tokens();
     let base = if persist {
-        let with_default = std::sync::Arc::new(theme::default_overrides().over(&current));
-        if current.number("radius") != Some(theme::DEFAULT_RADIUS) {
+        let mut defaults = theme::default_overrides().over(&current);
+        if let Some(origin) = current.number("dialog-from-press") {
+            defaults.set_number("dialog-from-press", origin);
+            defaults.mark_unitless("dialog-from-press");
+        }
+        let with_default = std::sync::Arc::new(defaults);
+        if current.number("radius") != Some(theme::DEFAULT_RADIUS)
+            || current.number("dialog-from-press").is_none()
+        {
             theme::set_tokens((*with_default).clone());
         }
         with_default

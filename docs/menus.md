@@ -28,7 +28,7 @@ fn actions() -> impl IntoElement {
 
 `.native_trigger(true)` 使用主色文字与双箭头，`.trigger_arrow(false)` 隐藏箭头。也可通过 `.trigger(...)` 提供自己的内容，保留 `.label(...)` 作为原生按钮的无障碍名称。菜单渲染方式由 `.native(...)` 单独控制。
 
-独立 Dropdown 在 Android 和 iOS 上默认以触发器为中心展开，桌面和 Web 默认沿尾部对齐。可用 `.align(Align::Start)`、`.align(Align::Center)` 或 `.align(Align::End)` 覆盖，靠近窗口边缘时会避让。Basic 菜单仅纵向滚动。NativeList 行尾菜单保留自己的锚点。
+独立 Dropdown 在 Android 和 iOS 上默认以触发器为中心展开，桌面和 Web 默认沿尾部对齐。可用 `.align(Align::Start)`、`.align(Align::Center)` 或 `.align(Align::End)` 覆盖，靠近窗口边缘时会避让。Basic 菜单仅纵向滚动，iOS 上下拖动到边界时保留系统回弹。NativeList 行尾菜单保留自己的锚点。
 
 | 平台 | 默认行为 |
 | --- | --- |

@@ -4,11 +4,15 @@
 
 | 公开入口 | iOS | Android | 桌面 |
 | --- | --- | --- | --- |
-| system_switch、system_switch_with_style | UISwitch | android.widget.Switch | 共享开关 |
+| system_switch、system_switch_with_style、system_switch_with_haptics | UISwitch | android.widget.Switch | 共享开关 |
 | system_slider、system_slider_with_haptics | UISlider | SeekBar | 共享滑块 |
 | system_button、system_button_with_size | UIButton | android.widget.Button | 共享按钮 |
 
 Android 的 `system_switch` 默认使用 `AndroidSwitchStyle::Capsule`，白色滑块配胶囊轨道。`ui::system_switch_with_style("同步", move || enabled.get(), false, ui::AndroidSwitchStyle::Compact, move |next| enabled.set(next))` 使用较窄的轨道，开启时主色覆盖整个轨道。两种外观都由 android.widget.Switch 处理滑动和状态切换。拖动、回弹和程序切换时，轨道颜色按系统滑块的实际位置在灰色与主题主色间插值。iOS 与桌面忽略此参数。
+
+iOS 点击原生开关旁的标签时默认提供一次选择触感，直接拨动 UISwitch 时由系统提供反馈。调用 `ui::system_switch_with_haptics("同步", move || enabled.get(), false, ui::AndroidSwitchStyle::default(), false, move |on| enabled.set(on))` 可关闭 iOS 标签和 Android 开关及标签的附加反馈。禁用的开关和标签均不响应。
+
+移动端 `ui::toggle_group()` 对单选、多选和取消选择的变更请求提供一次触感。使用 `ui::toggle_group_with_haptics(false)` 关闭，仍可照常绑定 `.on_change(...)`。
 
 Android 两种外观的系统开关默认使用系统选择触感，遵循设备的触觉反馈设置。点击开关、拖动切换或点击标签时反馈一次。初始化和程序回写不会触发反馈。
 

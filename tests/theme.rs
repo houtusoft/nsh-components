@@ -5,6 +5,7 @@ fn default_tokens_sets_22pt_radius_and_preserves_host_colors() {
     assert_eq!(DEFAULT_RADIUS, 22.0);
     let defaults = default_tokens();
     assert_eq!(defaults.number("radius"), Some(22.0));
+    assert_eq!(defaults.number("dialog-from-press"), Some(0.));
 
     let mut host = tokens_of(None).unwrap();
     host.set_number("host-size", 23.);

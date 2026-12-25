@@ -93,15 +93,15 @@ pub fn App() -> impl IntoElement {
 
 ### 点击触感与弹窗动效
 
-移动端 `ui::checkbox()`、`ui::radio_group()`、`ui::toggle()` 和 `ui::tabs()` 默认在用户改变选择时反馈一次。对应的 `checkbox_with_haptics(false)`、`radio_group_with_haptics(false)`、`toggle_with_haptics(false)` 和 `tabs_with_haptics(false)` 可关闭触感。普通按钮默认无震动，使用 `ui::button_with_haptics(true).child("确认")` 开启。以上入口保留原 Builder 和业务回调。
+移动端 `ui::checkbox()`、`ui::radio_group()`、`ui::toggle()`、`ui::toggle_group()` 和 `ui::tabs()` 默认在用户改变选择时反馈一次。对应的 `checkbox_with_haptics(false)`、`radio_group_with_haptics(false)`、`toggle_with_haptics(false)`、`toggle_group_with_haptics(false)` 和 `tabs_with_haptics(false)` 可关闭触感。普通按钮默认无震动，使用 `ui::button_with_haptics(true).child("确认")` 开启。以上入口保留原 Builder 和业务回调。
 
-Dialog 和 AlertDialog 默认从面板中心缩放。在调用方已有的主题令牌中设置 `tokens.set_number("dialog-from-press", 1.0)`，或给局部作用域传入 `theme::ScopeTokens::new().set("dialog-from-press", 1.0)`，可恢复从按下位置展开的效果。当前兼容副本的改动见[开发指南](docs/development.md)。
+Gallery 和 `theme::default_tokens()` 通过 `dialog-from-press = 0` 让 Dialog 和 AlertDialog 从面板中心缩放。在调用方已有的主题令牌中设置 `tokens.set_number("dialog-from-press", 1.0)`，或给局部作用域传入 `theme::ScopeTokens::new().set("dialog-from-press", 1.0)`，可恢复从按下位置展开的效果。当前兼容副本的改动见[开发指南](docs/development.md)。
 
 ### NativeSheet 档位
 
 `ui::native_sheet().detents(vec![SheetDetent::Medium, SheetDetent::Large])` 支持拖动切换。iOS 由系统处理，Android 与桌面使用 NSH Base。需要受控时将 `on_detent_change` 收到的档位写回 `detent`。iOS 15 使用系统支持的档位，精确百分比和自定义高度依赖 iOS 16 及以上。
 
-通用 Sheet 默认预留底部安全区。滚动内容已自行避让时，可用 `.edge_to_edge(true)` 将视口扩展到底部。Gallery 的 Android 目录页把安全区留在列表末尾。NativeSheet 示例包含多档、指定起始比例、嵌套和固定或自动高度的 Stack Sheet。
+通用 Sheet 默认预留底部安全区。滚动内容已自行避让时，可用 `.edge_to_edge(true)` 将视口扩展到底部。Gallery 的 Android 目录页把安全区留在列表末尾。NativeSheet 示例包含多档、指定起始比例、嵌套和固定 85% 档位的 Stack Sheet。
 
 ### NativeList Basic 列表
 

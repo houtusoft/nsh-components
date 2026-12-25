@@ -180,9 +180,14 @@ fn dropdown_position_and_scroll() {
             Idiom::Phone
         };
         cfg.viewport = Size::new(px(402.), px(1500.));
+        if os == Os::Android {
+            cfg.environment.safe_area.top = px(80.);
+        }
         let mut app = Headless::start(cfg).unwrap();
         app.first_render().unwrap();
-        app.press("text:打开菜单 >> nth=2").unwrap();
+        let trigger = "text:打开菜单 >> nth=2";
+        let button = app.screen().layout(trigger).unwrap().unwrap().bounds;
+        app.press(trigger).unwrap();
         app.wait_for("text:新建文件").unwrap();
         let menus = |app: &Headless| {
             app.screen()
@@ -208,6 +213,10 @@ fn dropdown_position_and_scroll() {
         let short = menus(&app);
         assert!(!short.is_empty());
         for (bounds, _) in short {
+            assert!(
+                bounds.origin.y >= button.origin.y + button.size.height,
+                "{os:?} {button:?} {bounds:?}"
+            );
             let x = bounds.origin.x.0;
             let width = bounds.size.width.0;
             if os == Os::MacOs {
@@ -224,4 +233,37 @@ fn dropdown_position_and_scroll() {
             bounds.size.height <= px(280.) && content.height > bounds.size.height
         }));
     }
+}
+
+#[test]
+fn android_top_inset_moves_trigger_and_popover_together() {
+    let positions = |top: f32| {
+        let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<PopoverPage>());
+        cfg.environment.os = Os::Android;
+        cfg.environment.idiom = Idiom::Phone;
+        cfg.environment.safe_area.top = px(top);
+        cfg.viewport = Size::new(px(402.), px(900.));
+        let mut app = Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        let trigger = app
+            .screen()
+            .layout("text:打开 Popover")
+            .unwrap()
+            .unwrap()
+            .bounds;
+        app.press("打开 Popover").unwrap();
+        app.wait_for("图层尺寸").unwrap();
+        let panel = app
+            .screen()
+            .layout("text:图层尺寸")
+            .unwrap()
+            .unwrap()
+            .bounds;
+        assert!(panel.origin.y > trigger.origin.y + trigger.size.height);
+        (trigger.origin.y, panel.origin.y)
+    };
+    let (button, panel) = positions(0.);
+    let (inset_button, inset_panel) = positions(80.);
+    assert_eq!(inset_button - button, px(80.));
+    assert_eq!(inset_panel - panel, px(80.));
 }

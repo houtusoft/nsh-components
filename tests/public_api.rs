@@ -7,6 +7,8 @@ fn public_types_match_upstream() {
     let _: fn(bool) -> longbridge::CheckboxElement = ui::checkbox_with_haptics;
     let _: fn(bool) -> longbridge::RadioGroupElement = ui::radio_group_with_haptics;
     let _: fn(bool) -> longbridge::ToggleElement = ui::toggle_with_haptics;
+    let _: fn() -> longbridge::ToggleGroupElement = ui::toggle_group;
+    let _: fn(bool) -> longbridge::ToggleGroupElement = ui::toggle_group_with_haptics;
     let _: fn(bool) -> longbridge::TabsElement = ui::tabs_with_haptics;
     let _: fn() -> longbridge::DialogElement = ui::dialog;
     let _: fn() -> longbridge::SheetElement = ui::sheet;
