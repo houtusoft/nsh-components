@@ -63,15 +63,9 @@ pub(super) fn load_and_apply_saved_theme(base: &theme::Tokens) -> (String, u32, 
         .map(|v| v & 0xffffff)
         .unwrap_or(0x7c3aed_u32);
 
-    let saved_accent = Storage::get_item(STORAGE_KEY_ACCENT).unwrap_or_else(|| "默认".to_string());
-    let accent = if saved_accent == "默认"
-        || saved_accent == "自定义颜色"
-        || theme::PRESETS.iter().any(|(n, _)| *n == saved_accent)
-    {
-        saved_accent
-    } else {
-        "默认".to_string()
-    };
+    let accent = Storage::get_item(STORAGE_KEY_ACCENT)
+        .filter(|name| name == "自定义颜色" || theme::PRESETS.iter().any(|(n, _)| n == name))
+        .unwrap_or_else(|| "ocean".to_owned());
 
     let saved_radius = Storage::get_item(STORAGE_KEY_RADIUS).unwrap_or_else(|| "默认".to_string());
     let radius = if saved_radius == "默认" || radius_value(&saved_radius).is_some() {
@@ -87,9 +81,7 @@ pub(super) fn load_and_apply_saved_theme(base: &theme::Tokens) -> (String, u32, 
         _ => "跟随系统".to_string(),
     };
 
-    if accent != "默认" || radius != "默认" {
-        apply_tokens(base, &accent, custom_hex, &radius);
-    }
+    apply_tokens(base, &accent, custom_hex, &radius);
     let parsed_appearance = parse_appearance(&appearance);
     if parsed_appearance != Appearance::System {
         theme::set_appearance(parsed_appearance);
@@ -182,8 +174,7 @@ pub(super) fn theme_page(
 }
 
 fn build_theme_model(accent: &str, custom_hex: u32, radius: &str, scheme: &str) -> ListModel {
-    let mut presets: Vec<&str> = Vec::with_capacity(theme::PRESETS.len() + 2);
-    presets.push("默认");
+    let mut presets: Vec<&str> = Vec::with_capacity(theme::PRESETS.len() + 1);
     presets.extend(theme::PRESETS.iter().map(|(name, _)| *name));
     presets.push("自定义颜色");
 

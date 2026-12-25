@@ -5,7 +5,9 @@ fn main() {
     }
     let root = Path::new(file!()).parent().unwrap();
     println!("cargo:rerun-if-changed=src/ui/native_select/Select.h");
+    println!("cargo:rerun-if-changed=src/ui/native_sheet.h");
     for (name, path) in [
+        ("nsh_sheet", "src/ui/native_sheet.m"),
         ("nsh_table", "src/ui/native_list/table.m"),
         ("nsh_basic", "src/ui/native_list/basic.m"),
         ("nsh_select", "src/ui/native_select/Select.m"),

@@ -107,7 +107,7 @@ fn switching_theme_updates_nsh_ui_button_primary_color() {
     app.wait_for("text:主题切换").unwrap();
     app.press("text:主题切换").unwrap();
     app.wait_for("text:主题色").unwrap();
-    app.press("text:默认 >> nth=0").unwrap();
+    app.press("text:宿主主题").unwrap();
     app.wait_for("text:sakura").unwrap();
     app.press("text:sakura").unwrap();
 
@@ -189,6 +189,25 @@ fn persisted_theme_survives_restart() {
         app
     };
 
+    // 旧版无色主色和未知值回退 ocean，显式保存的选择保持原样。
+    for (saved, expected) in [
+        ("默认", "ocean"),
+        ("unknown", "ocean"),
+        ("mono", "mono"),
+        ("自定义颜色", "自定义颜色"),
+    ] {
+        let previous = Arc::new(MemStorage::default());
+        previous
+            .write(StorageChange::Set(
+                "nsh-comp.theme.accent".into(),
+                saved.into(),
+            ))
+            .unwrap();
+        let mut app = start_app(previous);
+        app.press("text:主题切换").unwrap();
+        app.wait_for(&format!("text:{expected}")).unwrap();
+    }
+
     // 首次启动：默认基础圆角应为组件库默认 22pt（按钮 radius-md = 20pt），随后切换到 sakura + 18pt 并退出
     {
         let mut app = start_app(storage.clone());
@@ -202,6 +221,11 @@ fn persisted_theme_survives_restart() {
             .unwrap()
             .unwrap();
         assert_eq!(
+            initial_style.background_color,
+            Some(0x2563ebff),
+            "独立 Gallery 首次启动应使用 ocean"
+        );
+        assert_eq!(
             initial_style.corner_radii,
             [px(20.), px(20.), px(20.), px(20.)],
             "expected default button radius-md = 20pt (default radius 22pt - 2pt)"
@@ -213,7 +237,7 @@ fn persisted_theme_survives_restart() {
 
         app.press("text:主题切换").unwrap();
         app.wait_for("text:主题色").unwrap();
-        app.press("text:默认 >> nth=0").unwrap();
+        app.press("text:ocean").unwrap();
         app.wait_for("text:sakura").unwrap();
         app.press("text:sakura").unwrap();
         app.press("text:默认").unwrap();

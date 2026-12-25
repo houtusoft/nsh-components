@@ -20,6 +20,7 @@ fn native(_registry: &mut Registry) {}
 fn ios_components(c: &nsh_platform_ios::Components) {
     ui::system_controls::register_ios(c);
     ui::native_toast::register_ios(c);
+    ui::native_sheet::register_ios(c);
     ui::native_select::register_ios(c);
     ui::native_list::register_ios(c);
 }

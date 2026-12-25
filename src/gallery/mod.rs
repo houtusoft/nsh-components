@@ -661,13 +661,7 @@ fn home_inner(persist: bool) -> impl IntoElement {
             defaults.set_number("dialog-from-press", origin);
             defaults.mark_unitless("dialog-from-press");
         }
-        let with_default = std::sync::Arc::new(defaults);
-        if current.number("radius") != Some(theme::DEFAULT_RADIUS)
-            || current.number("dialog-from-press").is_none()
-        {
-            theme::set_tokens((*with_default).clone());
-        }
-        with_default
+        std::sync::Arc::new(defaults)
     } else {
         current
     };
@@ -675,7 +669,7 @@ fn home_inner(persist: bool) -> impl IntoElement {
         sections::load_and_apply_saved_theme(&base)
     } else {
         (
-            "默认".to_string(),
+            "宿主主题".to_string(),
             0x7c3aed_u32,
             "默认".to_string(),
             "跟随系统".to_string(),

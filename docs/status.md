@@ -1,5 +1,11 @@
 # 进度与验收
 
+## 2026-12-26 iOS Sheet 状态栏与 Gallery 默认主色
+
+- iOS 15–18 的 NativeSheet 和原生 Select 面板展示期间，在所属窗口的页面后方放置黑色衬底，不改窗口主题或系统手势。iPhone 16 Pro 模拟器（iOS 18.1）复现了浅色模式的白底白字。修复后验证 Select 半屏、全高、下拉回半屏和关闭，另验证 NativeSheet 从 40% 到全高、切换深色和关闭后衬底移除。未在 iOS 15–17 或真机复验。
+- 独立 Gallery 首次启动和读取旧「默认」或未知主色时使用 ocean。保留已保存的 mono、其他预设与自定义颜色。嵌入时仍沿用宿主主题。普通导航页和 Stack Sheet 的右侧插槽共用 NavPage，见[右上角菜单示例](dialogs.md#普通导航页的右上角菜单)。
+- 默认 32 项和 Gallery 101 项测试通过。格式、示例配置、full、示例包、工作区及双端严格 Clippy、打包清单、导航栏菜单示例类型检查和 iOS 模拟器 Debug 构建通过。
+
 ## 2026-12-26 Tabs 默认入口与 iOS 15 导航栏
 
 - 自研水平选项卡使用 `ui::tabs()` 与 `ui::tabs_*`，官方版本使用 `ui::nsh_tabs()` 与 `ui::nsh_tabs_*`。两套类型分别以 Tabs、NshTabs 开头。Gallery 新增独立的官方示例 `nsh-tabs`，自研 `tabs` 归入「原生扩展与自定义组件」，共 65 页。

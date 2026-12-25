@@ -9,6 +9,33 @@ use nsh_core::{
 
 use std::{cell::RefCell, rc::Rc};
 
+#[cfg(target_os = "ios")]
+pub(crate) fn register_ios(components: &nsh_platform_ios::Components) {
+    use objc2::{MainThreadMarker, rc::Retained};
+    use objc2_ui_kit::UIView;
+
+    unsafe extern "C" {
+        fn NSHSheetBackdropAnchor() -> *mut UIView;
+    }
+    struct Anchor(Retained<UIView>);
+    impl nsh_platform_ios::NativeComponent for Anchor {
+        fn view(&self) -> &UIView {
+            &self.0
+        }
+        fn set_prop(&mut self, _: &str, _: Option<&nsh_core::JsonValue>) {}
+    }
+    components.register(
+        "nsh-components/sheet-backdrop",
+        Rc::new(|_| {
+            MainThreadMarker::new().expect("UIKit 主线程");
+            // 工厂按 NS_RETURNS_RETAINED 返回，由 Anchor 接管所有权。
+            let view = unsafe { Retained::from_raw(NSHSheetBackdropAnchor()) }
+                .expect("创建 Sheet 窗口背景锚点");
+            Box::new(Anchor(view))
+        }),
+    );
+}
+
 #[derive(Clone, Default)]
 struct SheetBackHandlers(Rc<RefCell<Vec<BackAction>>>);
 type BackAction = Rc<dyn Fn()>;
@@ -196,6 +223,14 @@ pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl
                         cx.emit(NativeSheetEvent::OpenChange(false));
                     })
                     .child(children);
+                #[cfg(target_os = "ios")]
+                if !objc2::available!(ios = 26.0) {
+                    modal = modal.child(
+                        native("nsh-components/sheet-backdrop")
+                            .absolute()
+                            .size(px(0.)),
+                    );
+                }
                 if let Some(label) = accessibility_label.get_untracked() {
                     modal = modal.label(label);
                 }

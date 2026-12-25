@@ -1,4 +1,5 @@
 #import "Select.h"
+#import "../native_sheet.h"
 
 // 同一张原色图片用于菜单、触发器和表单。浅色和深色背景上均保留细描边。
 UIImage *NSHSelectSwatch(id hex) {
@@ -201,6 +202,11 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
                 }];
         }
         sheet.detents = expand ? @[initial, UISheetPresentationControllerDetent.largeDetent] : @[initial];
+    }
+    if (@available(iOS 26.0, *)) {
+        // 新版 Sheet 由 UIKit 管理背景。
+    } else {
+        [nav.view addSubview:NSHSheetBackdropAnchor()];
     }
     nav.view.tintColor = tint;
     nav.navigationBar.tintColor = tint;

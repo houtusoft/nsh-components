@@ -16,6 +16,8 @@
 
 `ui::sheet()` 返回共享面板。使用 `ui::native_sheet()` 时，iOS 默认采用 PageSheet，设置 `.form(true)` 使用 FormSheet。Android 和桌面使用 `nsh_base::sheet`，按档位映射高度。它与 Select 的共享面板共用抓手和主题圆角，拖动时遮罩一起变淡，关闭动画从松手时的偏移继续。直接使用 `ui::sheet()` 仍沿用 nsh-ui。
 
+iOS 15–18 上，NativeSheet 和原生 Select 面板在所属窗口的页面后方放置黑色衬底。拖到较高档位时，UIKit 缩小后方页面并切换白色状态栏文字，露出的区域为黑色。关闭时移除衬底，窗口底色保持不变。iOS 26 及以上沿用系统行为。
+
 通用面板可通过 `.panel_background(|| Some(page_bg()))` 将抓手区域和页面设置为同一底色，`page_bg` 返回当前主题对应的 Hsla 值。省略时使用主题背景，iOS 原生 Sheet 保留系统材质。
 
 只需改变抓手区域时，使用 `.grabber_background(move || scrolled.get().then(|| color(theme().background)))`。省略或返回 `None` 时透出面板底色。Android 分区示例按当前页主滚动区的 `offset.y > 0` 切换颜色，目录和详情分别记录状态。抓手采用与标题栏相同的 150 毫秒过渡时长。iOS 原生 Sheet 忽略该属性。
@@ -54,7 +56,37 @@ fn editor_page(save: impl Fn() + 'static) -> impl IntoElement {
 }
 ```
 
-将页面放在 `native_sheet` 内的 `nav_stack` 中。iOS 如需 UIKit 按钮、SF Symbol 或菜单，可使用 `.header_right_items(...)`，非空时它优先于 `.header_right(...)`。需要精确控制文字颜色时，使用上面的自定义视图。桌面端通过 `.header(...)` 提供整条标题栏。
+### 普通导航页的右上角菜单
+
+普通页面与 Stack Sheet 共用 `base::nav_page()`。iOS 和 Android 可以在 `.header_right(...)` 中放上面的按钮，也可以放 `ui::dropdown()`。iOS 若需要系统栏的省略号按钮和原生菜单，可同时设置 `.header_right_items(...)`，非空时 UIKit 优先使用它。桌面和 Web 通过 `.header(...)` 提供整条标题栏。
+
+```rust
+use nsh_components::{
+    base, core::{element::{desktop::MenuItem, header::HeaderItem}, prelude::*}, ui,
+};
+
+fn detail_page(edit: impl Fn() + Copy + 'static) -> impl IntoElement {
+    base::nav_page()
+        .key("detail")
+        .title("详情")
+        .header_right(
+            ui::dropdown()
+                .label("更多")
+                .native_trigger(true)
+                .trigger_arrow(false)
+                .items(vec![ui::DropdownItem::new("edit", "编辑")])
+                .on_select(move |_: &SharedString| edit()),
+        )
+        .header_right_items(vec![
+            HeaderItem::symbol("ellipsis")
+                .label("更多")
+                .menu([MenuItem::new("编辑").on_select(edit)]),
+        ])
+        .child(text("详情内容"))
+}
+```
+
+Gallery 的 [example_pages](../src/gallery/mod.rs) 负责创建普通详情页。需要只在某个页面显示菜单时，在该处根据页面 key 设置这两个属性。单独调用 `gallery::page(key)` 返回页面内容，导航栏由外层页面提供。
 
 完整示例见 [NativeSheet 的嵌套导航](../src/gallery/pages/native_sheet.rs)。
 
