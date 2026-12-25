@@ -15,7 +15,7 @@ use nsh_ui::{
     theme::{
         Theme,
         seeds::SPACING,
-        semantic::{BORDER_WIDTH, OPACITY_DISABLED},
+        semantic::{BORDER_WIDTH, OPACITY_DISABLED, PRIMARY},
         theme,
     },
 };
@@ -116,7 +116,7 @@ fn indicator(t: Theme, line: bool, height: Points) -> Style {
         return style
             .bottom(px(0.))
             .h(t.length(tokens::TABS_LINE_INDICATOR_WIDTH))
-            .bg(t.color(tokens::TABS_LINE_INDICATOR))
+            .bg(t.color(PRIMARY))
             .into();
     }
     let inset = t.length(tokens::TABS_LIST_PADDING);

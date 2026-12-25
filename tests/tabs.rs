@@ -118,3 +118,50 @@ fn controlled_tabs_wait_for_value_and_ignore_repeat_presses() {
     );
     assert!(!app.screen().shows("已切换"));
 }
+
+#[component]
+fn ThemedLine() -> impl IntoElement {
+    use nsh_components::theme;
+    view()
+        .child(
+            ui::tabs().default_value("a").child(
+                ui::tabs_list()
+                    .variant(ui::TabsVariant::Line)
+                    .child(ui::tabs_trigger().value("a").child("甲"))
+                    .child(ui::tabs_trigger().value("b").child("乙")),
+            ),
+        )
+        .children(
+            [("粉色", 0xdb2777), ("蓝色", 0x2563eb)].map(|(label, seed)| {
+                view()
+                    .on_press(move || {
+                        theme::set_tokens(theme::from_seed(seed).over(&theme::default_tokens()));
+                    })
+                    .child(label)
+            }),
+        )
+}
+
+#[test]
+fn line_indicator_tracks_primary_without_remounting() {
+    let mut app = start::<ThemedLine>(Os::Ios);
+    let updates = Arc::new(Mutex::new(Vec::new()));
+    let colors = updates.clone();
+    app.observe(move |_, batch| {
+        for item in &batch.items {
+            if let MountItem::ViewStyle { id, style } = item
+                && style.background_color.0 != 0
+            {
+                colors.lock().unwrap().push((*id, style.background_color.0));
+            }
+        }
+    });
+    app.press("text:粉色").unwrap();
+    app.press("text:乙").unwrap();
+    app.press("text:蓝色").unwrap();
+    let updates = updates.lock().unwrap();
+    assert_eq!(updates.len(), 2, "{updates:?}");
+    assert_eq!(updates[0].0, updates[1].0);
+    assert_eq!(updates[0].1, 0xdb2777ff);
+    assert_eq!(updates[1].1, 0x2563ebff);
+}

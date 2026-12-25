@@ -15,7 +15,7 @@ pub(crate) fn register_ios(components: &nsh_platform_ios::Components) {
     use objc2_ui_kit::UIView;
 
     unsafe extern "C" {
-        fn NSHSheetBackdropAnchor() -> *mut UIView;
+        fn NSHSheetAnchor() -> *mut UIView;
     }
     struct Anchor(Retained<UIView>);
     impl nsh_platform_ios::NativeComponent for Anchor {
@@ -25,12 +25,11 @@ pub(crate) fn register_ios(components: &nsh_platform_ios::Components) {
         fn set_prop(&mut self, _: &str, _: Option<&nsh_core::JsonValue>) {}
     }
     components.register(
-        "nsh-components/sheet-backdrop",
+        "nsh-components/sheet-anchor",
         Rc::new(|_| {
             MainThreadMarker::new().expect("UIKit 主线程");
             // 工厂按 NS_RETURNS_RETAINED 返回，由 Anchor 接管所有权。
-            let view = unsafe { Retained::from_raw(NSHSheetBackdropAnchor()) }
-                .expect("创建 Sheet 窗口背景锚点");
+            let view = unsafe { Retained::from_raw(NSHSheetAnchor()) }.expect("创建 Sheet 锚点");
             Box::new(Anchor(view))
         }),
     );
@@ -224,9 +223,9 @@ pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl
                     })
                     .child(children);
                 #[cfg(target_os = "ios")]
-                if !objc2::available!(ios = 26.0) {
+                {
                     modal = modal.child(
-                        native("nsh-components/sheet-backdrop")
+                        native("nsh-components/sheet-anchor")
                             .absolute()
                             .size(px(0.)),
                     );
