@@ -90,7 +90,7 @@ fn DetailScrollFrame(props: DetailScrollFrameProps, cx: Scope<NoEvent>) -> impl 
     } else {
         (scroll(), None)
     };
-    ui::page_scroll(container)
+    ui::follow_sheet_header(ui::page_scroll(container))
         .flex_1()
         .bg(page_bg)
         .when(android, |v| v.scrollbar_inset(move || cx.insets()))
@@ -332,15 +332,17 @@ fn example_pages(
 }
 
 fn component_examples_stack(
-    in_sheet: bool,
+    detail_scrolled: Signal<bool>,
+    opened_example: Signal<Option<String>>,
     on_close_sheet: Option<std::rc::Rc<dyn Fn()>>,
 ) -> AnyElement {
     let catalog_model = signal(build_catalog_model());
-    let opened_example = signal(None::<String>);
 
     let on_catalog_action = move |id: &str, action: ListAction| {
         if action == ListAction::Open && catalog::find_title(id).is_some() {
             catalog_model.update(|m| m.opened = Some(id.to_owned()));
+            // 自管布局的示例使用常驻不透明导航栏，其余详情从顶部开始。
+            detail_scrolled.set(is_fill_page(id));
             opened_example.set(Some(id.to_owned()));
         }
     };
@@ -352,7 +354,6 @@ fn component_examples_stack(
     let mut list_page = nsh_base::nav_page()
         .key("sheet-component-examples")
         .title("组件示例")
-        .header_large_title(!in_sheet)
         .header_transparent(transparent_header())
         .header_background_on_scroll(transparent_header())
         .header_style_with(crate::gallery::header_style)
@@ -391,7 +392,12 @@ fn component_examples_stack(
     nsh_base::nav_stack()
         .flex_1()
         .child(list_page)
-        .child(example_pages(opened_example, close_example))
+        .child(when(true, move || {
+            if cfg!(target_os = "android") {
+                provide_context(ui::SheetHeaderScroll(detail_scrolled));
+            }
+            example_pages(opened_example, close_example)
+        }))
         .into_element()
 }
 
@@ -405,6 +411,9 @@ fn debug_panel_stack(
     let home_model = signal(build_debug_home_model(false, in_sheet));
     let active_section = signal(None::<String>);
     let sheet_section = signal(None::<String>);
+    let sheet_example = signal(None::<String>);
+    let section_scrolled = signal(false);
+    let detail_scrolled = signal(false);
     let panel_sheet_open = signal(false);
 
     // 「组件示例」页自身的目录与选中的三级组件页
@@ -439,6 +448,8 @@ fn debug_panel_stack(
         }
         (key @ ("component-examples" | "components" | "about" | "theme"), ListAction::Open) => {
             if open_sections_in_sheet.get_untracked() {
+                section_scrolled.set(false);
+                sheet_example.set(None);
                 sheet_section.set(Some(key.to_owned()));
             } else {
                 home_model.update(|m| m.opened = Some(key.to_owned()));
@@ -567,6 +578,15 @@ fn debug_panel_stack(
             ui::native_sheet()
                 .edge_to_edge(nsh_core::element::os() == nsh_core::platform::Os::Android)
                 .panel_background(|| Some(page_bg()))
+                .grabber_background(move || {
+                    let scrolled = if sheet_example.with(Option::is_some) {
+                        detail_scrolled.get()
+                    } else {
+                        section_scrolled.get()
+                    };
+                    // 滚到顶部时透出面板底色，滚动后与标题栏共用背景令牌。
+                    (cfg!(target_os = "android") && scrolled).then(|| color(theme().background))
+                })
                 .open(move || sheet_section.get().is_some())
                 .default_detent(SheetDetent::Fraction(Percentage(0.85)))
                 .detents(vec![
@@ -583,8 +603,11 @@ fn debug_panel_stack(
                     let title = section_title(&key);
                     let dismiss = move || sheet_section.set(None);
                     let close_rc: std::rc::Rc<dyn Fn()> = std::rc::Rc::new(dismiss);
+                    if cfg!(target_os = "android") {
+                        provide_context(ui::SheetHeaderScroll(section_scrolled));
+                    }
                     if key == "component-examples" {
-                        component_examples_stack(true, Some(close_rc))
+                        component_examples_stack(detail_scrolled, sheet_example, Some(close_rc))
                     } else {
                         nsh_base::nav_stack()
                             .flex_1()

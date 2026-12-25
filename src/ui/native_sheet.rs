@@ -83,6 +83,8 @@ pub struct NativeSheetProps {
     pub edge_to_edge: Prop<bool>,
     /// 通用面板的背景色，覆盖抓手和安全区。iOS 原生 Sheet 沿用系统材质。
     pub panel_background: Prop<Option<Hsla>>,
+    /// 通用面板顶部抓手区域的背景色。省略时透出面板底色，iOS 原生 Sheet 忽略此项。
+    pub grabber_background: Prop<Option<Hsla>>,
     /// 无障碍名称。
     pub accessibility_label: Prop<Option<SharedString>>,
     /// 面板内容。
@@ -99,6 +101,20 @@ pub enum NativeSheetEvent {
     Cancel,
     /// 用户拖动或操作抓手切换了停靠档位。
     DetentChange(SheetDetent),
+}
+
+// 只让面板中负责导航栏的主滚动区报告状态，内嵌列表和菜单不参与。
+#[derive(Clone, Copy)]
+pub(crate) struct SheetHeaderScroll(pub Signal<bool>);
+
+pub(crate) fn follow_sheet_header(scroll: Scroll) -> Scroll {
+    let Some(SheetHeaderScroll(scrolled)) = use_context::<SheetHeaderScroll>() else {
+        return scroll;
+    };
+    // 与 Android HeaderScroll.isScrolled 的判定一致。
+    scroll.on_scroll(move |event: &nsh_core::element::ScrollEvent| {
+        scrolled.set(event.offset.y > px(0.));
+    })
 }
 
 // 共用 Base 的手势位移和退出时间线，松手后从当前偏移继续退出。
@@ -204,7 +220,21 @@ pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl
             .grabber(move || {
                 grabber.get() && (close_on_swipe.get() || detents.with(|d| d.len() > 1))
             })
-            .grabber_content(handle())
+            .grabber_content(
+                handle()
+                    .bg(move || {
+                        props
+                            .grabber_background
+                            .get()
+                            .unwrap_or_else(Hsla::transparent_black)
+                    })
+                    // 与 Android 导航栏 150 ms 的淡入淡出保持一致。
+                    .when(os() == Os::Android, |v| {
+                        v.transition_colors()
+                            .duration(150.)
+                            .ease_bezier(0.42, 0., 0.58, 1.)
+                    }),
+            )
             .grabber_accessibility_label("调节面板高度")
             .accessibility_label(move || accessibility_label.get())
             .on_open_change(move |e: &nsh_base::SheetEvent| {

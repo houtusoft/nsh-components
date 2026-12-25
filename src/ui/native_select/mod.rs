@@ -718,8 +718,8 @@ impl NativeSelect {
                         |v| {
                             // 单独内收滚动条，保持列表宽度、底部留白和安全区不变。
                             v.scrollbar_inset(EdgeInsets {
-                                left: px(5.),
-                                right: px(5.),
+                                left: px(2.),
+                                right: px(2.),
                                 ..Default::default()
                             })
                         },

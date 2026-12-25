@@ -494,11 +494,14 @@ static UICellAccessory *NSHTrailingView(UIView *view) {
 }
 - (void)syncScrollInsets {
     UICollectionView *list = self.collectionView;
-    UIEdgeInsets target = UIEdgeInsetsZero;
+    // NSH 刷新小标题导航栏时会把首个滚动视图改为 Never。原生列表应继续由
+    // UIKit 管理安全区，否则手动补入的顶部 inset 会让短列表在上推时不断增高。
     if (list.contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentNever) {
-        UIEdgeInsets safe = self.view.safeAreaInsets;
-        target = UIEdgeInsetsMake(safe.top, 0, safe.bottom, 0);
+        BOOL restoreTop = !list.isDragging && !list.isDecelerating && list.contentOffset.y <= -list.adjustedContentInset.top + 0.5;
+        list.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentAutomatic;
+        if (restoreTop) list.contentOffset = CGPointMake(list.contentOffset.x, -list.adjustedContentInset.top);
     }
+    UIEdgeInsets target = UIEdgeInsetsZero;
     UIEdgeInsets current = list.contentInset;
     // 自动调整时 UIKit 已经预留了底部安全区，只补足键盘遮住的部分。
     CGFloat automatic = list.adjustedContentInset.bottom - current.bottom;
