@@ -19,6 +19,52 @@ fn builders_keep_upstream_and_native_types() {
     assert_eq!(native_toast.subtitle, "稍后同步");
 }
 
+#[test]
+fn android_sheet_stretch_follows_panel_background() {
+    use nsh_core::{MountItem, platform::Os, prelude::*};
+    use std::sync::{Arc, Mutex};
+
+    #[component]
+    fn Panel() -> impl IntoElement {
+        let dark = signal(false);
+        ui::native_sheet()
+            .open(true)
+            .detents(vec![SheetDetent::Medium, SheetDetent::Large])
+            .panel_background(move || {
+                Some(rgb(if dark.get() { 0x112233 } else { 0xeeeeff }).into())
+            })
+            .child(
+                view()
+                    .on_press(move || dark.set(true))
+                    .child(text("切换底色")),
+            )
+    }
+
+    let mut cfg = nsh_engine::EngineConfig::new(nsh_testing::windowed_root::<Panel>());
+    cfg.environment.os = Os::Android;
+    let mut app = nsh_testing::Headless::start(cfg).unwrap();
+    let colors = Arc::new(Mutex::new(Vec::new()));
+    let observed = colors.clone();
+    app.observe(move |_, batch| {
+        for item in &batch.items {
+            if let MountItem::ViewStyle { style, .. } = item
+                && matches!(style.background_color.0, 0xeeeeffff | 0x112233ff)
+            {
+                let fill = style.effects.as_ref().unwrap().box_shadows[0];
+                assert_eq!(fill.color, style.background_color);
+                assert_eq!(fill.blur, px(0.));
+                assert!(fill.offset_y >= px(41.9));
+                observed.lock().unwrap().push(fill.color.0);
+            }
+        }
+    });
+    app.first_render().unwrap();
+    app.press("text:切换底色").unwrap();
+    let colors = colors.lock().unwrap();
+    assert_eq!(colors.first(), Some(&0xeeeeffff));
+    assert_eq!(colors.last(), Some(&0x112233ff));
+}
+
 #[cfg(feature = "gallery")]
 mod gallery_tests {
     use nsh_components::{gallery, ui};

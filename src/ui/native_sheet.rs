@@ -292,10 +292,22 @@ pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl
                 }
             })
             .popup_style(move |s| {
-                let s = panel_style(s).gap_0().bg(move || {
-                    props.panel_background.get().unwrap_or_else(|| {
+                let s = panel_style(s).gap_0().style_with(move |s| {
+                    let background = props.panel_background.get().unwrap_or_else(|| {
                         nsh_core::element::color(crate::theme::theme().background)
-                    })
+                    });
+                    let s = s.bg(background);
+                    if os() == Os::Android && !detents.with(Vec::is_empty) {
+                        // nsh-base 0.11 在最高档上拉时整张面板最多上移 41.9 dp。
+                        // 同色、无模糊的外阴影只延长底边，不占布局空间，也不参与触摸。
+                        s.shadow([nsh_core::BoxShadow {
+                            offset_y: px(48.),
+                            color: background.into(),
+                            ..Default::default()
+                        }])
+                    } else {
+                        s
+                    }
                 });
                 let s = if props.edge_to_edge.get() {
                     s.pb_0()

@@ -367,7 +367,18 @@ impl Control {
         } else {
             None
         };
-        let listener = proxy::implement(env, &[interface], move |env, method, args| {
+        // 复用滑块的监听器，onTouch 返回 false，让 SeekBar 继续处理原生点击和拖动。
+        let mut interfaces = vec![interface];
+        let pass = if kind == "slider" {
+            interfaces.push("android.view.View$OnTouchListener");
+            let value = env
+                .get_static_field("java/lang/Boolean", "FALSE", "Ljava/lang/Boolean;")?
+                .l()?;
+            Some(env.new_global_ref(value)?)
+        } else {
+            None
+        };
+        let listener = proxy::implement(env, &interfaces, move |env, method, args| {
             match method {
                 "onClick" => ctx.emit("press", JsonValue::Null),
                 "onCheckedChanged" => {
@@ -384,6 +395,27 @@ impl Control {
                                 .into(),
                         );
                     }
+                }
+                "onTouch" => {
+                    // 等 onStartTrackingTouch 再申请会太晚，斜拖的第一步可能已交给 Sheet。
+                    let event = env.get_object_array_element(args, 1)?;
+                    let action = env.call_method(event, "getActionMasked", "()I", &[])?.i()?;
+                    if matches!(action, 0 | 1 | 3) {
+                        // DOWN / UP / CANCEL
+                        let slider = env.get_object_array_element(args, 0)?;
+                        let parent = env
+                            .call_method(slider, "getParent", "()Landroid/view/ViewParent;", &[])?
+                            .l()?;
+                        if !parent.is_null() {
+                            env.call_method(
+                                parent,
+                                "requestDisallowInterceptTouchEvent",
+                                "(Z)V",
+                                &[Bool((action == 0).into())],
+                            )?;
+                        }
+                    }
+                    return Ok(pass.clone());
                 }
                 "onProgressChanged" => {
                     let user = env.get_object_array_element(args, 2)?;
@@ -406,6 +438,14 @@ impl Control {
             format!("(L{};)V", interface.replace('.', "/")),
             &[JValue::Object(listener.as_obj())],
         )?;
+        if kind == "slider" {
+            env.call_method(
+                &view,
+                "setOnTouchListener",
+                "(Landroid/view/View$OnTouchListener;)V",
+                &[Object(listener.as_obj())],
+            )?;
+        }
         Ok(Self {
             track,
             view,
@@ -551,13 +591,15 @@ impl NativeComponent for Control {
         }
     }
     fn destroy(&mut self, env: &mut JNIEnv<'_>) {
-        if let Some(track) = &self.track {
+        if self.track.is_some() || self.kind == "slider" {
             let _ = env.call_method(
                 &self.view,
                 "setOnTouchListener",
                 "(Landroid/view/View$OnTouchListener;)V",
                 &[Object(&JObject::null())],
             );
+        }
+        if let Some(track) = &self.track {
             let _ = env.call_method(
                 &self.view,
                 "removeOnLayoutChangeListener",

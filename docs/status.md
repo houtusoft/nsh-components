@@ -1,5 +1,11 @@
 # 进度与验收
 
+## 2026-12-26 Android 原生 Slider 与 NativeSheet 上拉回弹
+
+- 在 M2102J2SC（Android 15）复现原生滑块斜拖中断和面板露底。SeekBar 从按下起阻止父容器拦截，松手或取消时释放。真机验证连续和步进滑块斜拖、禁用区滚动、抓手切档与下滑关闭。
+- 配置停靠档位的 Android NativeSheet 用同色无模糊外阴影向下延伸 48 dp。实际抓手上拉时，面板上移 65 个物理像素，屏幕底边仍为面板底色。无界面测试覆盖已打开面板切换底色。升级 nsh-base 时复查 Sheet 的 STRETCH 上限（0.11.0 为 41.9 dp）。
+- 默认 34 项、Gallery 103 项测试通过。示例配置、格式、full、示例包、工作区及双端严格 Clippy、打包清单和 Android arm64 Debug 构建通过。未在其他 Android 版本复验。
+
 ## 2026-12-26 iOS NativeSheet 控件拖动与 Tabs 下划线
 
 - 在 iPhone 17 Pro 模拟器（iOS 26.4.1）复现 Slider、ColorPicker 与 Sheet 同时拖动。NativeSheet 按触摸起点识别可用调节柄及所在轨道，在面板离开窗口时移除识别器。已验证横向、区间、竖向和系统滑块、内嵌与 Popover 色区及色相条。禁用滑块处滚动、抓手切档、标题下拉关闭正常。未在其他 iOS 版本或真机复验。升级 NSH 时需核对调节柄的无障碍特征与轨道层级。

@@ -16,6 +16,10 @@
 
 `ui::sheet()` 返回共享面板。使用 `ui::native_sheet()` 时，iOS 默认采用 PageSheet，设置 `.form(true)` 使用 FormSheet。Android 和桌面使用 `nsh_base::sheet`，按档位映射高度。它与 Select 的共享面板共用抓手和主题圆角，拖动时遮罩一起变淡，关闭动画从松手时的偏移继续。直接使用 `ui::sheet()` 仍沿用 nsh-ui。
 
+Android 的原生 Slider 从按下到松手或取消由系统 SeekBar 跟踪，斜拖时外层滚动区和 Sheet 不会接管。需滚动页面或切换面板高度时，可从滑块外起拖。禁用的滑块不保留触摸。
+
+Android 的 NativeSheet 配置了停靠档位时，超过最高档仍可上拉回弹。面板底色延伸到回弹时露出的区域，随 `.panel_background(...)` 更新，不增加底部内边距，也不改变 `.edge_to_edge(true)` 的可滚动范围。
+
 iOS 的 NativeSheet 内，从可用的 Slider、ColorPicker 色区或通道滑块起拖时，手势留给控件。内嵌和 Popover 取色器共用这一行为。标题、抓手和其他内容区域仍可按系统规则切换档位、关闭或滚动。
 
 iOS 15–18 上，NativeSheet 和原生 Select 面板在所属窗口的页面后方放置黑色衬底。拖到较高档位时，UIKit 缩小后方页面并切换白色状态栏文字，露出的区域为黑色。关闭时移除衬底，窗口底色保持不变。iOS 26 及以上沿用系统行为。
