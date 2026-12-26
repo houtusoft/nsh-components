@@ -128,9 +128,9 @@ pub use nsh_ui::{
     TableHeaderElement, TableHeaderProps, TableProps, TableRow, TableRowElement, TableRowProps,
     Textarea, TextareaApi, TextareaElement, TextareaEvent, TextareaProps, TimeField,
     TimeFieldElement, TimeFieldEvent, TimeFieldProps, TimeOfDay, TimePrecision, ToastAnswer,
-    ToastAnswerFuture, ToastAutoClose, ToastBuilder, ToastButton, ToastCloseButton, ToastDismiss,
-    ToastEntrance, ToastIcon, ToastKind, ToastOffset, ToastOptions, ToastPlacement, ToastResult,
-    Toaster, ToasterElement, ToasterEvent, ToasterOutlet, ToasterOutletElement, ToasterOutletProps,
+    ToastAnswerFuture, ToastAutoClose, ToastButton, ToastCloseButton, ToastDismiss, ToastEntrance,
+    ToastIcon, ToastKind, ToastOffset, ToastOptions, ToastPlacement, ToastResult, Toaster,
+    ToasterElement, ToasterEvent, ToasterOutlet, ToasterOutletElement, ToasterOutletProps,
     ToasterProps, Toggle, ToggleElement, ToggleEvent, ToggleGroup, ToggleGroupElement,
     ToggleGroupEvent, ToggleGroupItem, ToggleGroupItemElement, ToggleGroupItemProps,
     ToggleGroupProps, ToggleProps, ToggleVariant, Tooltip, TooltipElement, TooltipEvent,
@@ -161,8 +161,8 @@ pub use nsh_ui::{
     selection_bar_separator, separator, set_translator, sheet, sheet_close, sheet_content,
     sheet_description, sheet_footer, sheet_header, sheet_title, shimmer, skeleton, spinner,
     stepper, stepper_item, table, table_body, table_caption, table_cell, table_footer, table_head,
-    table_header, table_row, textarea, time_field, toast, toaster, toaster_outlet,
-    toggle_group_item, tooltip, tree,
+    table_header, table_row, textarea, time_field, toaster_outlet, toggle_group_item, tooltip,
+    tree,
 };
 
 // 官方选项卡和本库选项卡各有自己的选择上下文，子组件也按同一前缀区分。
@@ -199,6 +199,8 @@ pub mod native_select;
 pub use native_select::*;
 pub mod native_sheet;
 pub use native_sheet::*;
+mod toast;
+pub use toast::*;
 pub mod native_toast;
 pub use native_toast::*;
 pub mod search_field;

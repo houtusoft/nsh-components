@@ -4,12 +4,17 @@ use nsh_core::prelude::*;
 use std::time::Duration;
 
 pub fn render() -> impl IntoElement {
+    let hint = if cfg!(target_os = "ios") {
+        "左右轻扫或向下滑动可关闭提示，短距离拖动后松手可回弹。"
+    } else {
+        "信息、成功、警告和错误图标跟随主题语义色。"
+    };
     let show_native_preview = signal(false);
 
     view()
         .gap_4()
         .child(
-            section_desc("基础 Toast（六种语义）", "自绘 Toast 完全使用 nsh-ui::Toaster。").child(
+            section_desc("基础 Toast（六种语义）", hint).child(
                 ui::card_content().gap_3().child(
                     row()
                         .child(

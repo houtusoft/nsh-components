@@ -115,8 +115,14 @@ fn example() -> impl IntoElement {
 }
 ```
 
+信息、成功、警告和错误图标分别使用主题的 `info`、`success`、`warning` 和 `destructive`。普通提示默认没有图标，加载态保留转圈动画。可用 `ui::toaster().render_icon(...)` 自定义图标。
+
+iOS 上，手指从提示卡片起拖时，NativeSheet 不会同时拖动。默认底部提示可下滑关闭，也可向左或向右滑动关闭。横拖不足 50 pt 且没有快速甩动时，卡片回到原位。手势只关闭触摸的那一条，卡片上的操作按钮仍可点击。
+
+使用 `ui::toast()` 和 `ui::toaster()` 配对启用 iOS 横滑。`ui::ToastBuilder` 在 iOS 上包装上游构建器，保留链式配置和 `ToastAnswer` 返回值。直接通过 `nsh_ui::toast()` 创建的提示不注册横滑。自定义 `.test_id(...)` 时应为不同卡片使用不同标识，避免手势无法区分目标。Android 和桌面沿用上游手势。
+
 使用相同的 ID 可以原位更新提示。`ui::dismiss_toast(Some("refresh"))` 关闭指定提示，`ui::dismiss_toast(None)` 关闭全部。更多用法见 [Toaster 示例](../src/gallery/pages/toaster.rs)。
 
 ## 验证
 
-运行 `cargo test --features gallery --test dialogs`。无界面测试验证公开类型、取消和保存、危险操作、原生请求与答复、面板底色和回弹补色、提示在面板内的归属与关闭后的恢复、栈内返回和面板关闭。交叉编译不能确认原生显示效果、焦点恢复、键盘遮挡、系统手势交接或窗口切换。请分别记录实际设备和桌面后端结果。
+运行 `cargo test --features gallery --test dialogs`。无界面测试验证公开类型、取消和保存、危险操作、原生请求与答复、面板底色和回弹补色、提示图标的语义色、面板内的归属与关闭后的恢复、栈内返回和面板关闭。交叉编译不能确认原生显示效果、焦点恢复、键盘遮挡、系统手势交接或窗口切换。请分别记录实际设备和桌面后端结果。

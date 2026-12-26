@@ -1,5 +1,8 @@
 #import "native_sheet.h"
 
+extern BOOL NSHCToastSwipe(UIGestureRecognizer *gesture);
+extern BOOL NSHCToastHit(UIView *hit);
+
 @interface NSHCSheetBackdropAnchor : UIView
 @property(nonatomic, strong) UIView *backdrop;
 @end
@@ -37,7 +40,7 @@ UIView *NSHSheetBackdropAnchor(void) {
 
 @implementation NSHCSheetControlDrag
 - (BOOL)canPreventGestureRecognizer:(UIGestureRecognizer *)other {
-    return [other isKindOfClass:UIPanGestureRecognizer.class] &&
+    return [other isKindOfClass:UIPanGestureRecognizer.class] && !NSHCToastSwipe(other) &&
            [self.view isDescendantOfView:other.view];
 }
 
@@ -50,6 +53,7 @@ static BOOL enabledThumb(UIView *view) {
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gesture shouldReceiveTouch:(UITouch *)touch {
     UIView *hit = touch.view;
     if (!hit || [hit isKindOfClass:UIScrollView.class]) return NO;
+    if (NSHCToastHit(hit)) return YES;
     if ([hit isKindOfClass:UISlider.class]) return ((UISlider *)hit).enabled;
     if (enabledThumb(hit)) return YES;
     // NSH 色区与通道滑块直接包含调节柄。普通 Slider 的调节柄位于

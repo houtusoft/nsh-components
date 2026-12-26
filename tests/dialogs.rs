@@ -369,3 +369,74 @@ mod gallery_tests {
         app.wait_for("最近结果：归档").unwrap();
     }
 }
+
+#[test]
+fn toast_icons_follow_semantic_tokens_on_in_place_updates() {
+    use nsh_components::theme;
+    use nsh_core::{
+        MountItem,
+        canvas::{CanvasOp, Paint},
+        prelude::*,
+    };
+    use std::sync::{Arc, Mutex};
+
+    #[component]
+    fn Kinds() -> impl IntoElement {
+        theme::provide_theme_scope(
+            theme::ScopeTokens::new()
+                .set("info", "#2355dd")
+                .set("success", "#127744")
+                .set("warning", "#bb6611")
+                .set("destructive", "#dd2233"),
+        );
+        let mut page = view();
+        for (name, kind) in [
+            ("信息", ui::ToastKind::Info),
+            ("成功", ui::ToastKind::Success),
+            ("警告", ui::ToastKind::Warning),
+            ("错误", ui::ToastKind::Error),
+        ] {
+            page = page.child(
+                view()
+                    .on_press(move || {
+                        ui::toast("消息").id("message").kind(kind).show();
+                    })
+                    .child(name),
+            );
+        }
+        page.child(ui::toaster())
+    }
+    let mut config = nsh_engine::EngineConfig::new(nsh_testing::windowed_root::<Kinds>());
+    config.clock = nsh_engine::Clock::manual(std::time::SystemTime::now());
+    let mut app = nsh_testing::Headless::start(config).unwrap();
+    let colors = Arc::new(Mutex::new(Vec::new()));
+    let observed = colors.clone();
+    app.observe(move |_, batch| {
+        for item in &batch.items {
+            if let MountItem::Canvas { drawing, .. } = item {
+                for op in &drawing.ops {
+                    if let CanvasOp::StrokeStyle(Paint::Color(color)) = op {
+                        observed.lock().unwrap().push(color.0);
+                    }
+                }
+            }
+        }
+    });
+    app.first_render().unwrap();
+    for (name, color) in [
+        ("信息", 0x2355ddff),
+        ("成功", 0x127744ff),
+        ("警告", 0xbb6611ff),
+        ("错误", 0xdd2233ff),
+    ] {
+        colors.lock().unwrap().clear();
+        app.press(&format!("text:{name}")).unwrap();
+        app.run_for(std::time::Duration::from_millis(250)).unwrap();
+        let seen = colors.lock().unwrap();
+        assert!(
+            seen.contains(&color),
+            "{name} {seen:x?} {:?}",
+            app.screen().texts()
+        );
+    }
+}

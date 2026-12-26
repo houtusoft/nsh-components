@@ -20,6 +20,7 @@ nsh-components/
 │   │   ├── native_list/       NativeList 跨平台模型、Basic 分组列表（NSH Item）、取色弹层与 iOS UICollectionView List（mod.rs / basic.rs / basic.m / color.rs / ios.rs / table.m）
 │   │   ├── native_select/     NativeSelect（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，mod.rs / ios.rs / android.rs / Select.m / Select.h，与 NativeList 共用 iOS 滚轮弹层）
 │   │   ├── native_sheet.rs    NativeSheet（iOS 原生 PageSheet/FormSheet，非 iOS 回退通用 Sheet）
+│   │   ├── toast/             Toaster 语义图标与 iOS 卡片横滑手势
 │   │   ├── native_toast/      移动端原生 Toast 桥接与扩展口子（mod.rs / ios.rs / android.rs）
 │   │   ├── search_field.rs    SearchField（InputGroup 预设）
 │   │   ├── tabs.rs            水平 Tabs（nsh-base 选中跟踪、nsh-ui 主题令牌、胶囊与下划线）
