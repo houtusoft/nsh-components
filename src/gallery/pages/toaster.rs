@@ -134,15 +134,15 @@ pub fn render() -> impl IntoElement {
                 ui::card_content()
                     .gap_3()
                     .when(MOBILE, |v| {
-                        v.child(
-                            ui::switch()
-                                .checked(native)
-                                .on_change(move |value: &bool| {
-                                    reset();
-                                    native.set(*value);
-                                })
-                                .child("使用 Native Toast"),
-                        )
+                        v.child(ui::system_switch(
+                            "使用 Native Toast",
+                            move || native.get(),
+                            false,
+                            move |value| {
+                                reset();
+                                native.set(value);
+                            },
+                        ))
                     })
                     .child(examples)
                     .when(MOBILE, |v| {
