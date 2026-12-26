@@ -62,6 +62,8 @@ nsh-build --project-root examples/gallery dev android
 
 选择已授权且在线的 adb 设备。Debug 只构建所选设备的 ABI。也可在 Android Studio 打开 `examples/gallery/platform/android/`，使用随工程提供的 Gradle Wrapper。两端 IDE 找不到工具时，可将 `NSH_BUILD_BIN` 设置为本机 nsh-build 可执行文件的绝对路径。
 
+Gallery 在 Android 主清单启用 `android:enableOnBackInvokedCallback="true"`。使用支持该字段的 nsh-build 时，即使 NSH 版本不变，也可以用 `nsh-build --project-root examples/gallery upgrade android` 补齐缺省值。Android 13 起 NSH 处理系统返回回调，Android 14 起支持手势预览。验收时从子页侧滑回首页，再滑一次应能回到桌面。Sheet 内有子页时，应先返回上一级，弹窗或菜单打开时应先关闭弹层。Android 14 及以上分别检查 Stack Sheet 子页、根页和 Select 面板。子页返回预览期间面板应保持原位，根页和 Select 确认关闭时应继续向下退出。取消后恢复原位。另测键盘展开时先收起键盘。
+
 ### 只编译与官方 CLI
 
 ```sh
@@ -70,6 +72,15 @@ nsh-build --project-root examples/gallery build android --no-install
 ```
 
 以上命令编译 Release 并跳过安装。iOS 目标为 iphoneos，仍可能需要签名。交互终端中省略 `--no-install` 会进入设备选择，可能安装同标识的 Release 应用。构建缓存和导出的分发包分别位于 `examples/gallery/target/`、`examples/gallery/dist/`，Android 工程另有自己的 build 目录。
+
+移动端 `build` 默认从应用中剥离非必要的原生符号。调试时可追加 `--keep-symbols`，Android 通用 APK 的体积会显著增加。需要发布包和匹配的独立符号时直接执行以下命令。
+
+```sh
+nsh-build --project-root examples/gallery package android
+nsh-build --project-root examples/gallery package ios
+```
+
+Android 默认在 `examples/gallery/dist/android/local/` 导出通用 `app-release.apk`、arm64-v8a、armeabi-v7a、x86_64 三个独立 APK、AAB 和 `native-debug-symbols.zip`。开发签名仅用于本地验收。配置正式签名后改用 `dist/android/distribution/` 的 APK 分发，AAB 供 Google Play 使用，调试符号单独归档。iOS 默认使用 debugging 导出，只有描述文件允许的设备可安装 IPA。保留对应的 xcarchive 和 dSYM。
 
 ```sh
 (cd examples/gallery && nsh build)

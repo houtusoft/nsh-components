@@ -32,6 +32,8 @@ iOS 15–18 上，NativeSheet 和原生 Select 面板在所属窗口的页面后
 
 Android 系统返回键先到达弹窗。每个推入的页面在自身内容中挂载一个返回处理器，处理器随页面卸载。多层时优先处理最后挂载的页面，根页不挂载，返回会关闭面板。遮罩和允许的下滑仍直接关闭面板。其他平台忽略该处理器。
 
+Android 14 及以上启用预测性返回时，NativeSheet 在所属弹窗注册手势回调。栈内有子页时，侧滑期间整张面板保持原位，确认后只退一页。根页和 Select 的共享底部面板保留下移、缩放和淡出预览，确认后从最后一帧继续关闭。取消手势或受控面板拒绝关闭时恢复原位。Android 13 及以下沿用原有返回处理。直接使用上游 `ui::sheet()` 的行为不变。
+
 ```rust
 let pop = move || detail.set(false);
 let page = nsh_base::nav_page()
@@ -161,7 +163,7 @@ fn save() -> impl IntoElement {
 - `Loading` 使用居中的系统进度控件和主题主色，不拦截下层操作。它默认持续到下一条消息、主动关闭或所属作用域销毁，被替换后不会再次出现。通过 `.duration(Duration::from_secs(3))` 可指定任意提示的时长。
 - iOS 顶部胶囊可逐条上滑关闭，短拖后回弹。成功显示蓝色对勾，错误显示红色叉号，开启「减少动态效果」时跳过描边动画。普通、信息和警告仅显示文字。Android 使用一个不可触摸的 PopupWindow 显示最新有效提示和应用图标，不进入系统 Toast 队列。
 - `.icon_spacing(20)` 设置单条短提示的图文间距，范围 0–64。iOS 默认为 16 pt，短文案居中时实际间距可能更大。Android 默认为 12 dp。无图标提示和加载提示忽略此项。
-- 成功、警告、错误默认请求系统通知触感，`.haptics(false)` 可关闭。[旧款 iPhone](controls.md#旧款-iphone-的触感) 降级时三种通知使用相同的较重反馈。`native_toast_banner(options)` 跟随视图挂载。桌面回退到单条 Basic 提示。需要倒计时或撤销按钮时请用 `ui::toast()`。
+- 成功、警告、错误默认请求系统通知触感，`.haptics(false)` 可关闭。[旧款 iPhone](controls.md#旧款-iphone-的触感) 降级时，iOS 15 的 iPhone 6s Plus 对三种 Toast 均使用轻反馈，iPhone 6s 和初代 SE 保留原有力度。`native_toast_banner(options)` 跟随视图挂载。桌面回退到单条 Basic 提示。需要倒计时或撤销按钮时请用 `ui::toast()`。
 
 ## 验证
 

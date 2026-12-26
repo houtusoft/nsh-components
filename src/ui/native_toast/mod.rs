@@ -38,7 +38,7 @@ impl NativeToastKind {
 
     pub(super) fn feedback(self, enabled: bool) {
         if let Some(kind) = self.notification(enabled) {
-            crate::haptics::play(Haptic::Notification(kind));
+            crate::haptics::toast(kind);
         }
     }
 }

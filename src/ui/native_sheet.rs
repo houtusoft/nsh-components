@@ -35,13 +35,23 @@ pub(crate) fn register_ios(components: &nsh_platform_ios::Components) {
     );
 }
 
-#[derive(Clone, Default)]
-struct SheetBackHandlers(Rc<RefCell<Vec<BackAction>>>);
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(any(target_os = "android", test))]
+mod back;
+#[cfg(target_os = "android")]
+pub(crate) use android::register_android;
+
+#[derive(Clone)]
+struct SheetBackHandlers {
+    actions: Rc<RefCell<Vec<BackAction>>>,
+    page: Signal<bool>,
+}
 type BackAction = Rc<dyn Fn()>;
 
 impl SheetBackHandlers {
     fn pop_page(&self) -> bool {
-        let last = self.0.borrow().last().cloned();
+        let last = self.actions.borrow().last().cloned();
         if let Some(back) = last {
             back();
             return true;
@@ -68,9 +78,14 @@ fn on_sheet_back(back: impl Fn() + 'static) {
         return;
     };
     let back: Rc<dyn Fn()> = Rc::new(back);
-    handlers.0.borrow_mut().push(back.clone());
+    handlers.actions.borrow_mut().push(back.clone());
+    handlers.page.set(true);
     nsh_core::element::cleanup(move || {
-        handlers.0.borrow_mut().retain(|f| !Rc::ptr_eq(f, &back));
+        handlers
+            .actions
+            .borrow_mut()
+            .retain(|f| !Rc::ptr_eq(f, &back));
+        handlers.page.try_set(!handlers.actions.borrow().is_empty());
     });
 }
 
@@ -151,6 +166,32 @@ pub(super) fn bottom_sheet() -> nsh_base::SheetElement {
         .side(Placement::Bottom)
         .close_on_swipe(true)
         .backdrop_style(|s| s.bg(rgba(0x00000060)))
+}
+
+#[cfg(target_os = "android")]
+pub(super) fn back_anchor(
+    open: impl Fn() -> bool + Copy + 'static,
+    page: impl Fn() -> bool + 'static,
+    on_back: impl Fn() + 'static,
+) -> impl IntoElement {
+    let anchor = element_ref();
+    native("nsh-components/sheet-back")
+        .absolute()
+        .size(px(0.))
+        .element_ref(&anchor)
+        .prop("page", move || nsh_core::JsonValue::Bool(page()))
+        .prop("open", move || nsh_core::JsonValue::Bool(open()))
+        .on_native_event(move |e: &nsh_core::element::NativeEvent| {
+            if e.name.as_ref() == "back" && open() {
+                on_back();
+                // 受控面板可以拒绝关闭。等上层处理完请求，再决定是否复位。
+                nsh_core::element::request_animation_frame(move |_| {
+                    if open() {
+                        anchor.command("restore", nsh_core::JsonValue::Null);
+                    }
+                });
+            }
+        })
 }
 
 pub(super) fn panel_style(s: StyleRefinement) -> StyleRefinement {
@@ -241,11 +282,32 @@ pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl
         )
         .into_element()
     } else {
-        let handlers = SheetBackHandlers::default();
+        let handlers = SheetBackHandlers {
+            actions: Default::default(),
+            page: signal(false),
+        };
         if os() == Os::Android {
             provide_context(handlers.clone());
         }
-        bottom_sheet()
+        #[cfg(target_os = "android")]
+        let back = {
+            let page = handlers.page;
+            let handlers = handlers.clone();
+            back_anchor(
+                move || open.get(),
+                move || page.get(),
+                move || {
+                    if !handlers.pop_page() {
+                        cx.emit(NativeSheetEvent::Cancel);
+                        cx.emit(NativeSheetEvent::OpenChange(false));
+                    }
+                },
+            )
+        };
+        let sheet = bottom_sheet();
+        #[cfg(target_os = "android")]
+        let sheet = sheet.child(back);
+        sheet
             .open(move || Some(open.get()))
             .close_on_swipe(move || close_on_swipe.get())
             .detents(move || detents.get())

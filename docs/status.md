@@ -1,5 +1,19 @@
 # 进度与验收
 
+## 2026-12-26 Android Sheet 预测返回与 Release 分包
+
+- Android 14 及以上的 NativeSheet 和 Select 共享面板按弹窗注册返回回调。Stack 子页返回时保持面板原位，根页确认关闭时保留最后的预览位移、缩放和淡出，直到退出结束。取消或拒绝关闭时恢复原位。
+- 通过新版 nsh-build 的 upgrade android 更新 Gallery 接入脚本，重复升级预览无需更新。实际 package android 生成 104.89 MB 通用 APK 和 arm64-v8a、armeabi-v7a、x86_64 三个独立 APK，分别为 39.10、25.30、42.60 MB。四份 APK 的签名、包名和版本一致，各原生库与 AAB 和独立调试符号的 Build ID 一致。使用本地开发签名，未发布。
+- 移动端 build 已分别验证默认剥离、--keep-symbols 和再次剥离。iOS 核对主程序签名与 dSYM UUID，Android 核对 arm64 库调试信息和 Build ID。
+- 默认 52 项、Gallery 123 项测试通过。示例配置、doctor、格式、full、示例包、工作区和双端严格 Clippy、发布清单检查通过。未安装到真机。Android 模拟器缺少系统镜像，仍需在 Android 14 及以上复测子页返回、根页关闭、取消手势、Select 和软键盘。
+
+
+## 2026-12-26 Android 预测性返回与 iOS 15 Toast 触感
+
+- Gallery 通过 `nsh-build --project-root examples/gallery upgrade android` 补齐预测性返回配置。NSH 0.11.0 版本不变，保留启动主题，重复升级没有写入。已核对 Android arm64 Debug APK 中的 `android:enableOnBackInvokedCallback` 为真。
+- iOS 15 的 iPhone 6s Plus 上，原生和 Basic Toast 的成功、警告和错误反馈改用轻档 `1519`，通用通知与其他机型保持原有行为。
+- 默认 50 项、Gallery 121 项测试通过，示例配置、doctor、格式、工作区和移动端严格 Clippy、Android arm64 与 iOS 无签名 Debug 构建通过。新包尚未在真机复测返回手势和旧机型震感。
+
 ## 2026-12-26 组织名称与 Gallery 应用标识更新
 
 - MIT 许可证的版权署名更新为 `ploytoy-org`，与仓库所属组织一致。

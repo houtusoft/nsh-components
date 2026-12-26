@@ -53,7 +53,7 @@ let slider = ui::slider_with_haptics(ui::SliderHaptics::Off)
 运行 iOS 15 的 iPhone 6s、6s Plus 和第一代 SE 通过 AudioToolbox 尝试播放短反馈。iPhone 7 和 7 Plus 即使运行 iOS 15 也保留 UIKit 的反馈。其他机型、模拟器和无法识别的设备沿用原路径。检测结果在进程内缓存。
 
 - 选择、轻触和柔和反馈使用 `1519`，包括开关、滑块、开启触感的按钮与选项卡。旧机型的系统滑块跨档后至少间隔 50 毫秒才再次反馈，数值更新不受限。
-- 中等、重、刚性反馈与原生 Toast 通知使用 `1520`。这两个系统 ID 没有公开的兼容性保证，设备可能没有响应，尤其是第一代 SE。
+- 中等、重、刚性反馈与通用通知使用 `1520`。iPhone 6s Plus 上的 Basic 和原生 Toast 单独使用轻档 `1519`，其余两款旧机型的 Toast 保留 `1520`。这两个系统 ID 没有公开的兼容性保证，设备可能没有响应，尤其是第一代 SE。
 - 组件原有的关闭选项仍然生效。直接调用上游 NSH 的触感接口时沿用上游行为。库通过 `package.metadata.nsh.ios.linkerArgs` 为 Xcode 声明 AudioToolbox。
 
 ### 控件交互

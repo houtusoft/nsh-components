@@ -666,7 +666,14 @@ impl NativeSelect {
         };
         let viewport = element_ref();
         let panel = self.clone();
-        super::native_sheet::bottom_sheet()
+        let sheet = super::native_sheet::bottom_sheet();
+        #[cfg(target_os = "android")]
+        let sheet = sheet.child(super::native_sheet::back_anchor(
+            move || open.get(),
+            || false,
+            move || open.set(false),
+        ));
+        sheet
             .open(move || Some(open.get()))
             .accessibility_label(self.placeholder.clone())
             .on_open_change(move |_: &nsh_base::SheetEvent| open.set(false))

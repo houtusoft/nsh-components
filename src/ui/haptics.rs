@@ -121,30 +121,62 @@ impl SliderGesture {
 }
 
 #[cfg(any(target_os = "ios", test))]
-fn needs_fallback(ios15: bool, machine: &[u8]) -> bool {
-    // iPhone 6s、6s Plus 和初代 SE。iPhone 7 系列仍使用 UIKit。
-    ios15 && matches!(machine, b"iPhone8,1" | b"iPhone8,2" | b"iPhone8,4")
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum IosFeedback {
+    System,
+    Legacy,
+    IPhone6sPlus,
+}
+
+#[cfg(any(target_os = "ios", test))]
+fn ios_feedback(ios15: bool, machine: &[u8]) -> IosFeedback {
+    match (ios15, machine) {
+        (true, b"iPhone8,2") => IosFeedback::IPhone6sPlus,
+        (true, b"iPhone8,1" | b"iPhone8,4") => IosFeedback::Legacy,
+        _ => IosFeedback::System,
+    }
 }
 
 #[cfg(target_os = "ios")]
-pub(super) fn legacy_ios() -> bool {
+fn device_feedback() -> IosFeedback {
     use std::{ffi::CStr, mem::MaybeUninit, sync::OnceLock};
 
-    static LEGACY: OnceLock<bool> = OnceLock::new();
-    *LEGACY.get_or_init(|| {
+    static DEVICE: OnceLock<IosFeedback> = OnceLock::new();
+    *DEVICE.get_or_init(|| {
         let ios15 = objc2::available!(ios = 15.0) && !objc2::available!(ios = 16.0);
         if !ios15 || cfg!(target_abi = "sim") {
-            return false;
+            return IosFeedback::System;
         }
         let mut info = MaybeUninit::<libc::utsname>::uninit();
         // uname 成功后各字段为以 NUL 结尾的字符串；失败或未知型号保留系统行为。
         if unsafe { libc::uname(info.as_mut_ptr()) } != 0 {
-            return false;
+            return IosFeedback::System;
         }
         let info = unsafe { info.assume_init() };
         let machine = unsafe { CStr::from_ptr(info.machine.as_ptr()) };
-        needs_fallback(ios15, machine.to_bytes())
+        ios_feedback(ios15, machine.to_bytes())
     })
+}
+
+#[cfg(target_os = "ios")]
+pub(super) fn legacy_ios() -> bool {
+    device_feedback() != IosFeedback::System
+}
+
+#[cfg(any(target_os = "ios", test))]
+fn toast_feedback(device: IosFeedback, kind: HapticNotification) -> Haptic {
+    if device == IosFeedback::IPhone6sPlus {
+        Haptic::Impact(HapticImpact::Light)
+    } else {
+        Haptic::Notification(kind)
+    }
+}
+
+pub(super) fn toast(kind: HapticNotification) {
+    #[cfg(target_os = "ios")]
+    play(toast_feedback(device_feedback(), kind));
+    #[cfg(not(target_os = "ios"))]
+    play(Haptic::Notification(kind));
 }
 
 #[cfg(any(target_os = "ios", test))]
@@ -187,8 +219,8 @@ mod tests {
     #[test]
     fn only_known_legacy_phones_on_ios_15_use_audio_services() {
         for model in ["iPhone8,1", "iPhone8,2", "iPhone8,4"] {
-            assert!(needs_fallback(true, model.as_bytes()));
-            assert!(!needs_fallback(false, model.as_bytes()));
+            assert_ne!(ios_feedback(true, model.as_bytes()), IosFeedback::System);
+            assert_eq!(ios_feedback(false, model.as_bytes()), IosFeedback::System);
         }
         for model in [
             "iPhone9,1",
@@ -201,7 +233,23 @@ mod tests {
             "x86_64",
             "",
         ] {
-            assert!(!needs_fallback(true, model.as_bytes()));
+            assert_eq!(ios_feedback(true, model.as_bytes()), IosFeedback::System);
+        }
+    }
+
+    #[test]
+    fn only_ios15_6s_plus_uses_light_toast_feedback() {
+        for kind in [Success, Warning, Error] {
+            let plus = ios_feedback(true, b"iPhone8,2");
+            assert_eq!(sound_id(toast_feedback(plus, kind)), Some(1519));
+            for device in [
+                ios_feedback(true, b"iPhone8,1"),
+                ios_feedback(true, b"iPhone8,4"),
+                ios_feedback(false, b"iPhone8,2"),
+                ios_feedback(true, b"iPhone9,2"),
+            ] {
+                assert_eq!(toast_feedback(device, kind), Haptic::Notification(kind));
+            }
         }
     }
 
