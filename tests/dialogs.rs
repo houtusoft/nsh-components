@@ -27,12 +27,19 @@ fn android_sheet_stretch_follows_panel_background() {
     #[component]
     fn Panel() -> impl IntoElement {
         let dark = signal(false);
+        let custom = signal(false);
         ui::native_sheet()
             .open(true)
             .detents(vec![SheetDetent::Medium, SheetDetent::Large])
             .panel_background(move || {
                 Some(rgb(if dark.get() { 0x112233 } else { 0xeeeeff }).into())
             })
+            .stretch_background(move || custom.get().then(|| rgb(0xaa3366).into()))
+            .child(
+                view()
+                    .on_press(move || custom.set(!custom.get_untracked()))
+                    .child("独立底色"),
+            )
             .child(
                 view()
                     .on_press(move || dark.set(true))
@@ -51,7 +58,7 @@ fn android_sheet_stretch_follows_panel_background() {
                 && matches!(style.background_color.0, 0xeeeeffff | 0x112233ff)
             {
                 let fill = style.effects.as_ref().unwrap().box_shadows[0];
-                assert_eq!(fill.color, style.background_color);
+                assert!(fill.color == style.background_color || fill.color.0 == 0xaa3366ff);
                 assert_eq!(fill.blur, px(0.));
                 assert!(fill.offset_y >= px(41.9));
                 observed.lock().unwrap().push(fill.color.0);
@@ -60,9 +67,82 @@ fn android_sheet_stretch_follows_panel_background() {
     });
     app.first_render().unwrap();
     app.press("text:切换底色").unwrap();
+    assert_eq!(colors.lock().unwrap().last(), Some(&0x112233ff));
+    app.press("text:独立底色").unwrap();
+    assert_eq!(colors.lock().unwrap().last(), Some(&0xaa3366ff));
+    app.press("text:独立底色").unwrap();
     let colors = colors.lock().unwrap();
     assert_eq!(colors.first(), Some(&0xeeeeffff));
     assert_eq!(colors.last(), Some(&0x112233ff));
+}
+
+#[test]
+fn native_sheet_hosts_the_single_toast_stack_until_closed() {
+    use nsh_core::{
+        platform::{Idiom, Os},
+        prelude::*,
+    };
+    use std::time::Duration;
+
+    #[component]
+    fn ToastSheet() -> impl IntoElement {
+        let open = signal(true);
+        view()
+            .flex_1()
+            .child(
+                ui::native_sheet()
+                    .open(open)
+                    .accessibility_label("通知面板")
+                    .on_open_change(move |next: &bool| open.set(*next))
+                    .child(
+                        view()
+                            .on_press(|| {
+                                ui::toast("操作完成").show();
+                            })
+                            .child("显示提示"),
+                    )
+                    .child(view().on_press(move || open.set(false)).child("收起面板")),
+            )
+            .child(ui::toaster())
+    }
+
+    for os in [Os::Android, Os::Ios] {
+        let mut cfg = nsh_engine::EngineConfig::new(nsh_testing::windowed_root::<ToastSheet>());
+        cfg.clock = nsh_engine::Clock::manual(std::time::SystemTime::now());
+        cfg.environment.os = os;
+        cfg.environment.idiom = Idiom::Phone;
+        let mut app = nsh_testing::Headless::start(cfg).unwrap();
+        app.first_render().unwrap();
+        let settle = Duration::from_millis(600);
+        app.run_for(settle).unwrap();
+        app.press("text:显示提示").unwrap();
+        app.run_for(settle).unwrap();
+        let screen = app.screen();
+        assert_eq!(
+            screen
+                .texts()
+                .iter()
+                .filter(|t| t.trim() == "操作完成")
+                .count(),
+            1
+        );
+        let modal = screen.id("role:dialog[通知面板]").unwrap();
+        let mut at = screen.id("role:alert[操作完成]").unwrap();
+        let nodes = screen.layout_nodes();
+        while at != modal {
+            let node = nodes.iter().find(|n| n.id == at).expect("提示应挂在面板内");
+            assert_ne!(node.parent, at, "{os:?}");
+            at = node.parent;
+        }
+        app.press("text:收起面板").unwrap();
+        app.run_for(settle).unwrap();
+        assert!(app.screen().id("text:显示提示").is_err(), "{os:?}");
+        assert!(
+            app.screen().id("role:alert[操作完成]").is_ok(),
+            "{os:?} {:?}",
+            app.screen().texts()
+        );
+    }
 }
 
 #[cfg(feature = "gallery")]

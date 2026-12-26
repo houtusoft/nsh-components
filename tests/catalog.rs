@@ -141,3 +141,53 @@ fn android_sheet_sections_reopen_with_current_content() {
         app.wait_for("text:调试分区").unwrap();
     }
 }
+
+#[test]
+fn android_gallery_sheet_stretch_matches_page_in_both_themes() {
+    use nsh_core::{MountItem, platform::ColorScheme};
+    use std::sync::{Arc, Mutex};
+
+    for (scheme, expected) in [
+        (ColorScheme::Light, 0xf2f2f7ff),
+        (ColorScheme::Dark, 0x000000ff),
+    ] {
+        for nested in [false, true] {
+            let mut cfg = EngineConfig::new(nsh_testing::windowed_root::<Browser>());
+            cfg.viewport = nsh_core::Size::new(px(420.), px(1000.));
+            cfg.environment.os = Os::Android;
+            cfg.environment.idiom = Idiom::Phone;
+            cfg.environment.color_scheme = scheme;
+            cfg.clock = nsh_engine::Clock::manual(std::time::SystemTime::now());
+            let mut app = Headless::start(cfg).unwrap();
+            let fill = Arc::new(Mutex::new(None));
+            let observed = fill.clone();
+            app.observe(move |_, batch| {
+                for item in &batch.items {
+                    if let MountItem::ViewStyle { style, .. } = item
+                        && let Some(effects) = &style.effects
+                        && let Some(shadow) = effects
+                            .box_shadows
+                            .iter()
+                            .find(|s| s.offset_y >= px(41.9) && s.blur == px(0.))
+                    {
+                        *observed.lock().unwrap() =
+                            Some((style.background_color.0, shadow.color.0));
+                    }
+                }
+            });
+            app.first_render().unwrap();
+            if nested {
+                app.press("text:分区嵌套 NativeSheet").unwrap();
+                app.press("text:组件示例").unwrap();
+            } else {
+                app.press("text:以 NativeSheet 打开调试首页").unwrap();
+            }
+            app.run_for(std::time::Duration::from_millis(400)).unwrap();
+            assert_eq!(
+                *fill.lock().unwrap(),
+                Some((expected, expected)),
+                "{scheme:?}, nested={nested}"
+            );
+        }
+    }
+}

@@ -234,6 +234,16 @@ UINavigationController *NSHShowSelectPanel(UIViewController *vc, NSDictionary *s
     BOOL start = [align isEqual:@"start"];
     if (self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft) start = !start;
     CGFloat x = [align isEqual:@"center"] ? width / 2. : (start ? inset : width - inset);
+    // iOS 26 起由 UIKit 提起并隐藏触发器，沿用原来的中心锚点。
+    if (@available(iOS 26.0, *)) {
+        return CGPointMake(x, CGRectGetMidY(self.bounds));
+    }
+    // 旧版 Dropdown 展开时仍能看到触发器，菜单贴着空间更充足的一侧。
+    if (self.selectionState[@"actions"] && self.window) {
+        CGRect trigger = [self convertRect:self.bounds toView:self.window];
+        BOOL below = CGRectGetMidY(trigger) <= CGRectGetMidY(self.window.safeAreaLayoutGuide.layoutFrame);
+        return CGPointMake(x, below ? CGRectGetMaxY(self.bounds) : CGRectGetMinY(self.bounds));
+    }
     return CGPointMake(x, CGRectGetMidY(self.bounds));
 }
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionAnimating>)animator {

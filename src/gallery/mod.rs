@@ -643,6 +643,7 @@ fn debug_panel_stack(
                 let close_rc: std::rc::Rc<dyn Fn()> = std::rc::Rc::new(dismiss);
                 ui::native_sheet()
                     .edge_to_edge(nsh_core::element::os() == nsh_core::platform::Os::Android)
+                    .panel_background(|| Some(page_bg()))
                     .open(panel_sheet_open)
                     .grabber(false)
                     .detents(vec![SheetDetent::Fraction(Percentage(0.85))])
