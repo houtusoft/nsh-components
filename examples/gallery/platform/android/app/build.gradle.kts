@@ -8,11 +8,11 @@ val mobileAbis = setOf("arm64-v8a", "armeabi-v7a", "x86_64")
 val developmentAbi = providers.gradleProperty("nsh.devAbi").orNull
 
 android {
-    namespace = "com.houtusoft.nshcomponents.example"
+    namespace = "com.ploytoyorg.nshcomponents.example"
     compileSdk = 36
     ndkVersion = "27.0.12077973"
     defaultConfig {
-        applicationId = "com.houtusoft.nshcomponents.example"
+        applicationId = "com.ploytoyorg.nshcomponents.example"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -32,7 +32,7 @@ android {
     }
     buildTypes {
         debug {
-            if (!"com.houtusoft.nshcomponents.example".endsWith(".nshdebug")) applicationIdSuffix = ".nshdebug"
+            if (!"com.ploytoyorg.nshcomponents.example".endsWith(".nshdebug")) applicationIdSuffix = ".nshdebug"
             ndk.abiFilters += developmentAbi?.let {
                 require(it in mobileAbis) { "当前工程未启用 Android ABI $it" }
                 setOf(it)

@@ -1,6 +1,6 @@
 {
   "name": "nsh-components-example",
-  "id": "com.houtusoft.nshcomponents.example",
+  "id": "com.ploytoyorg.nshcomponents.example",
   "version": "0.1.0",
   "build": 1,
   "theme": "theme.json",

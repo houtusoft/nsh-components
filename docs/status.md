@@ -1,5 +1,11 @@
 # 进度与验收
 
+## 2026-12-26 组织名称与 Gallery 应用标识更新
+
+- MIT 许可证的版权署名更新为 `ploytoy-org`，与仓库所属组织一致。
+- Gallery 的 NSH、Android 和 iOS 应用标识统一为 `com.ploytoyorg.nshcomponents.example`，Debug 保留 `.nshdebug` 后缀。
+- 示例配置检查和 `nsh-build doctor` 通过。Android arm64-v8a Debug APK 与 iOS arm64 无签名 Debug 应用构建通过，已核对两端产物中的应用标识。未安装应用或验证真机签名。
+
 ## 2026-12-26 Basic Toast 通知触感
 
 - Basic 与原生 Toast 共用通知触感。移动端仅成功、警告和错误默认反馈，支持按条设置 `.haptics(false)`。同 ID 从加载更新为成功时仅在成功时反馈。桌面端统一使用 `ui::ToastBuilder`，保留上游显示和手势，不发送震动。
@@ -325,8 +331,8 @@
   - 工作区配置与格式：`python3 examples/check.py`（2 项通过）、`cargo fmt --all --check` 通过、`nsh-build --project-root examples/gallery doctor` 通过（识别 NSH 0.10.1 与两端模板 3 / 协议 2）。
   - 单元与 Headless 集成测试：默认特性 10 项测试全部通过；开启 `gallery` 共 47 项测试全部通过（覆盖 63 项路由、桌面 `nav_stack` 与 `NativeSheet` 跨平台回退/iOS 原生通道、主题对比度、`NativeList` 推入/拒绝/编辑/`ColorPicker` 行联动、表单/弹层/菜单/原生弹窗请求等）。
   - 编译与静态分析：`--features full`、`nsh-components-example`、全工作区严格 `clippy --all-targets --all-features -- -D warnings`、iOS 模拟器目标（`aarch64-apple-ios-sim`）与 Android 目标（`aarch64-linux-android`）均零告警通过。
-- **iOS 18 交互返回临时补丁与真机核对**：针对 iOS 18.7.8 真机（iPhone 13 Pro）上 `headerLargeTitle` 页面滚动折叠后交互侧滑返回时大标题提前弹出与导航栏失透的问题（已提交上游 [longbridge/nsh#6855](https://github.com/longbridge/nsh/issues/6855)），在 `houtusoft/nsh` 基于 `v0.10.1` 维护极简补丁分支 `patch/v0.10.1-ios18-nav`（仅将 `RootView::observe_keyboard` 对 `keyboardLayoutGuide` 的访问限定在 iOS 26+，并保持内部 `nsh-*` 依赖指向 crates.io `0.10.1` 避免重复 crate），根 `Cargo.toml` 通过 `[patch.crates-io]` 引用，且 `nsh-build` 会透传至移动端生成的 `Cargo.toml`。此前同份 `surface.rs` 补丁已在 iPhone 13 Pro（iOS 18.7.8）真机验证修复有效；切换为远程 git 补丁后已验证 `cargo check`（`aarch64-apple-ios-sim` / `aarch64-apple-ios`）、`nsh-build inspect ios`（生成 `Cargo.lock` 中所有 `nsh-*` 零重复且解析至 `#b5c32b9f`）、`python3 examples/check.py`、`cargo fmt --all --check`、默认与 `gallery` 测试、全工作区严格 `clippy` 均通过。
-- **组织迁移与标识更新**：已将仓库、`nsh-build`、`app-scripts` 与临时 `nsh` 补丁仓统一迁至 `houtusoft` 组织，`examples/gallery` 应用标识更新为 `com.houtusoft.nshcomponents.example`（Debug 为 `com.houtusoft.nshcomponents.example.nshdebug`），并通过 `nsh-build init` 隔离生成同步了受管脚本与 `LICENSE`。
+- **iOS 18 交互返回临时补丁与真机核对**：针对 iOS 18.7.8 真机（iPhone 13 Pro）上 `headerLargeTitle` 页面滚动折叠后交互侧滑返回时大标题提前弹出与导航栏失透的问题（已提交上游 [longbridge/nsh#6855](https://github.com/longbridge/nsh/issues/6855)），当时在 `nsh` 的临时补丁仓中基于 `v0.10.1` 维护极简补丁分支 `patch/v0.10.1-ios18-nav`（仅将 `RootView::observe_keyboard` 对 `keyboardLayoutGuide` 的访问限定在 iOS 26+，并保持内部 `nsh-*` 依赖指向 crates.io `0.10.1` 避免重复 crate），根 `Cargo.toml` 通过 `[patch.crates-io]` 引用，且 `nsh-build` 会透传至移动端生成的 `Cargo.toml`。此前同份 `surface.rs` 补丁已在 iPhone 13 Pro（iOS 18.7.8）真机验证修复有效；切换为远程 git 补丁后已验证 `cargo check`（`aarch64-apple-ios-sim` / `aarch64-apple-ios`）、`nsh-build inspect ios`（生成 `Cargo.lock` 中所有 `nsh-*` 零重复且解析至 `#b5c32b9f`）、`python3 examples/check.py`、`cargo fmt --all --check`、默认与 `gallery` 测试、全工作区严格 `clippy` 均通过。
+- **组织迁移与标识更新**　本仓库、`nsh-build`、`app-scripts` 与临时 `nsh` 补丁仓当时迁至同一组织，并同步更新了 Gallery 应用标识、受管脚本和 `LICENSE`。
 - **未覆盖范围**：切换为远程 git 补丁与新应用标识后本轮未重新向 iOS 真机/模拟器安装运行，亦未在 Android 真机及桌面真实窗口中启动运行态 UI。
 
 ---
