@@ -70,6 +70,6 @@ Gallery 示例应用或业务应用
 
 ## 后续扩展
 
-- 原生 Toast 通过 `ui::native_toaster()` 挂载窗口锚点。iOS 的 `Banner.m` 将原生视图添加到锚点所在窗口，Android 的 NativeSheet 在面板中挂载独立出口。每个表面只展示最新一条，桌面使用已有 Toaster。
+- 原生 Toast 通过 `ui::native_toaster()` 挂载窗口锚点。iOS 的 `Banner.m` 将原生视图添加到锚点所在窗口，Android 的 NativeSheet 在面板中挂载独立出口。移动端按表面维护独立计时的消息栈，iOS 按消息 ID 复用视图，Android 只为最上层创建窗口。桌面使用已有 Toaster 的固定 ID。
 - 桌面系统菜单可通过 NSH 0.11 原生能力 `nsh_core::element::menus` 与 `nsh_core::element::desktop::set_menu_bar` 直接接入。
 - Rust 组件、示例与平台回归稳定后，再在同一主包增加可选 TSX 适配。未实现的能力见[完整设计](superpowers/specs/2026-12-17-nsh-components-design.md)。

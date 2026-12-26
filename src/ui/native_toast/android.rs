@@ -19,6 +19,7 @@ struct AndroidToast {
     root: GlobalRef,
     popup: Option<GlobalRef>,
     pending: Option<proxy::Proxy>,
+    visible: Option<JsonValue>,
 }
 
 fn display(
@@ -51,6 +52,7 @@ fn display(
 
 impl AndroidToast {
     fn clear(&mut self, env: &mut JNIEnv<'_>) -> Result<()> {
+        self.visible = None;
         self.pending = None;
         if let Some(popup) = self.popup.take() {
             env.call_method(popup, "dismiss", "()V", &[])?;
@@ -59,6 +61,10 @@ impl AndroidToast {
     }
 
     fn present(&mut self, env: &mut JNIEnv<'_>, value: Option<&JsonValue>) -> Result<()> {
+        // 底层消息到期时，保留顶层窗口和正在播放的淡入动画。
+        if self.visible.as_ref() == value {
+            return Ok(());
+        }
         self.clear(env)?;
         let Some(m) = value.filter(|m| m.is_object()) else {
             return Ok(());
@@ -163,11 +169,16 @@ impl AndroidToast {
             })],
         )?;
         env.call_method(&label, "setTextSize", "(F)V", &[Float(14.)])?;
+        let spacing = if loading {
+            12.
+        } else {
+            m["iconSpacing"].as_f64().unwrap_or(12.) as f32
+        };
         env.call_method(
             &label,
             "setPaddingRelative",
             "(IIII)V",
-            &[Int(px(12.)), Int(0), Int(0), Int(0)],
+            &[Int(px(spacing)), Int(0), Int(0), Int(0)],
         )?;
         env.call_method(&label, "setMaxWidth", "(I)V", &[Int(px(264.))])?;
         env.call_method(&label, "setMaxLines", "(I)V", &[Int(3)])?;
@@ -223,6 +234,7 @@ impl AndroidToast {
             &[Object(task.as_obj())],
         )?;
         self.pending = Some(task);
+        self.visible = Some(m.clone());
         Ok(())
     }
 }
@@ -262,6 +274,7 @@ pub(crate) fn register_android(components: &Components) {
                 root,
                 popup: None,
                 pending: None,
+                visible: None,
             })
         }),
     );

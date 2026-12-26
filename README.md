@@ -13,7 +13,7 @@
   - `Link`：基于 `nsh_base::link()` 的轻量主题超链接。
   - `SearchField`：基于 `nsh-ui::InputGroup` 的搜索框预设函数。
   - [Tabs](#tabs-与官方-nshtabs) 提供胶囊和下划线两种水平选项卡。
-  - 移动端原生扩展：`system_button`（含 iOS 26 Glass / ProminentGlass）、`system_switch`、`system_slider`、`native_select`（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，桌面自动回退 `nsh-ui::Select`），以及 [原生 Toast](docs/dialogs.md#原生-toast)（`native_toast` / `native_toaster`）。iOS 使用可上滑关闭的顶部胶囊，Android 在当前窗口底部即时替换消息。两端均支持居中加载提示。
+  - 移动端原生扩展：`system_button`（含 iOS 26 Glass / ProminentGlass）、`system_switch`、`system_slider`、`native_select`（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，桌面自动回退 `nsh-ui::Select`），以及 [原生 Toast](docs/dialogs.md#原生-toast)（`native_toast` / `native_toaster`）。iOS 顶部胶囊可逐条上滑关闭，Android 在窗口底部显示最上层消息。两端短提示独立计时，支持恢复未过期的提示和居中加载提示。
 
 启用 `gallery` 后，通过 `gallery::home()` 挂载基于 NSH 原生 `nav_stack` + `NativeList` 构建的 65 项组件目录（含调试首页、组件总览、主题切换与关于页），或用 `gallery::page("native-list")` 单独嵌入单页。独立示例 `gallery::home_with_persisted_theme()` 首次启动或读取旧「默认」主色时使用 `ocean`，保留已保存的预设和自定义颜色。嵌入式 `gallery::home()` 沿用宿主主题。主题支持 9 个预设和自定义 RGB 主色，使用 `theme::from_seed(0x2563eb).over(&base)` 保留宿主其他令牌。各平台验证情况见[进度与验收](docs/status.md)。TSX 接口留待 Rust API 稳定后统一设计。
 

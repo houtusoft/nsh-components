@@ -139,6 +139,7 @@ fn save() -> impl IntoElement {
             set_timeout(std::time::Duration::from_secs(1), move || {
                 task.replace(ui::native_toast("保存成功")
                     .subtitle("工作区配置已写入本地")
+                    .icon_spacing(20)
                     .kind(NativeToastKind::Success));
             });
         }))
@@ -147,10 +148,14 @@ fn save() -> impl IntoElement {
 }
 ```
 
-- 每个 NSH 表面只保留最新一条。句柄的 `replace` 和 `dismiss` 只操作原消息，消息过期、被关闭或被替换后，旧任务无法覆盖新提示。`ui::dismiss_native_toast()` 关闭当前原生提示。Basic 的 `ui::dismiss_toast(None)` 独立管理其队列。
-- 短消息默认 2 秒，`Loading` 默认持续到被替换、主动关闭或所属作用域销毁。可用 `.duration(Duration::from_secs(3))` 指定时长。成功、警告、错误默认请求系统通知触感，`.haptics(false)` 可关闭。原有 `native_toast_banner(options)` 可用于随视图挂载显示。
-- iOS 使用 UIKit 材质胶囊，顶部向上滑动可关闭，短拖后回弹。成功显示蓝色对勾，错误显示红色叉号，普通、信息和警告仅显示文字。Android 使用原生 PopupWindow、应用图标和文字，立即替换上一条，不进入系统 Toast 队列，仅在应用窗口内显示。
-- 两端的加载提示均使用居中的系统进度控件和主题主色，不拦截下层操作。桌面回退到 Basic。需要堆叠、倒计时或撤销按钮时请用 `ui::toast()`。
+移动端每次 `.show()` 都会覆盖先前的短提示。每条消息从调用时起独立计时，默认 2 秒。例如先显示 8 秒的上传提示，1 秒后显示 2 秒的保存成功提示，成功提示结束时上传提示还剩约 5 秒。底层过期后不会重新出现。
+
+- `handle.is_current()` 表示该消息在最上层。`handle.replace(next)` 仅替换当前顶层，原消息随即失效。被覆盖或已失效的句柄调用时返回 `None`。
+- `handle.dismiss()` 关闭指定消息，包括被覆盖的消息。`ui::dismiss_native_toast()` 关闭最上层，`ui::dismiss_all_native_toasts()` 清空当前表面的原生提示。Basic 仍用 `ui::dismiss_toast(None)`。
+- `Loading` 使用居中的系统进度控件和主题主色，不拦截下层操作。它默认持续到下一条消息、主动关闭或所属作用域销毁，被替换后不会再次出现。通过 `.duration(Duration::from_secs(3))` 可指定任意提示的时长。
+- iOS 顶部胶囊可逐条上滑关闭，短拖后回弹。成功显示蓝色对勾，错误显示红色叉号，开启「减少动态效果」时跳过描边动画。普通、信息和警告仅显示文字。Android 使用一个不可触摸的 PopupWindow 显示最新有效提示和应用图标，不进入系统 Toast 队列。
+- `.icon_spacing(20)` 设置单条短提示的图文间距，范围 0–64。iOS 默认为 16 pt，短文案居中时实际间距可能更大。Android 默认为 12 dp。无图标提示和加载提示忽略此项。
+- 成功、警告、错误默认请求系统通知触感，`.haptics(false)` 可关闭。`native_toast_banner(options)` 跟随视图挂载。桌面回退到单条 Basic 提示。需要倒计时或撤销按钮时请用 `ui::toast()`。
 
 ## 验证
 

@@ -6,7 +6,7 @@ use std::time::Duration;
 const MOBILE: bool = cfg!(any(target_os = "ios", target_os = "android"));
 
 fn close_all() {
-    ui::dismiss_native_toast();
+    ui::dismiss_all_native_toasts();
     ui::dismiss_toast(None);
 }
 
@@ -121,9 +121,9 @@ pub fn render() -> impl IntoElement {
         );
     }
     let hint = if cfg!(target_os = "ios") {
-        "原生提示从顶部弹出，可上滑关闭。Basic 提示可向左、向右或向下滑动关闭。"
+        "原生提示可逐条上滑关闭。先点「长提示」再点其他消息，观察下层恢复。Basic 可左右或向下滑动关闭。"
     } else if MOBILE {
-        "原生提示显示在底部，新消息立即替换上一条。Basic 提示可左右或向下滑动关闭。"
+        "先点「长提示」再点其他消息，短提示结束后会恢复未到期的长提示。Basic 可左右或向下滑动关闭。"
     } else {
         "信息、成功、警告和错误图标跟随主题语义色。"
     };
@@ -144,7 +144,32 @@ pub fn render() -> impl IntoElement {
                                 .child("使用 Native Toast"),
                         )
                     })
-                    .child(examples),
+                    .child(examples)
+                    .when(MOBILE, |v| {
+                        v.child(dynamic(move || {
+                            native.get().then(|| {
+                                row()
+                                    .child(
+                                        ui::button()
+                                            .variant(ButtonVariant::Outline)
+                                            .on_press(|_: &_| {
+                                                ui::native_toast("正在后台上传")
+                                                    .subtitle("关闭提示不会中断上传。")
+                                                    .kind(NativeToastKind::Info)
+                                                    .duration(Duration::from_secs(8))
+                                                    .show();
+                                            })
+                                            .child("长提示 · 8 秒"),
+                                    )
+                                    .child(
+                                        ui::button()
+                                            .variant(ButtonVariant::Ghost)
+                                            .on_press(|_: &_| ui::dismiss_native_toast())
+                                            .child("关闭最上层"),
+                                    )
+                            })
+                        }))
+                    }),
             ),
         )
         .child(
@@ -208,7 +233,7 @@ pub fn render() -> impl IntoElement {
                         ui::button()
                             .variant(ButtonVariant::Outline)
                             .on_press(|_: &_| {
-                                ui::dismiss_native_toast();
+                                ui::dismiss_all_native_toasts();
                                 ui::toast("已归档 3 项内容")
                                     .action("undo", "撤销")
                                     .kind(ToastKind::Info)

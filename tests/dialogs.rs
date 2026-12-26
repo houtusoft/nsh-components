@@ -14,9 +14,13 @@ fn builders_keep_upstream_and_native_types() {
     assert_eq!(opts.actions[2].role, base::AlertDialogRole::Destructive);
     let native_toast = ui::NativeToastOptions::new("已保存")
         .subtitle("稍后同步")
+        .icon_spacing(22)
         .kind(ui::NativeToastKind::Success);
     assert_eq!(native_toast.title, "已保存");
     assert_eq!(native_toast.subtitle, "稍后同步");
+    assert_eq!(native_toast.icon_spacing, Some(22));
+    assert_eq!(ui::native_toast("默认").icon_spacing, None);
+    assert_eq!(native_toast.icon_spacing(100).icon_spacing, Some(64));
 }
 
 #[test]
@@ -57,6 +61,9 @@ fn native_toast_handle_rejects_late_results_and_closes_only_its_message() {
                             .show();
                         ui::dismiss_native_toast();
                         assert!(!current.is_current());
+                        let next = ui::native_toast("批量关闭").show();
+                        ui::dismiss_all_native_toasts();
+                        assert!(!next.is_current());
                         assert!(current.replace(ui::native_toast("已取消的结果")).is_none());
                     })
                     .child("取消"),

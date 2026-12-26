@@ -1,5 +1,11 @@
 # 进度与验收
 
+## 2026-12-26 移动端原生 Toast 叠加与描边动画
+
+- 短提示独立计时。iOS 保留同位置的多层胶囊，支持逐条上滑。Android 单窗口恢复未到期的下层提示。新增 `.icon_spacing(20)` 和 `ui::dismiss_all_native_toasts()`。Toaster 示例增加「长提示 · 8 秒」与「关闭最上层」。
+- iOS 成功、错误图标按笔画入场，短文案优先居中。iPhone 17 Pro 模拟器（iOS 26.4.1）在 NativeSheet 内验证连续覆盖、两次上滑、图标描边和超时恢复。Android 15 模拟器在 NativeSheet 内验证超时与手动关闭后恢复、原时长到期。未覆盖真机和旧版 iOS。
+- 默认 43 项、Gallery 113 项测试通过。示例检查、格式、full、示例包、工作区和两端 Clippy、打包清单、差异检查、Xcode 模拟器和 Android Debug 构建通过。
+
 ## 2026-12-26 原生 Toast 与 Basic 横滑退场
 
 - 增加 `ui::native_toast`、`ui::native_toaster` 和 `ui::dismiss_native_toast`。iOS 使用可上滑关闭的 UIKit 顶部胶囊，Android 使用当前窗口的原生 PopupWindow，即时替换消息。加载使用居中的原生进度控件。Gallery 可切换 Native 和 Basic，操作按钮仍走 Basic。

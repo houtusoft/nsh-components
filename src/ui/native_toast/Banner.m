@@ -4,6 +4,7 @@
 @interface NSHCNotice : UIView
 @property(nonatomic, strong) UIVisualEffectView *material;
 @property(nonatomic) BOOL loading;
+@property(nonatomic, strong) UIActivityIndicatorView *spinner;
 @property(nonatomic, copy) void (^dismiss)(void);
 @end
 
@@ -66,27 +67,94 @@ static UIColor *primary(NSDictionary *message) {
     return [UIColor colorWithRed:(c>>24)/255. green:((c>>16)&255)/255. blue:((c>>8)&255)/255. alpha:1];
 }
 
+// 入场后再落笔。两条斜线共用起点时间，减少动态效果时直接显示最终路径。
+static UIView *statusIcon(BOOL success) {
+    UIView *icon = [UIView new];
+    CGFloat side = success ? 24 : 18;
+    [NSLayoutConstraint activateConstraints:@[
+        [icon.widthAnchor constraintEqualToConstant:side],
+        [icon.heightAnchor constraintEqualToConstant:side],
+    ]];
+    CFTimeInterval start = CACurrentMediaTime() + 0.20;
+    for (int i = 0; i < (success ? 1 : 2); i++) {
+        UIBezierPath *path = [UIBezierPath bezierPath];
+        if (success) {
+            [path moveToPoint:CGPointMake(2, 12)];
+            [path addLineToPoint:CGPointMake(9, 19)];
+            [path addLineToPoint:CGPointMake(22, 5)];
+        } else {
+            [path moveToPoint:CGPointMake(2, i ? 16 : 2)];
+            [path addLineToPoint:CGPointMake(16, i ? 2 : 16)];
+        }
+        CAShapeLayer *stroke = [CAShapeLayer layer];
+        stroke.path = path.CGPath;
+        stroke.fillColor = nil;
+        stroke.strokeColor = (success ? UIColor.systemBlueColor : UIColor.systemRedColor).CGColor;
+        stroke.lineWidth = 4;
+        stroke.lineJoin = kCALineJoinRound;
+        stroke.lineCap = kCALineCapRound;
+        [icon.layer addSublayer:stroke];
+        if (!UIAccessibilityIsReduceMotionEnabled()) {
+            CABasicAnimation *draw = [CABasicAnimation animationWithKeyPath:@"strokeEnd"];
+            draw.fromValue = @0;
+            draw.toValue = @1;
+            draw.duration = success ? 0.25 : 0.22;
+            draw.beginTime = start;
+            draw.fillMode = kCAFillModeBackwards;
+            draw.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            [stroke addAnimation:draw forKey:@"draw"];
+        }
+    }
+    return icon;
+}
+
 @interface NSHCBannerAnchor : UIView
 @property(nonatomic, copy) void (^dismiss)(uint64_t);
-@property(nonatomic, strong) NSDictionary *message;
-@property(nonatomic, strong) NSHCNotice *notice;
+@property(nonatomic, copy) NSArray<NSDictionary *> *messages;
+@property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSHCNotice *> *notices;
+@property(nonatomic, weak) NSHCNotice *topNotice;
+- (void)syncNotices;
 @end
 
 @implementation NSHCBannerAnchor
 - (void)didMoveToWindow {
     [super didMoveToWindow];
-    [self.notice removeFromSuperview];
-    self.notice = nil;
-    if (self.window && self.message) [self show];
+    for (NSHCNotice *notice in self.notices.allValues) [notice removeFromSuperview];
+    [self.notices removeAllObjects];
+    [self syncNotices];
 }
 
-- (void)show {
+- (void)syncNotices {
+    if (!self.window) return;
+    NSMutableSet *obsolete = [NSMutableSet setWithArray:self.notices.allKeys];
+    for (NSDictionary *m in self.messages) [obsolete removeObject:m[@"serial"]];
+    for (NSNumber *serial in obsolete) {
+        NSHCNotice *notice = self.notices[serial];
+        // 底层到期就地移除，避免从上层的侧边滑出。
+        if (notice == self.topNotice) [notice leave];
+        else [notice removeFromSuperview];
+        [self.notices removeObjectForKey:serial];
+    }
+    for (NSDictionary *m in self.messages) {
+        NSNumber *serial = m[@"serial"];
+        BOOL top = m == self.messages.lastObject;
+        NSHCNotice *notice = self.notices[serial];
+        if (!notice) {
+            notice = [self show:m];
+            self.notices[serial] = notice;
+            if (top) UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, notice.accessibilityLabel);
+        }
+        if (top) self.topNotice = notice;
+        notice.userInteractionEnabled = top && !notice.loading;
+        notice.isAccessibilityElement = top;
+        notice.overrideUserInterfaceStyle = [m[@"dark"] boolValue] ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
+        notice.spinner.color = primary(m);
+    }
+}
+
+- (NSHCNotice *)show:(NSDictionary *)m {
     UIWindow *window = self.window;
-    NSDictionary *m = self.message;
-    if (!window || !m) return;
-    [self.notice removeFromSuperview];
     NSHCNotice *v = [NSHCNotice new];
-    self.notice = v;
     NSString *kind = m[@"kind"];
     BOOL hud = [kind isEqual:@"Loading"];
     v.loading = hud;
@@ -96,8 +164,6 @@ static UIColor *primary(NSDictionary *message) {
     v.layer.shadowOpacity = 0.19;
     v.layer.shadowRadius = 15;
     v.layer.shadowOffset = CGSizeMake(0, 6);
-    v.userInteractionEnabled = !hud;
-    v.isAccessibilityElement = YES;
     v.accessibilityTraits = UIAccessibilityTraitStaticText;
     NSString *subtitle = m[@"subtitle"];
     v.accessibilityLabel = subtitle.length ? [NSString stringWithFormat:@"%@，%@",m[@"title"],subtitle] : m[@"title"];
@@ -105,12 +171,12 @@ static UIColor *primary(NSDictionary *message) {
     __weak NSHCBannerAnchor *weakSelf = self;
     v.dismiss = ^{
         NSHCBannerAnchor *anchor = weakSelf;
-        if (anchor && serial == [anchor.message[@"serial"] unsignedLongLongValue]) anchor.dismiss(serial);
+        if (anchor && serial == [anchor.messages.lastObject[@"serial"] unsignedLongLongValue]) anchor.dismiss(serial);
     };
     if (!hud) [v addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:v action:@selector(drag:)]];
 
     UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:
-        [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
+        [UIBlurEffect effectWithStyle:hud ? UIBlurEffectStyleSystemMaterial : UIBlurEffectStyleSystemThickMaterial]];
     v.material = blur;
     blur.clipsToBounds = YES;
     blur.layer.cornerCurve = kCACornerCurveContinuous;
@@ -124,64 +190,64 @@ static UIColor *primary(NSDictionary *message) {
     UIStackView *stack = [UIStackView new];
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     stack.alignment = UIStackViewAlignmentCenter;
-    stack.spacing = hud ? 16 : 12;
+    stack.spacing = hud ? 16 : [m[@"iconSpacing"] doubleValue];
+    BOOL hasIcon = [kind isEqual:@"Success"] || [kind isEqual:@"Error"];
     if (hud) {
         stack.axis = UILayoutConstraintAxisVertical;
         UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
-        spinner.color = primary(m);
+        v.spinner = spinner;
         [spinner startAnimating];
         [stack addArrangedSubview:spinner];
-    } else if ([kind isEqual:@"Success"] || [kind isEqual:@"Error"]) {
-        BOOL ok = [kind isEqual:@"Success"];
-        UIImage *symbol = [UIImage systemImageNamed:ok ? @"checkmark" : @"xmark"
-            withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightBold]];
-        UIImageView *icon = [[UIImageView alloc] initWithImage:symbol];
-        icon.contentMode = UIViewContentModeScaleAspectFit;
-        [icon setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
-        icon.tintColor = ok ? UIColor.systemBlueColor : UIColor.systemRedColor;
-        [icon setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
-        [stack addArrangedSubview:icon];
+    } else if (hasIcon) {
+        [stack addArrangedSubview:statusIcon([kind isEqual:@"Success"])];
     }
     [stack addArrangedSubview:text];
     [blur.contentView addSubview:stack];
     [window addSubview:v];
     UILayoutGuide *safe = window.safeAreaLayoutGuide;
     CGFloat pad = hud ? 22 : 16;
+    // 短文案相对整个胶囊居中。空间不足时先让出右侧留白，再允许文字换行。
+    if (hasIcon) {
+        NSLayoutConstraint *center = [text.centerXAnchor constraintEqualToAnchor:v.centerXAnchor];
+        center.priority = 749;
+        center.active = YES;
+        NSLayoutConstraint *compact = [v.widthAnchor constraintLessThanOrEqualToConstant:260];
+        compact.priority = 751;
+        compact.active = YES;
+    }
     [NSLayoutConstraint activateConstraints:@[
         [v.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
         hud ? [v.centerYAnchor constraintEqualToAnchor:window.centerYAnchor] : [v.topAnchor constraintEqualToAnchor:safe.topAnchor constant:4],
         [v.widthAnchor constraintLessThanOrEqualToAnchor:safe.widthAnchor constant:-32],
         [v.widthAnchor constraintLessThanOrEqualToConstant:420],
-        [v.widthAnchor constraintGreaterThanOrEqualToConstant:hud ? 152 : 176],
-        [v.heightAnchor constraintGreaterThanOrEqualToConstant:hud ? 132 : 48],
+        [v.widthAnchor constraintGreaterThanOrEqualToConstant:hud ? 152 : (hasIcon ? 196 : 176)],
+        [v.heightAnchor constraintGreaterThanOrEqualToConstant:hud ? 132 : 50],
         [stack.leadingAnchor constraintEqualToAnchor:v.leadingAnchor constant:pad],
-        [stack.trailingAnchor constraintEqualToAnchor:v.trailingAnchor constant:-pad],
+        [stack.trailingAnchor constraintLessThanOrEqualToAnchor:v.trailingAnchor constant:-pad],
         [stack.centerYAnchor constraintEqualToAnchor:v.centerYAnchor],
         [stack.topAnchor constraintGreaterThanOrEqualToAnchor:v.topAnchor constant:hud ? 22 : 9],
     ]];
+    if (!hasIcon) [stack.centerXAnchor constraintEqualToAnchor:v.centerXAnchor].active = YES;
     [window layoutIfNeeded];
-    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, v.accessibilityLabel);
     v.transform = v.outside;
     v.alpha = 0;
-    [UIView animateWithDuration:hud ? 0.2 : 0.42 delay:0 usingSpringWithDamping:0.84 initialSpringVelocity:0.4
+    [UIView animateWithDuration:hud ? 0.2 : 0.5 delay:0 usingSpringWithDamping:0.84 initialSpringVelocity:0.4
         options:UIViewAnimationOptionAllowUserInteraction
         animations:^{ v.alpha = 1; v.transform = CGAffineTransformIdentity; } completion:nil];
+    return v;
 }
 @end
 
 UIView *NSHCBannerCreate(void (^dismiss)(uint64_t)) NS_RETURNS_RETAINED {
     NSHCBannerAnchor *anchor = [NSHCBannerAnchor new];
     anchor.dismiss = dismiss;
+    anchor.notices = [NSMutableDictionary dictionary];
     return anchor;
 }
 
 void NSHCBannerUpdate(NSHCBannerAnchor *anchor, NSString *json) {
     id value = [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding]
         options:NSJSONReadingFragmentsAllowed error:nil];
-    anchor.message = [value isKindOfClass:NSDictionary.class] ? value : nil;
-    if (anchor.message) [anchor show];
-    else {
-        [anchor.notice leave];
-        anchor.notice = nil;
-    }
+    anchor.messages = [value isKindOfClass:NSArray.class] ? value : nil;
+    [anchor syncNotices];
 }
