@@ -92,6 +92,8 @@ Android 默认在 `examples/gallery/dist/android/local/` 导出通用 `app-relea
 
 启动后检查窗口出现「组件示例」，进入 Switch 后点击 SM，检查 MD 和 LG 同步切换，返回后可再次进入，切换系统明暗外观后文字仍可读。
 
+GitHub Actions 发布 Gallery 的步骤、签名要求和产物清单见[发布指南](release.md)。
+
 ## 日常验证
 
 以下命令从仓库根目录执行。示例配置检查使用 Python 3 标准库和 Cargo metadata，检查应用标识、功能开关、平台目录和默认发布范围。

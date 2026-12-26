@@ -205,6 +205,7 @@ let model = ListModel {
 ## 开发
 
 - [项目结构](docs/structure.md) 介绍模块职责、依赖方向和发布范围。
+- [Gallery 发布指南](docs/release.md) 说明 GitHub Actions 五平台打包、签名配置和版本发布。
 - [开发指南](docs/development.md) 提供构建命令、测试方法和新增组件的步骤。
 - [进度与验收](docs/status.md) 区分已经能用的入口、平台验证结果与后续组件任务。
 - [完整设计](docs/superpowers/specs/2026-12-17-nsh-components-design.md) 记录主题、组件范围、原生适配和 TSX 路线。

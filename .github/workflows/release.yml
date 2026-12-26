@@ -1,0 +1,194 @@
+name: Gallery Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gallery-release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: 校验版本和发布脚本
+        run: |
+          python3 tools/test_release.py
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            python3 tools/release.py --check-tag "$GITHUB_REF_NAME"
+          else
+            python3 tools/release.py --check
+          fi
+          cargo metadata --locked --no-deps --format-version 1 > /dev/null
+      - name: 正式发布需要固定的 Android 签名
+        if: github.event_name == 'push'
+        env:
+          CONFIGURED: ${{ secrets.NSH_ANDROID_KEYSTORE_BASE64 != '' && secrets.NSH_ANDROID_STORE_PASSWORD != '' && secrets.NSH_ANDROID_KEY_ALIAS != '' && secrets.NSH_ANDROID_KEY_PASSWORD != '' }}
+        run: |
+          if [[ "$CONFIGURED" != true ]]; then
+            echo "::error::请按 docs/release.md 配置四个 Android 签名 Secrets"
+            exit 1
+          fi
+
+  build:
+    needs: validate
+    name: Build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: android, runner: ubuntu-24.04 }
+          - { platform: apple, runner: macos-26 }
+          - { platform: windows-x64, runner: windows-2025 }
+          - { platform: windows-arm64, runner: windows-11-arm }
+          - { platform: linux-x64, runner: ubuntu-24.04 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTUP_TOOLCHAIN: nightly
+      CARGO_INCREMENTAL: '0'
+      CARGO_NET_RETRY: '5'
+      NSH_BUILD_REV: 0eeb987e9f9cf49951718ceab6af8cf8ddf84228
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: 安装 Rust 和 NSH 0.11.0
+        run: |
+          if [[ "$RUNNER_OS-$RUNNER_ARCH" == Windows-ARM64 ]]; then
+            rustup set default-host aarch64-pc-windows-msvc
+          fi
+          rustup toolchain install nightly --profile minimal
+          rustc -Vv
+          bash tools/install-nsh.sh
+      - name: 安装移动端打包工具
+        if: matrix.platform == 'android' || matrix.platform == 'apple'
+        run: cargo install --locked --git https://github.com/ploytoy-org/nsh-build.git --rev "$NSH_BUILD_REV" nsh-build
+
+      - uses: actions/setup-java@v5
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: 安装 Android SDK 和三个编译目标
+        if: matrix.platform == 'android'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.0.12077973'
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - name: 打包通用 APK 和三个分架构 APK
+        if: matrix.platform == 'android'
+        env:
+          NSH_ANDROID_KEYSTORE_BASE64: ${{ github.event_name == 'push' && secrets.NSH_ANDROID_KEYSTORE_BASE64 || '' }}
+          NSH_ANDROID_STORE_PASSWORD: ${{ github.event_name == 'push' && secrets.NSH_ANDROID_STORE_PASSWORD || '' }}
+          NSH_ANDROID_KEY_ALIAS: ${{ github.event_name == 'push' && secrets.NSH_ANDROID_KEY_ALIAS || '' }}
+          NSH_ANDROID_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.NSH_ANDROID_KEY_PASSWORD || '' }}
+        run: bash tools/package-android.sh
+      - name: 单独保留 Google Play 和调试文件
+        if: matrix.platform == 'android'
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-extra
+          path: |
+            examples/gallery/dist/android/*/app-release.aab
+            examples/gallery/dist/android/*/native-debug-symbols.zip
+          retention-days: 7
+          overwrite: true
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: 顺序打包 macOS arm64 和 iOS
+        if: matrix.platform == 'apple'
+        run: |
+          xcodebuild -version
+          rustup target add aarch64-apple-ios
+          bash tools/package-apple.sh
+
+      - name: 安装 Linux 桌面依赖
+        if: matrix.platform == 'linux-x64'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libasound2-dev
+      - name: 打包 GTK 和 Windows 桌面程序
+        if: matrix.platform == 'linux-x64' || runner.os == 'Windows'
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          RUST_MIN_STACK: '268435456'
+        run: |
+          mkdir -p artifacts
+          cd examples/gallery
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export LIBCLANG_PATH='C:\Program Files\LLVM\bin'
+            target=windows
+            ext=zip
+          else
+            target=linux
+            ext=tar.gz
+          fi
+          nsh package --target "$target" --icon platform/ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png --out dist/desktop
+          cp "dist/desktop/nsh-components-example.$ext" "../../artifacts/$PLATFORM.$ext"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gallery-${{ matrix.platform }}
+          path: artifacts/
+          overwrite: true
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  verify:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: gallery-*
+          path: installers
+          merge-multiple: true
+      - name: 校验九个包并生成 SHA256SUMS
+        run: python3 tools/release.py --finalize installers
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-installers
+          path: installers/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: verified-installers
+          path: installers
+      - name: 发布完整安装包和更新记录
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd installers
+          sha256sum --check SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --title "NSH Components $GITHUB_REF_NAME" \
+            --notes "Android 不确定架构时请选择 universal。iOS IPA 需自行签名。macOS 仅支持 Apple Silicon，使用本地签名，未经 Apple 公证。Windows ZIP 请完整解压后运行。Linux x64 使用 GTK 4。" \
+            nsh-components-* SHA256SUMS

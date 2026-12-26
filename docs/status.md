@@ -1,5 +1,12 @@
 # 进度与验收
 
+## 2026-12-26 Gallery 五平台自动发布
+
+- 新增[发布流程](release.md)。正式标签触发五个构建任务，macOS 和 iOS 共用一台 Apple Silicon runner。九个包统一校验后附带 SHA256SUMS 发布，手动试跑只生成 Actions 产物。
+- `tools/release.py X.Y.Z` 同步六个版本文件并提交 `release: vX.Y.Z`，创建本地附注标签。支持 `--retag X.Y.Z` 将当前版本标签指向 HEAD，两种模式均只打印推送命令。临时仓库已验证提交范围、标签冲突、工作区保护和失败恢复。
+- 本机在同一台 Mac 上顺序生成并检查 arm64 DMG 和未签名的真机 IPA。已有四个 Android Release APK 通过 ABI 和签名验证。发布脚本测试、工作流语法和版本检查通过。
+- 尚未在 GitHub 执行完整工作流，未使用正式 Android 签名，Windows 双架构和 Linux 仍需验证实际构建。未创建标签或发布 Release。
+
 ## 2026-12-26 Android 多档 Sheet 整体预览
 
 - NSH 0.11 会为同时使用圆角裁剪和回弹补色的面板增加内容层。预测返回在挂载时核对节点号，让多档面板和 Stack 根页的背景、圆角与内容一起移动。普通 Select 保持原来的预览位置。

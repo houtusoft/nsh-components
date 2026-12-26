@@ -4,3 +4,6 @@ target/
 .DS_Store
 /docs/superpowers/.sdd/
 /docs/superpowers/.brainstorm/
+
+/artifacts/
+/tools/__pycache__/
