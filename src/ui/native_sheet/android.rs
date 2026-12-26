@@ -1,5 +1,5 @@
 //! 只在面板挂载到自己的 Dialog 后注册，使用默认优先级，让输入法仍能先处理返回。
-use super::back::Preview;
+use super::back::{Preview, panel_view};
 use nsh::{
     ComponentContext, Components, NativeComponent,
     jni::{
@@ -14,6 +14,23 @@ use std::{
     rc::Rc,
     sync::{Arc, Mutex},
 };
+
+// 仅挂载时探测。若平台更改节点接口，仍由原面板处理返回。
+fn node_id(env: &mut JNIEnv<'_>, view: &JObject<'_>) -> Option<i32> {
+    if view.is_null() {
+        return None;
+    }
+    let mut read = || -> Result<Option<i32>> {
+        if !env.is_instance_of(view, "com/longbridge/nsh/Node")? {
+            return Ok(None);
+        }
+        Ok(Some(env.call_method(view, "nodeId", "()I", &[])?.i()?))
+    };
+    read().unwrap_or_else(|_| {
+        let _ = env.exception_clear();
+        None
+    })
+}
 
 #[derive(Default)]
 struct Back {
@@ -51,6 +68,10 @@ impl Back {
         if panel.is_null() || !env.is_instance_of(&panel, "android/view/View")? {
             return Ok(());
         }
+        let outer = env
+            .call_method(&panel, "getParent", "()Landroid/view/ViewParent;", &[])?
+            .l()?;
+        let panel = panel_view(panel, outer, |v| node_id(env, v));
         self.density = crate::ui::android_drawable::density(env, view)?;
         let dispatcher = env.new_global_ref(dispatcher)?;
         let panel = env.new_global_ref(panel)?;
