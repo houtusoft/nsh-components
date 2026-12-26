@@ -4,7 +4,7 @@ use nsh_core::prelude::*;
 use std::time::Duration;
 
 pub fn render() -> impl IntoElement {
-    let hint = if cfg!(target_os = "ios") {
+    let hint = if cfg!(any(target_os = "ios", target_os = "android")) {
         "左右轻扫或向下滑动可关闭提示，短距离拖动后松手可回弹。"
     } else {
         "信息、成功、警告和错误图标跟随主题语义色。"
@@ -82,7 +82,7 @@ pub fn render() -> impl IntoElement {
             ),
         )
         .child(
-            section_desc("加载、原地更新与 Action 按钮", "按相同 ID 原地切换加载态到完成态。").child(
+            section_desc("加载、原地更新与 Action 按钮", "同 ID 可原地更新。操作提示底部显示剩余时间。").child(
                 ui::card_content().gap_3().child(
                     row()
                         .child(

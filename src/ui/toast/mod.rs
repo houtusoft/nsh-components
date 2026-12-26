@@ -1,4 +1,4 @@
-//! 保留 nsh-ui 的队列、计时和面板出口，只定制图标与 iOS 的横滑交互。
+//! 保留 nsh-ui 的队列、计时和面板出口，只定制图标与移动端的横滑交互。
 use nsh_core::{element::ImageSrc, prelude::*};
 use nsh_ui::{
     IconName, ToastIcon, ToastKind, ToasterElement,
@@ -9,13 +9,17 @@ use nsh_ui::{
     },
 };
 
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(any(target_os = "android", test))]
+mod drag;
 #[cfg(target_os = "ios")]
 mod ios;
-#[cfg(any(target_os = "ios", test))]
+#[cfg(any(target_os = "ios", target_os = "android", test))]
 mod swipe;
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 pub use nsh_ui::{ToastBuilder, toast};
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "android"))]
 pub use swipe::{ToastBuilder, toast};
 
 /// 根部挂载一次。可通过 `.render_icon(...)` 覆盖默认的语义图标。
@@ -37,6 +41,10 @@ pub fn toaster() -> ToasterElement {
             .into_element()
     });
     #[cfg(target_os = "ios")]
-    let host = ios::attach(host);
+    // iOS 对带偏移的缩放矩阵插值时会漂移。横条加倍，中心放在起始边，
+    // 超出的一半由上游的圆角容器裁剪，仍由原倒计时控制暂停和继续。
+    let host = host.timer_style(|s| s.origin_center().min_w(relative(2.)).ms(relative(-1.)));
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    let host = swipe::attach(host);
     host
 }

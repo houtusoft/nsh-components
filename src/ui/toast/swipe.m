@@ -7,6 +7,7 @@
 @property(nonatomic, copy) void (^dismiss)(NSString *);
 @property(nonatomic, weak) UIView *card;
 @property(nonatomic) CGPoint origin;
+@property(nonatomic) CGFloat offset;
 @property(nonatomic, copy) NSString *identifier;
 @end
 
@@ -22,6 +23,7 @@
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gesture shouldReceiveTouch:(UITouch *)touch {
     if (!self.root.window || self.numberOfTouches) return NO;
     self.origin = [touch locationInView:self.view];
+    self.offset = 0;
     self.card = [self cardAt:touch.view];
     self.identifier = self.card ? self.targets[self.card.accessibilityIdentifier] : nil;
     return self.identifier != nil;
@@ -35,9 +37,10 @@
     return self.card && fabs(d.x) > fabs(d.y);
 }
 
-// 叠加水平位移，保留 NSH 控制的进出场、堆叠和纵向动画。
+// NSH 退场会读取 presentationLayer.transform 作为动画起点。
+// 单独叠加 position.x，防止横移被计入退场变换并再次回到中心。
 - (void)slide:(CGFloat)x to:(CGFloat)end duration:(CGFloat)seconds {
-    CABasicAnimation *move = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
+    CABasicAnimation *move = [CABasicAnimation animationWithKeyPath:@"position.x"];
     move.additive = YES;
     move.fromValue = @(x);
     move.toValue = @(end);
@@ -57,9 +60,12 @@
     }
     CGFloat x = [self locationInView:self.view].x - self.origin.x;
     if (self.state == UIGestureRecognizerStateBegan || self.state == UIGestureRecognizerStateChanged) {
+        self.offset = x;
         [self slide:x to:x duration:0];
         return;
     }
+    // 从最后送到屏幕的位移继续，结束事件的触点可能已有偏差。
+    x = self.offset;
     CGFloat speed = [self velocityInView:self.view].x;
     BOOL close = self.state == UIGestureRecognizerStateEnded &&
         (fabs(x) >= 50 || (fabs(speed) >= 500 && x * speed > 0));

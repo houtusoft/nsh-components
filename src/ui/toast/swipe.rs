@@ -46,7 +46,27 @@ pub(super) fn remove(id: &SharedString) {
     });
 }
 
-/// iOS 上记录 Toast 与 UIKit 命中视图的对应关系，沿用上游的配置和返回值。
+#[cfg(any(target_os = "ios", target_os = "android"))]
+pub(super) fn attach(host: nsh_ui::ToasterElement) -> nsh_ui::ToasterElement {
+    use nsh_ui::{ToastAutoClose, ToastDismiss};
+    use tokio::sync::mpsc;
+    let cards = global::<Cards>();
+    let (tx, mut rx) = mpsc::unbounded_channel::<String>();
+    spawn(async move {
+        while let Some(id) = rx.recv().await {
+            nsh_ui::dismiss_toast(Some(&id));
+        }
+    });
+    let targets = computed(move || cards.with(Cards::identifiers));
+    #[cfg(target_os = "ios")]
+    super::ios::watch(targets, tx);
+    #[cfg(target_os = "android")]
+    super::android::watch(targets, tx);
+    host.on_dismiss(|e: &ToastDismiss| remove(&e.id))
+        .on_auto_close(|e: &ToastAutoClose| remove(&e.id))
+}
+
+/// 移动端记录 Toast 与触摸目标的对应关系，沿用上游的配置和返回值。
 #[derive(Debug, Clone)]
 #[must_use = "调用 show() 显示提示"]
 pub struct ToastBuilder {

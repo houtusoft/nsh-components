@@ -1,7 +1,5 @@
-use super::swipe::{Cards, remove};
 use block2::{DynBlock, RcBlock};
-use nsh_core::{element::global, prelude::*};
-use nsh_ui::{ToastAutoClose, ToastDismiss, ToasterElement};
+use nsh_core::prelude::*;
 use objc2::MainThreadMarker;
 use objc2_foundation::NSString;
 use objc2_ui_kit::UIView;
@@ -25,15 +23,10 @@ fn on_root(f: impl FnOnce(&UIView) + Send + 'static) {
     }));
 }
 
-pub(super) fn attach(host: ToasterElement) -> ToasterElement {
-    let cards = global::<Cards>();
-    let (tx, mut rx) = mpsc::unbounded_channel::<String>();
-    spawn(async move {
-        while let Some(id) = rx.recv().await {
-            nsh_ui::dismiss_toast(Some(&id));
-        }
-    });
-    let targets = computed(move || cards.with(Cards::identifiers));
+pub(super) fn watch(
+    targets: Memo<std::collections::HashMap<String, String>>,
+    tx: mpsc::UnboundedSender<String>,
+) {
     effect(move || {
         let targets = targets.get();
         if targets.is_empty() {
@@ -53,6 +46,4 @@ pub(super) fn attach(host: ToasterElement) -> ToasterElement {
         });
     });
     cleanup(|| on_root(|root| unsafe { NSHCToastStop(root) }));
-    host.on_dismiss(|e: &ToastDismiss| remove(&e.id))
-        .on_auto_close(|e: &ToastAutoClose| remove(&e.id))
 }
