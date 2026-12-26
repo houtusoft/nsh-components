@@ -80,7 +80,7 @@ nsh-build --project-root examples/gallery package android
 nsh-build --project-root examples/gallery package ios
 ```
 
-Android 默认在 `examples/gallery/dist/android/local/` 导出通用 `app-release.apk`、arm64-v8a、armeabi-v7a、x86_64 三个独立 APK、AAB 和 `native-debug-symbols.zip`。开发签名仅用于本地验收。配置正式签名后改用 `dist/android/distribution/` 的 APK 分发，AAB 供 Google Play 使用，调试符号单独归档。iOS 默认使用 debugging 导出，只有描述文件允许的设备可安装 IPA。保留对应的 xcarchive 和 dSYM。
+Android 默认在 `examples/gallery/dist/android/local/` 导出通用 `app-release.apk`、arm64-v8a、armeabi-v7a、x86_64 三个独立 APK、AAB 和 `native-debug-symbols.zip`。开发签名用于本地验收和默认的 Gallery 示例发布，跨构建可能需要卸载重装。配置正式签名后改用 `dist/android/distribution/` 的 APK 分发，AAB 供 Google Play 使用，调试符号单独归档。iOS 默认使用 debugging 导出，只有描述文件允许的设备可安装 IPA。保留对应的 xcarchive 和 dSYM。
 
 ```sh
 (cd examples/gallery && nsh build)

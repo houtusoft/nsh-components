@@ -6,11 +6,11 @@
 
 将工作流和 `tools/` 提交到默认分支后，进入 GitHub 的 **Actions → Gallery Release → Run workflow**。手动试跑不需要签名 Secrets，Android 使用该 runner 的开发签名。全部成功后在 **Artifacts → verified-installers** 下载九个包和校验文件。手动运行即使选中标签也不会创建 Release。
 
-每次试跑的 Android 签名可能不同，不适合跨次覆盖安装。正式发布需要固定签名。请用独立测试设备或确认应用数据已备份后再切换签名。
+推送版本标签时默认也无需配置签名。Gradle 使用 GitHub 托管构建机上的临时开发密钥为四个 Release APK 签名，密钥不会随产物上传。不同构建的签名通常不同，无法覆盖安装时请先备份数据，再卸载旧版重装。
 
-## 正式发布前的 Android 配置
+## 可选的 Android 固定签名
 
-在仓库 **Settings → Secrets and variables → Actions → New repository secret** 配置四项。已有发布密钥时复用原密钥，避免同包名的旧版本无法覆盖升级。不要把密钥、密码或 Base64 内容提交到仓库。
+只分发示例可跳过本节。需要跨版本覆盖安装时，在仓库 **Settings → Secrets and variables → Actions → New repository secret** 配置四项。已有发布密钥时复用原密钥，避免同包名的旧版本无法覆盖升级。不要把密钥、密码或 Base64 内容提交到仓库。
 
 | Secret | 值 |
 | --- | --- |
@@ -26,7 +26,7 @@ keytool -genkeypair -keystore "$HOME/nsh-gallery-release.jks" -storetype JKS -al
 base64 -i "$HOME/nsh-gallery-release.jks" | tr -d '\n' | pbcopy
 ```
 
-请限制谁能向仓库推送发布标签。工作流使用仓库内置的 `GITHUB_TOKEN`，只有发布任务需要 `contents: write`。签名文件在 Android 任务临时目录创建，退出时删除。缺少任一项时正式发布在构建前停止。
+请限制谁能向仓库推送发布标签。工作流使用仓库内置的 `GITHUB_TOKEN`，只有发布任务需要 `contents: write`。签名文件在 Android 任务临时目录创建，退出时删除。推送标签时，四项全部留空会使用临时签名，只配置其中一部分会让 Android 打包失败，避免误用其他签名。手动试跑始终使用开发签名。
 
 ## 准备和推送版本
 
@@ -71,7 +71,7 @@ tools/release.py --retag 0.1.1
 | Windows ARM64 | `windows-arm64.zip` | ARM64 原生编译，完整解压后运行 EXE |
 | Linux x64 | `linux-x64.tar.gz` | Ubuntu 24.04 构建，解压后运行目录内的 nshcomponentsexample，需要 GTK 4 等系统动态库 |
 
-Android 的 AAB 和原生调试符号另存为 `android-extra`，仅在 Actions 保留 7 天。需要用于商店提交或崩溃分析时及时另行归档。手动试跑的 AAB 使用开发签名，不能用于正式分发。
+Android 的 AAB 和原生调试符号另存为 `android-extra`，仅在 Actions 保留 7 天。需要用于商店提交或崩溃分析时及时另行归档。使用开发签名的 AAB 不能用于 Google Play 正式分发。
 
 ## 维护构建环境
 

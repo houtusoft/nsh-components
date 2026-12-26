@@ -2,6 +2,7 @@
 
 ## 2026-12-26 Gallery 五平台自动发布
 
+- Gallery 推送标签时默认沿用构建机的临时开发签名，无需维护密钥。支持按需配置固定签名，配置不完整时终止 Android 打包。
 - 新增[发布流程](release.md)。正式标签触发五个构建任务，macOS 和 iOS 共用一台 Apple Silicon runner。九个包统一校验后附带 SHA256SUMS 发布，手动试跑只生成 Actions 产物。
 - `tools/release.py X.Y.Z` 同步六个版本文件并提交 `release: vX.Y.Z`，创建本地附注标签。支持 `--retag X.Y.Z` 将当前版本标签指向 HEAD，两种模式均只打印推送命令。临时仓库已验证提交范围、标签冲突、工作区保护和失败恢复。
 - 本机在同一台 Mac 上顺序生成并检查 arm64 DMG 和未签名的真机 IPA。已有四个 Android Release APK 通过 ABI 和签名验证。发布脚本测试、工作流语法和版本检查通过。
