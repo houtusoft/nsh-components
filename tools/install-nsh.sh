@@ -16,16 +16,21 @@ else
   echo "$sha  $file" | sha256sum -c -
 fi
 if [[ $RUNNER_OS == Windows ]]; then
-  unzip -q "$file"
+  # 指定 Windows 自带的 bsdtar，避免依赖 unzip 或误用 Git Bash 的 GNU tar。
+  "$(cygpath -S)/tar.exe" -xf "$file"
+  ./nsh/bin/nsh.exe --version
   cygpath -w "$PWD/nsh/bin" >> "$GITHUB_PATH"
   rustc_path=$(rustup which rustc)
   echo "RUSTC=$rustc_path" >> "$GITHUB_ENV"
 else
   tar -xzf "$file"
+  ./nsh/bin/nsh --version
   echo "$PWD/nsh/bin" >> "$GITHUB_PATH"
   if [[ $RUNNER_OS == macOS ]]; then
     # Xcode 构建阶段会重建 PATH，脚本明确保留 Cargo 的 bin 目录。
-    ln -s "$PWD/nsh/bin/nsh" "${CARGO_HOME:-$HOME/.cargo}/bin/nsh"
+    cargo_bin="${CARGO_HOME:-$HOME/.cargo}/bin"
+    mkdir -p "$cargo_bin"
+    ln -s "$PWD/nsh/bin/nsh" "$cargo_bin/nsh"
+    echo "$cargo_bin" >> "$GITHUB_PATH"
   fi
 fi
-./nsh/bin/nsh --version

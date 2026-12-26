@@ -1,5 +1,10 @@
 # 进度与验收
 
+## 2026-12-26 Gallery 发布环境修复
+
+- v0.1.0 的 Apple 任务在创建 nsh 链接时缺少 Cargo 的 bin 目录，Windows 两个任务缺少 unzip。安装脚本现会先创建目录并加入后续步骤的 PATH，Windows 使用系统目录中的 tar.exe 解压。
+- 本机使用官方 NSH 0.11.1 安装包验证 macOS 默认及自定义 Cargo 目录首次安装。两种 Windows ZIP 在 macOS 上通过 SHA-256、bsdtar 解压和 PE 架构检查。发布脚本测试和工作流语法检查通过。尚未在 GitHub runner 上运行修复后的流程。
+
 ## 2026-12-26 NSH 0.11.1
 
 - 组件库、Gallery 和工作区锁文件升级到 NSH 0.11.1。保留现有 nsh-ui 提交。发布脚本更新四种宿主的 CLI 下载地址和 SHA-256，本机验证了 macOS arm64 安装脚本。

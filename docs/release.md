@@ -56,7 +56,9 @@ tools/release.py --retag 0.1.1
 
 仅检查版本可执行 `python3 tools/release.py --check` 或 `python3 tools/release.py --check-tag v0.1.1`，都不会修改文件或 Git 引用。执行 `python3 tools/test_release.py` 可在临时仓库验证发布脚本。
 
-标签与源码版本不一致会被拒绝。五个构建任务及产物校验全部通过后才会创建 Release，自动生成更新记录。任务因网络等原因失败时可在 Actions 中重跑失败任务。已有同名 Release 时不会覆盖。
+标签与源码版本不一致会被拒绝。五个构建任务及产物校验全部通过后才会创建 Release，自动生成更新记录。已有同名 Release 时不会覆盖。
+
+网络等临时故障可在 Actions 中重跑失败任务。重跑沿用原提交。若修复了打包脚本或工作流，请先将修复推送到分支，再从该分支手动试跑。确认通过后，用包含修复的提交打发布标签。
 
 ## 产物和安装限制
 
@@ -75,6 +77,6 @@ Android 的 AAB 和原生调试符号另存为 `android-extra`，仅在 Actions 
 
 ## 维护构建环境
 
-- macOS 和 iOS 在同一个 `macos-26` 任务内串行执行，只占一个 Mac runner，避免同时写入 NSH 生成目录。iOS 使用自有 Xcode 工程的 Release archive 和 nsh-build 构建阶段，跳过需要 Apple 签名的导出步骤。
-- Android 在 Ubuntu 上用 JDK 17、SDK 36、NDK 27.0.12077973 执行 `nsh-build package android`。Windows x64 和 ARM64 分别使用 `windows-2025` 和 `windows-11-arm`。Linux 和 Windows 使用官方 `nsh package`。
+- macOS 和 iOS 在同一个 `macos-26` 任务内串行执行，只占一个 Mac runner，避免同时写入 NSH 生成目录。安装脚本会创建 Cargo 的 bin 目录并链接 nsh，让 Xcode 的构建脚本能找到 CLI。iOS 使用自有 Xcode 工程的 Release archive 和 nsh-build 构建阶段，跳过需要 Apple 签名的导出步骤。
+- Android 在 Ubuntu 上用 JDK 17、SDK 36、NDK 27.0.12077973 执行 `nsh-build package android`。Windows x64 和 ARM64 分别使用 `windows-2025` 和 `windows-11-arm`。两个 Windows 任务都使用系统目录下的 `tar.exe` 解压 NSH ZIP。Linux 和 Windows 使用官方 `nsh package`。
 - [安装脚本](../tools/install-nsh.sh) 固定 NSH 0.11.1 四种宿主下载包和 SHA-256。升级时同时核对工作流内的 `NSH_BUILD_REV`、移动端接入工程、Cargo 依赖和 SDK。移动端原生脚本指定 Rust nightly，CI 跟随同一通道。
