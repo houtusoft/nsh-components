@@ -3,8 +3,9 @@ use nsh_core::{element::ImageSrc, prelude::*};
 use nsh_ui::{
     IconName, ToastIcon, ToastKind, ToasterElement,
     components::toast::TOAST_ICON_SIZE,
+    foundation::class::Classes,
     theme::{
-        semantic::{DESTRUCTIVE, INFO, SUCCESS, WARNING},
+        semantic::{DESTRUCTIVE, INFO, PRIMARY, SUCCESS, WARNING},
         theme,
     },
 };
@@ -24,22 +25,26 @@ pub use swipe::{ToastBuilder, toast};
 
 /// 根部挂载一次。可通过 `.render_icon(...)` 覆盖默认的语义图标。
 pub fn toaster() -> ToasterElement {
-    let host = nsh_ui::toaster().render_icon(|icon: &ToastIcon| {
-        let (glyph, token) = match icon.kind {
-            ToastKind::Info => (IconName::Info, INFO),
-            ToastKind::Success => (IconName::CircleCheck, SUCCESS),
-            ToastKind::Warning => (IconName::TriangleAlert, WARNING),
-            ToastKind::Error => (IconName::OctagonX, DESTRUCTIVE),
-            // 普通消息和加载动画由上游处理。
-            ToastKind::Default | ToastKind::Loading => return view().into_element(),
-        };
-        let t = theme();
-        svg(ImageSrc::svg_markup(glyph.markup()))
-            .size(move || t.length(TOAST_ICON_SIZE))
-            .text_color(move || t.color(token))
-            .accessibility_elements_hidden(true)
-            .into_element()
-    });
+    // 加载圆环继承图标颜色，其他状态由下方的 SVG 指定语义色。
+    let t = theme();
+    let host = nsh_ui::toaster()
+        .icon_class(move || Some(Classes::new().color("", "text", t.color(PRIMARY)).build()))
+        .render_icon(|icon: &ToastIcon| {
+            let (glyph, token) = match icon.kind {
+                ToastKind::Info => (IconName::Info, INFO),
+                ToastKind::Success => (IconName::CircleCheck, SUCCESS),
+                ToastKind::Warning => (IconName::TriangleAlert, WARNING),
+                ToastKind::Error => (IconName::OctagonX, DESTRUCTIVE),
+                // 普通消息和加载动画由上游处理。
+                ToastKind::Default | ToastKind::Loading => return view().into_element(),
+            };
+            let t = theme();
+            svg(ImageSrc::svg_markup(glyph.markup()))
+                .size(move || t.length(TOAST_ICON_SIZE))
+                .text_color(move || t.color(token))
+                .accessibility_elements_hidden(true)
+                .into_element()
+        });
     #[cfg(target_os = "ios")]
     // iOS 对带偏移的缩放矩阵插值时会漂移。横条加倍，中心放在起始边，
     // 超出的一半由上游的圆角容器裁剪，仍由原倒计时控制暂停和继续。

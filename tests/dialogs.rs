@@ -382,15 +382,22 @@ fn toast_icons_follow_semantic_tokens_on_in_place_updates() {
 
     #[component]
     fn Kinds() -> impl IntoElement {
-        theme::provide_theme_scope(
+        let primary = signal("#7146cb");
+        theme::provide_theme_scope(move || {
             theme::ScopeTokens::new()
+                .set("primary", primary.get())
                 .set("info", "#2355dd")
                 .set("success", "#127744")
                 .set("warning", "#bb6611")
-                .set("destructive", "#dd2233"),
+                .set("destructive", "#dd2233")
+        });
+        let mut page = view().child(
+            view()
+                .on_press(move || primary.set("#086ea8"))
+                .child("换色"),
         );
-        let mut page = view();
         for (name, kind) in [
+            ("加载", ui::ToastKind::Loading),
             ("信息", ui::ToastKind::Info),
             ("成功", ui::ToastKind::Success),
             ("警告", ui::ToastKind::Warning),
@@ -424,6 +431,8 @@ fn toast_icons_follow_semantic_tokens_on_in_place_updates() {
     });
     app.first_render().unwrap();
     for (name, color) in [
+        ("加载", 0x7146cbff),
+        ("换色", 0x086ea8ff),
         ("信息", 0x2355ddff),
         ("成功", 0x127744ff),
         ("警告", 0xbb6611ff),

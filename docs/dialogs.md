@@ -115,7 +115,7 @@ fn example() -> impl IntoElement {
 }
 ```
 
-信息、成功、警告和错误图标分别使用主题的 `info`、`success`、`warning` 和 `destructive`。普通提示默认没有图标，加载态保留转圈动画。可用 `ui::toaster().render_icon(...)` 自定义图标。
+信息、成功、警告和错误图标分别使用主题的 `info`、`success`、`warning` 和 `destructive`。普通提示默认没有图标。加载圆环使用主题主色 `primary`，显示期间切换主色会同步更新。可用 `ui::toaster().render_icon(...)` 自定义图标。
 
 带 `.action(...)` 或 `.cancel(...)` 的限时提示默认显示倒计时条。它从满宽向文字起始边匀速缩短，默认时长 4 秒，按住时暂停。单条提示可用 `.timer(false)` 隐藏横条，仍按原定时间关闭。加载中、常驻提示和开启减少动态效果时不显示倒计时条。
 
