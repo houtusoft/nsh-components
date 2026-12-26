@@ -97,6 +97,8 @@ pub fn App() -> impl IntoElement {
 
 移动端 `ui::checkbox()`、`ui::radio_group()`、`ui::toggle()`、`ui::toggle_group()` 和 `ui::tabs()` 默认在用户改变选择时反馈一次。对应的 `checkbox_with_haptics(false)`、`radio_group_with_haptics(false)`、`toggle_with_haptics(false)`、`toggle_group_with_haptics(false)` 和 `tabs_with_haptics(false)` 可关闭触感。普通按钮默认无震动，使用 `ui::button_with_haptics(true).child("确认")` 开启。以上入口保留原 Builder 和业务回调。
 
+运行 iOS 15 的 iPhone 6s、6s Plus 和第一代 SE 会尝试使用 [AudioServices 短反馈](docs/controls.md#旧款-iphone-的触感)。iPhone 7、7 Plus 和更新机型沿用系统触感。
+
 Gallery 和 `theme::default_tokens()` 通过 `dialog-from-press = 0` 让 Dialog 和 AlertDialog 从面板中心缩放。在调用方已有的主题令牌中设置 `tokens.set_number("dialog-from-press", 1.0)`，或给局部作用域传入 `theme::ScopeTokens::new().set("dialog-from-press", 1.0)`，可恢复从按下位置展开的效果。
 
 ### Tabs 与官方 NshTabs
@@ -169,7 +171,7 @@ iOS 原生列表在编辑时使用 UIKit 系统多选。可从选择圈单指拖
 
 示例在编辑时提供「全选 / 取消全选」，只统计可选且未禁用的行。普通模式下，除「工作区名称」外的可用行都支持长按或右键菜单。「别名」标题提供恢复默认名称和清空操作，输入区保留文本编辑菜单。
 
-- `.switch(true)` 默认在点按整行或直接切换 Android 原生开关时提供触觉反馈，可用 `.switch_haptics(false)` 关闭，示例中的「选项 → 行震动」还控制其他可交互行的触感。业务列表保留原有默认行为。iOS 整行点击使用轻触反馈，直接拨动 UISwitch 的反馈由系统控制。使用完整 ListRow 结构体字面量时需补充 `switch_haptics` 字段。
+- `.switch(true)` 默认在点按整行或直接切换 Android 原生开关时提供触觉反馈，可用 `.switch_haptics(false)` 关闭，示例中的「选项 → 行震动」还控制其他可交互行的触感。业务列表保留原有默认行为。iOS 整行点击使用轻触反馈，直接拨动 UISwitch 时由系统反馈，以上旧机型会按行设置补一次短反馈。使用完整 ListRow 结构体字面量时需补充 `switch_haptics` 字段。
 - `.picker(&["浅色", "深色"], "浅色")` 和 `.wheel(&["每天", "每周"], "每天")` 都通过 `ListAction::Choose` 通知宿主更新行的 `value`。iOS 原生列表和开启原生控件的 Basic 列表的 Wheel 与独立 `SelectMode::Wheel` 共用原生滚轮，确认才提交。iOS 16 起默认高度 264 pt，旧系统使用中档高度。非 iOS 列表回退单选菜单。
 - `.dropdown(&["立即同步", "查看同步记录"]).value("更多")` 用固定文案打开操作菜单，点击只发出 `ListAction::Dropdown`，不保存选择。Picker 和 Dropdown 均可点按整行。穷举匹配需补上新增的 ListKind 和 ListAction 分支。
 

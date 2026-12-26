@@ -127,7 +127,7 @@ impl ListRow {
         self
     }
 
-    /// 控制点按整行和拨动 Android 原生开关的触觉反馈。UISwitch 的触感由 iOS 处理。
+    /// 控制整行与开关的附加反馈，包括旧款 iPhone 的降级反馈。UISwitch 自带触感由 iOS 管理。
     pub fn switch_haptics(mut self, enabled: bool) -> Self {
         self.switch_haptics = enabled;
         self
@@ -422,7 +422,7 @@ impl RowFeedback {
         if cfg!(any(target_os = "ios", target_os = "android"))
             && self.0.is_some_and(|enabled| enabled.get_untracked())
         {
-            haptic(Haptic::Selection);
+            crate::ui::haptics::play(Haptic::Selection);
         }
     }
 }
@@ -554,6 +554,11 @@ pub fn native_list_with_options(
                 ListAction::Press | ListAction::Open | ListAction::Select(_) | ListAction::Menu(_)
             ) {
                 feedback.tick();
+            }
+            // 旧机型的原生列表将整行点击和 UISwitch 变更合并到同一条已校验的事件。
+            #[cfg(target_os = "ios")]
+            if !basic && matches!(a, ListAction::Switch(_)) && ui::haptics::legacy_ios() {
+                basic::switch_feedback(model, id);
             }
             on(id, a);
         }

@@ -10,7 +10,17 @@
 
 Android 的 `system_switch` 默认使用 `AndroidSwitchStyle::Capsule`，白色滑块配胶囊轨道。`ui::system_switch_with_style("同步", move || enabled.get(), false, ui::AndroidSwitchStyle::Compact, move |next| enabled.set(next))` 使用较窄的轨道，开启时主色覆盖整个轨道。两种外观都由 android.widget.Switch 处理滑动和状态切换。拖动、回弹和程序切换时，轨道颜色按系统滑块的实际位置在灰色与主题主色间插值。iOS 与桌面忽略此参数。
 
-iOS 点击原生开关旁的标签时默认提供一次选择触感，直接拨动 UISwitch 时由系统提供反馈。调用 `ui::system_switch_with_haptics("同步", move || enabled.get(), false, ui::AndroidSwitchStyle::default(), false, move |on| enabled.set(on))` 可关闭 iOS 标签和 Android 开关及标签的附加反馈。禁用的开关和标签均不响应。
+iOS 点击原生开关旁的标签时默认提供一次选择触感，直接拨动 UISwitch 时通常由系统提供反馈。调用 `ui::system_switch_with_haptics("同步", move || enabled.get(), false, ui::AndroidSwitchStyle::default(), false, move |on| enabled.set(on))` 可关闭 iOS 标签、旧机型开关和 Android 开关及标签的附加反馈。禁用的开关和标签均不响应。
+
+### 旧款 iPhone 的触感
+
+运行 iOS 15 的 iPhone 6s、6s Plus 和第一代 SE 通过 AudioToolbox 尝试播放短反馈。iPhone 7 和 7 Plus 即使运行 iOS 15 也保留 UIKit 的反馈。其他机型、模拟器和无法识别的设备沿用原路径。检测结果在进程内缓存。
+
+- 选择、轻触和柔和反馈使用 `1519`，包括开关、滑块、开启触感的按钮与选项卡。旧机型的系统滑块跨档后至少间隔 50 毫秒才再次反馈，数值更新不受限。
+- 中等、重、刚性反馈与原生 Toast 通知使用 `1520`。这两个系统 ID 没有公开的兼容性保证，设备可能没有响应，尤其是第一代 SE。
+- 组件原有的关闭选项仍然生效。直接调用上游 NSH 的触感接口时沿用上游行为。库通过 `package.metadata.nsh.ios.linkerArgs` 为 Xcode 声明 AudioToolbox。
+
+### 控件交互
 
 移动端 `ui::toggle_group()` 对单选、多选和取消选择的变更请求提供一次触感。使用 `ui::toggle_group_with_haptics(false)` 关闭，仍可照常绑定 `.on_change(...)`。
 

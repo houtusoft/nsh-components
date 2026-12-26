@@ -1,5 +1,11 @@
 # 进度与验收
 
+## 2026-12-26 iOS 15 旧机型触感
+
+- iPhone 6s、6s Plus 和第一代 SE 在 iOS 15 上使用 AudioServices 尝试提供两档反馈。系统开关、标签、原生和 Basic 列表、滑块及原生 Toast 沿用组件的触感设置。iPhone 7 系列和更新机型保留系统路径。
+- 默认 45 项、Gallery 115 项测试通过，包含机型分流与反馈映射。示例配置、格式、full、示例包、工作区及 iOS 和 Android 严格 Clippy、打包清单和差异检查通过。
+- Xcode arm64 模拟器和无签名真机 Debug 构建通过，确认最终产物链接 AudioToolbox，最低系统版本为 iOS 15.0。未实测旧设备震感，需在真机核对开关本体与标签、行震动开关、滑块连续拖动和三种通知。
+
 ## 2026-12-26 移动端原生 Toast 叠加与描边动画
 
 - 短提示独立计时。iOS 保留同位置的多层胶囊，支持逐条上滑。Android 单窗口恢复未到期的下层提示。新增 `.icon_spacing(20)` 和 `ui::dismiss_all_native_toasts()`。Toaster 示例增加「长提示 · 8 秒」与「关闭最上层」。

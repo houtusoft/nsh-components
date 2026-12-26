@@ -157,7 +157,7 @@ macro_rules! selection_control {
         pub fn $configured(enabled: bool) -> nsh_ui::$element {
             let control = nsh_ui::$upstream();
             if enabled && cfg!(any(target_os = "ios", target_os = "android")) {
-                control.on_change(|_: &$value| haptic(Haptic::Selection))
+                control.on_change(|_: &$value| crate::ui::haptics::play(Haptic::Selection))
             } else {
                 control
             }
@@ -192,7 +192,7 @@ selection_control!(switch, switch_with_haptics, SwitchElement, bool);
 pub fn button_with_haptics(enabled: bool) -> nsh_ui::ButtonElement {
     let button = nsh_ui::button();
     if enabled && cfg!(any(target_os = "ios", target_os = "android")) {
-        button.on_press(|_: &_| haptic(Haptic::Selection))
+        button.on_press(|_: &_| crate::ui::haptics::play(Haptic::Selection))
     } else {
         button
     }
@@ -226,7 +226,7 @@ pub fn system_switch_with_style(
     system_switch_with_haptics(label, checked, disabled, style, true, change)
 }
 
-/// 控制标签与 Android 原生开关的附加触感。直接拨动 UISwitch 的反馈由 iOS 管理。
+/// 控制标签和原生开关的附加触感，包括旧款 iPhone 的降级反馈。UISwitch 自带触感由 iOS 管理。
 pub fn system_switch_with_haptics(
     label: &'static str,
     checked: impl Fn() -> bool + Copy + 'static,
@@ -249,13 +249,19 @@ pub fn system_switch_with_haptics(
     {
         let with_feedback = move |next| {
             if haptics {
-                haptic(Haptic::Selection);
+                crate::ui::haptics::play(Haptic::Selection);
             }
             change(next);
         };
         // 直接操作 UISwitch 时 UIKit 自带反馈，避免重复触发。
         #[cfg(target_os = "ios")]
-        let on_switch = change;
+        let on_switch = move |next| {
+            if crate::ui::haptics::legacy_ios() {
+                with_feedback(next);
+            } else {
+                change(next);
+            }
+        };
         #[cfg(target_os = "android")]
         let on_switch = with_feedback;
         view()
@@ -353,12 +359,13 @@ impl SliderGesture {
             feedback.crossed(old.start(), value.start(), 0.)
                 || feedback.crossed(old.end(), value.end(), 0.)
         });
-        if feedback == SliderHaptics::Off
-            || !crossed
-            || self.last_tick.is_some_and(|last| {
-                now.saturating_duration_since(last) < std::time::Duration::from_millis(50)
-            })
-        {
+        feedback != SliderHaptics::Off && crossed && self.allow_tick(now)
+    }
+
+    fn allow_tick(&mut self, now: std::time::Instant) -> bool {
+        if self.last_tick.is_some_and(|last| {
+            now.saturating_duration_since(last) < std::time::Duration::from_millis(50)
+        }) {
             return false;
         }
         self.last_tick = Some(now);
@@ -386,7 +393,7 @@ pub fn slider_with_haptics(feedback: SliderHaptics) -> nsh_ui::SliderElement {
             let tick = state.tick(feedback, *value, std::time::Instant::now());
             gesture.set(state);
             if tick {
-                haptic(Haptic::Selection);
+                crate::ui::haptics::play(Haptic::Selection);
             }
         })
         .on_change_end(move |_: &SliderValue| reset.set(SliderGesture::default()))
@@ -427,6 +434,8 @@ pub fn system_slider_with_haptics(
     {
         let revision = signal(0u32);
         let slider = control("slider", label, disabled);
+        #[cfg(target_os = "ios")]
+        let ticks = std::cell::RefCell::new(SliderGesture::default());
         #[cfg(target_os = "android")]
         let anchor = element_ref();
         #[cfg(target_os = "android")]
@@ -453,7 +462,11 @@ pub fn system_slider_with_haptics(
                     if next != previous {
                         if feedback.crossed(previous, next, step) {
                             #[cfg(target_os = "ios")]
-                            haptic(Haptic::Selection);
+                            if !crate::ui::haptics::legacy_ios()
+                                || ticks.borrow_mut().allow_tick(std::time::Instant::now())
+                            {
+                                crate::ui::haptics::play(Haptic::Selection);
+                            }
                             #[cfg(target_os = "android")]
                             anchor.command("tick", nsh_core::JsonValue::Null);
                         }

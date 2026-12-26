@@ -113,7 +113,7 @@ impl NativeToastOptions {
                 _ => None,
             };
             if let Some(kind) = feedback {
-                haptic(Haptic::Notification(kind));
+                crate::ui::haptics::play(Haptic::Notification(kind));
             }
         }
         #[cfg(not(any(target_os = "ios", target_os = "android")))]

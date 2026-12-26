@@ -448,6 +448,10 @@ fn row(
                         disabled,
                         r.android_switch_style,
                         move |v| {
+                            #[cfg(target_os = "ios")]
+                            if ui::haptics::legacy_ios() {
+                                switch_feedback(model, &id);
+                            }
                             #[cfg(target_os = "android")]
                             switch_feedback(model, &id);
                             send(&id, ListAction::Switch(v));
@@ -752,12 +756,12 @@ fn play_tap(pulse: AnimatedValue) {
     );
 }
 
-fn switch_feedback(model: Signal<ListModel>, id: &str) {
+pub(super) fn switch_feedback(model: Signal<ListModel>, id: &str) {
     if model.with_untracked(|m| m.find(id).is_some_and(|(_, r)| r.switch_haptics)) {
         #[cfg(target_os = "ios")]
-        haptic(Haptic::Impact(HapticImpact::Light));
+        crate::ui::haptics::play(Haptic::Impact(HapticImpact::Light));
         #[cfg(not(target_os = "ios"))]
-        haptic(Haptic::Selection);
+        crate::ui::haptics::play(Haptic::Selection);
     }
 }
 

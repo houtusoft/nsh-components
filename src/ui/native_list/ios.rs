@@ -95,6 +95,8 @@ pub(super) fn table(
     });
 
     let refreshable = on_refresh.is_some();
+    // 旧机型在 Rust 侧统一反馈，关闭 table.m 的整行轻触。
+    let use_impact = !ui::haptics::legacy_ios();
     let snapshot = move || {
         let m = model.get();
         m.validate();
@@ -140,7 +142,7 @@ pub(super) fn table(
                             "kind": if m.editing { "select" } else { kind },
                             "options": options,
                             "swatches": r.swatches,
-                            "haptics": r.switch_haptics,
+                            "haptics": use_impact && r.switch_haptics,
                             "swatch": swatch,
                             "menu": m.actions(s, r),
                             "checked": if m.editing {

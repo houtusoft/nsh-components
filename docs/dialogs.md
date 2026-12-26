@@ -155,7 +155,7 @@ fn save() -> impl IntoElement {
 - `Loading` 使用居中的系统进度控件和主题主色，不拦截下层操作。它默认持续到下一条消息、主动关闭或所属作用域销毁，被替换后不会再次出现。通过 `.duration(Duration::from_secs(3))` 可指定任意提示的时长。
 - iOS 顶部胶囊可逐条上滑关闭，短拖后回弹。成功显示蓝色对勾，错误显示红色叉号，开启「减少动态效果」时跳过描边动画。普通、信息和警告仅显示文字。Android 使用一个不可触摸的 PopupWindow 显示最新有效提示和应用图标，不进入系统 Toast 队列。
 - `.icon_spacing(20)` 设置单条短提示的图文间距，范围 0–64。iOS 默认为 16 pt，短文案居中时实际间距可能更大。Android 默认为 12 dp。无图标提示和加载提示忽略此项。
-- 成功、警告、错误默认请求系统通知触感，`.haptics(false)` 可关闭。`native_toast_banner(options)` 跟随视图挂载。桌面回退到单条 Basic 提示。需要倒计时或撤销按钮时请用 `ui::toast()`。
+- 成功、警告、错误默认请求系统通知触感，`.haptics(false)` 可关闭。[旧款 iPhone](controls.md#旧款-iphone-的触感) 降级时三种通知使用相同的较重反馈。`native_toast_banner(options)` 跟随视图挂载。桌面回退到单条 Basic 提示。需要倒计时或撤销按钮时请用 `ui::toast()`。
 
 ## 验证
 

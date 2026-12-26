@@ -15,6 +15,7 @@ nsh-components/
 │   │   ├── color_picker.rs    ColorPicker（遵循 nsh-ui 令牌，可嵌入 NativeList）
 │   │   ├── dropdown.rs        Dropdown 操作菜单（Basic、UIKit UIMenu、Android PopupWindow）
 │   │   ├── glass_effect.rs    GlassEffect（iOS 26 UIGlassEffect 与降级）
+│   │   ├── haptics.rs         组件触感分发与旧款 iPhone 的 AudioServices 降级
 │   │   ├── link.rs            Link 轻量主题超链接
 │   │   ├── native_dialog.rs   NativeDialog 系统原生弹窗 / ActionSheet
 │   │   ├── native_list/       NativeList 跨平台模型、Basic 分组列表（NSH Item）、取色弹层与 iOS UICollectionView List（mod.rs / basic.rs / basic.m / color.rs / ios.rs / table.m）
