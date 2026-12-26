@@ -22,6 +22,27 @@ pub enum NativeToastKind {
     Loading,
 }
 
+impl NativeToastKind {
+    // 两种 Toast 仅在提交新消息时反馈，出口重挂载、主题变化和关闭都不触发。
+    pub(super) fn notification(self, enabled: bool) -> Option<HapticNotification> {
+        if !enabled {
+            return None;
+        }
+        match self {
+            Self::Success => Some(HapticNotification::Success),
+            Self::Warning => Some(HapticNotification::Warning),
+            Self::Error => Some(HapticNotification::Error),
+            Self::Plain | Self::Info | Self::Loading => None,
+        }
+    }
+
+    pub(super) fn feedback(self, enabled: bool) {
+        if let Some(kind) = self.notification(enabled) {
+            crate::haptics::play(Haptic::Notification(kind));
+        }
+    }
+}
+
 impl From<nsh_ui::ToastKind> for NativeToastKind {
     fn from(kind: nsh_ui::ToastKind) -> Self {
         use nsh_ui::ToastKind;
@@ -104,15 +125,7 @@ impl NativeToastOptions {
         let serial = state.with_untracked(|s| s.serial + 1);
         let handle = NativeToastHandle { state, serial };
         let lifetime = self.lifetime();
-        #[cfg(any(target_os = "ios", target_os = "android"))]
-        if self.haptics {
-            match self.kind {
-                NativeToastKind::Success => crate::haptics::success(),
-                NativeToastKind::Warning => crate::haptics::warning(),
-                NativeToastKind::Error => crate::haptics::error(),
-                _ => {}
-            }
-        }
+        self.kind.feedback(self.haptics);
         #[cfg(not(any(target_os = "ios", target_os = "android")))]
         {
             use nsh_ui::ToastKind;

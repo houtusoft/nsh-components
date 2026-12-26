@@ -117,11 +117,17 @@ fn example() -> impl IntoElement {
 
 信息、成功、警告和错误图标分别使用主题的 `info`、`success`、`warning` 和 `destructive`。普通提示默认没有图标。加载圆环使用主题主色 `primary`，显示期间切换主色会同步更新。可用 `ui::toaster().render_icon(...)` 自定义图标。
 
+移动端 Basic 与原生 Toast 共用[通知触感](controls.md#旧款-iphone-的触感)。成功、警告和错误在每次调用 `.show()` 时默认反馈一次，普通、信息和加载提示始终静默。同 ID 从加载更新为成功时仅在成功时反馈，重绘与关闭不会触发。可为本次提示关闭触感。
+
+```rust
+ui::toast("已保存").kind(ui::ToastKind::Success).haptics(false).show();
+```
+
 带 `.action(...)` 或 `.cancel(...)` 的限时提示默认显示倒计时条。它从满宽向文字起始边匀速缩短，默认时长 4 秒，按住时暂停。单条提示可用 `.timer(false)` 隐藏横条，仍按原定时间关闭。加载中、常驻提示和开启减少动态效果时不显示倒计时条。
 
 iOS 和 Android 的底部提示支持左滑、右滑和下滑关闭。横向拖动达到 50 pt（Android 为 50 dp）或沿拖动方向快速甩动即可关闭，短距离慢拖后松手会回弹。横滑先沿水平方向移出屏幕，动画结束后再通知队列关闭。手势只关闭触摸的那一条，卡片上的操作按钮仍可点击。iOS 的 NativeSheet 会避让从提示卡片起手的拖动。
 
-使用 `ui::toast()` 和 `ui::toaster()` 配对启用移动端横滑。`ui::ToastBuilder` 在移动端包装上游构建器，保留链式配置和 `ToastAnswer` 返回值。直接通过 `nsh_ui::toast()` 创建的提示不注册横滑。自定义 `.test_id(...)` 时应为每条提示使用唯一标识。桌面沿用上游手势。
+使用 `ui::toast()` 和 `ui::toaster()` 配对启用移动端横滑。`ui::ToastBuilder` 在各平台包装上游构建器，保留链式配置和 `ToastAnswer` 返回值。直接通过 `nsh_ui::toast()` 创建的提示不注册横滑，也不触发本库的通知触感。自定义 `.test_id(...)` 时应为每条提示使用唯一标识。桌面沿用上游手势。
 
 使用相同的 ID 可以原位更新提示。`ui::dismiss_toast(Some("refresh"))` 关闭指定提示，`ui::dismiss_toast(None)` 关闭全部。更多用法见 [Toaster 示例](../src/gallery/pages/toaster.rs)。
 

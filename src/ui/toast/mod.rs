@@ -1,7 +1,7 @@
-//! 保留 nsh-ui 的队列、计时和面板出口，只定制图标与移动端的横滑交互。
+//! 保留 nsh-ui 的队列、计时和面板出口，定制图标、通知触感与移动端的横滑交互。
 use nsh_core::{element::ImageSrc, prelude::*};
 use nsh_ui::{
-    IconName, ToastIcon, ToastKind, ToasterElement,
+    IconName, ToastAnswer, ToastIcon, ToastKind, ToasterElement,
     components::toast::TOAST_ICON_SIZE,
     foundation::class::Classes,
     theme::{
@@ -9,6 +9,7 @@ use nsh_ui::{
         theme,
     },
 };
+use std::time::Duration;
 
 #[cfg(target_os = "android")]
 mod android;
@@ -18,10 +19,86 @@ mod drag;
 mod ios;
 #[cfg(any(target_os = "ios", target_os = "android", test))]
 mod swipe;
-#[cfg(not(any(target_os = "ios", target_os = "android")))]
-pub use nsh_ui::{ToastBuilder, toast};
-#[cfg(any(target_os = "ios", target_os = "android"))]
-pub use swipe::{ToastBuilder, toast};
+
+/// Basic 提示沿用上游队列和返回值，移动端支持通知触感和横滑关闭。
+#[derive(Debug, Clone)]
+#[must_use = "调用 show() 显示提示"]
+pub struct ToastBuilder {
+    inner: nsh_ui::ToastBuilder,
+    kind: ToastKind,
+    haptics: bool,
+    id: Option<SharedString>,
+    test: Option<SharedString>,
+}
+
+pub fn toast(title: impl Into<SharedString>) -> ToastBuilder {
+    ToastBuilder {
+        inner: nsh_ui::toast(title),
+        kind: ToastKind::Default,
+        haptics: true,
+        id: None,
+        test: None,
+    }
+}
+
+macro_rules! forward {
+    ($name:ident($($arg:ident: $ty:ty),+)) => {
+        pub fn $name(mut self, $($arg: $ty),+) -> Self {
+            self.inner = self.inner.$name($($arg),+);
+            self
+        }
+    };
+}
+
+impl ToastBuilder {
+    pub fn kind(mut self, value: ToastKind) -> Self {
+        self.kind = value;
+        self
+    }
+
+    /// 移动端成功、警告和错误提示默认反馈一次。其他类型始终静默。
+    pub fn haptics(mut self, enabled: bool) -> Self {
+        self.haptics = enabled;
+        self
+    }
+
+    forward!(description(value: impl Into<SharedString>));
+    forward!(duration(value: Option<Duration>));
+    forward!(action(id: impl Into<SharedString>, label: impl Into<SharedString>));
+    forward!(cancel(id: impl Into<SharedString>, label: impl Into<SharedString>));
+    forward!(close_button(value: bool));
+    forward!(timer(value: bool));
+    forward!(accessibility_label(value: impl Into<SharedString>));
+    forward!(action_test_id(value: impl Into<SharedString>));
+    forward!(cancel_test_id(value: impl Into<SharedString>));
+    forward!(close_test_id(value: impl Into<SharedString>));
+
+    pub fn id(mut self, id: impl Into<SharedString>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
+
+    pub fn test_id(mut self, id: impl Into<SharedString>) -> Self {
+        self.test = Some(id.into());
+        self
+    }
+
+    pub fn show(self) -> ToastAnswer {
+        let mut inner = self.inner.kind(self.kind);
+        #[cfg(any(target_os = "ios", target_os = "android", test))]
+        let (id, test) = swipe::register(self.id, self.test);
+        #[cfg(not(any(target_os = "ios", target_os = "android", test)))]
+        let (id, test) = (self.id, self.test);
+        if let Some(id) = id {
+            inner = inner.id(id);
+        }
+        if let Some(test) = test {
+            inner = inner.test_id(test);
+        }
+        super::NativeToastKind::from(self.kind).feedback(self.haptics);
+        inner.show()
+    }
+}
 
 /// 根部挂载一次。可通过 `.render_icon(...)` 覆盖默认的语义图标。
 pub fn toaster() -> ToasterElement {
@@ -52,4 +129,33 @@ pub fn toaster() -> ToasterElement {
     #[cfg(any(target_os = "ios", target_os = "android"))]
     let host = swipe::attach(host);
     host
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn basic_uses_native_feedback_only_for_result_notifications() {
+        use HapticNotification::{Error, Success, Warning};
+        let feedback = |message: &ToastBuilder| {
+            crate::ui::NativeToastKind::from(message.kind).notification(message.haptics)
+        };
+        assert_eq!(feedback(&toast("普通")), None);
+        for (kind, expected) in [
+            (ToastKind::Default, None),
+            (ToastKind::Info, None),
+            (ToastKind::Loading, None),
+            (ToastKind::Success, Some(Success)),
+            (ToastKind::Warning, Some(Warning)),
+            (ToastKind::Error, Some(Error)),
+        ] {
+            let message = toast("提示").kind(kind);
+            assert_eq!(feedback(&message), expected);
+            let silent = message.haptics(false);
+            assert_eq!(feedback(&silent), None);
+        }
+        let message = toast("提示").kind(ToastKind::Success).kind(ToastKind::Info);
+        assert_eq!(feedback(&message), None);
+    }
 }

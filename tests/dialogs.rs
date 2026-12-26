@@ -12,6 +12,9 @@ fn builders_keep_upstream_and_native_types() {
         .destructive("delete", "删除");
     assert_eq!(opts.actions.len(), 3);
     assert_eq!(opts.actions[2].role, base::AlertDialogRole::Destructive);
+    let _: ui::ToastBuilder = ui::toast("静默保存")
+        .haptics(false)
+        .kind(ui::ToastKind::Success);
     let native_toast = ui::NativeToastOptions::new("已保存")
         .subtitle("稍后同步")
         .icon_spacing(22)

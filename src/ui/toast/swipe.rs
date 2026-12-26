@@ -1,6 +1,5 @@
 use nsh_core::{element::global, prelude::*};
-use nsh_ui::{ToastAnswer, ToastKind};
-use std::{collections::HashMap, time::Duration};
+use std::collections::HashMap;
 
 /// 只记录仍可触摸的卡片，按 NSH 表面隔离。顺序、计时与回调仍归 nsh-ui。
 #[derive(Default, Clone)]
@@ -77,66 +76,22 @@ pub(super) fn attach(host: nsh_ui::ToasterElement) -> nsh_ui::ToasterElement {
         .on_auto_close(|e: &ToastAutoClose| remove(&e.id))
 }
 
-/// 移动端记录 Toast 与触摸目标的对应关系，沿用上游的配置和返回值。
-#[derive(Debug, Clone)]
-#[must_use = "调用 show() 显示提示"]
-pub struct ToastBuilder {
-    inner: nsh_ui::ToastBuilder,
+pub(super) fn register(
     id: Option<SharedString>,
     test: Option<SharedString>,
-}
-
-pub fn toast(title: impl Into<SharedString>) -> ToastBuilder {
-    ToastBuilder {
-        inner: nsh_ui::toast(title),
-        id: None,
-        test: None,
-    }
-}
-
-macro_rules! forward {
-    ($name:ident($($arg:ident: $ty:ty),+)) => {
-        pub fn $name(mut self, $($arg: $ty),+) -> Self {
-            self.inner = self.inner.$name($($arg),+);
-            self
-        }
-    };
-}
-
-impl ToastBuilder {
-    forward!(description(value: impl Into<SharedString>));
-    forward!(kind(value: ToastKind));
-    forward!(duration(value: Option<Duration>));
-    forward!(action(id: impl Into<SharedString>, label: impl Into<SharedString>));
-    forward!(cancel(id: impl Into<SharedString>, label: impl Into<SharedString>));
-    forward!(close_button(value: bool));
-    forward!(timer(value: bool));
-    forward!(accessibility_label(value: impl Into<SharedString>));
-    forward!(action_test_id(value: impl Into<SharedString>));
-    forward!(cancel_test_id(value: impl Into<SharedString>));
-    forward!(close_test_id(value: impl Into<SharedString>));
-
-    pub fn id(mut self, id: impl Into<SharedString>) -> Self {
-        self.id = Some(id.into());
-        self
-    }
-    pub fn test_id(mut self, id: impl Into<SharedString>) -> Self {
-        self.test = Some(id.into());
-        self
-    }
-    pub fn show(self) -> ToastAnswer {
-        let cards = global::<Cards>();
-        let mut next = cards.get_untracked();
-        let (id, test) = next.register(self.id, self.test);
-        cards.set(next);
-        self.inner.id(id).test_id(test).show()
-    }
+) -> (Option<SharedString>, Option<SharedString>) {
+    let cards = global::<Cards>();
+    let mut next = cards.get_untracked();
+    let (id, test) = next.register(id, test);
+    cards.set(next);
+    (Some(id), Some(test))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nsh_ui::{ToastAutoClose, ToastDismiss};
+    use crate::ui::{ToastAutoClose, ToastDismiss, ToastKind, toast};
+    use std::time::Duration;
 
     #[test]
     fn stable_targets_and_ambiguous_identifiers() {
