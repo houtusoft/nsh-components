@@ -23,6 +23,7 @@ struct Card {
     view: GlobalRef,
     id: String,
     listener: proxy::Proxy,
+    _finish: proxy::Proxy,
 }
 
 fn listen(env: &mut JNIEnv<'_>, view: &JObject<'_>, listener: &JObject<'_>) -> Result<()> {
@@ -61,7 +62,12 @@ fn animator<'a>(env: &mut JNIEnv<'a>, body: &JObject<'_>) -> Result<JObject<'a>>
     .l()
 }
 
-fn settle(env: &mut JNIEnv<'_>, body: &JObject<'_>, end: f32) -> Result<()> {
+fn settle(
+    env: &mut JNIEnv<'_>,
+    body: &JObject<'_>,
+    end: f32,
+    finish: Option<&JObject<'_>>,
+) -> Result<()> {
     let anim = animator(env, body)?;
     env.call_method(
         &anim,
@@ -75,6 +81,14 @@ fn settle(env: &mut JNIEnv<'_>, body: &JObject<'_>, end: f32) -> Result<()> {
         "(J)Landroid/view/ViewPropertyAnimator;",
         &[JValue::Long(180)],
     )?;
+    if let Some(callback) = finish {
+        env.call_method(
+            &anim,
+            "withEndAction",
+            "(Ljava/lang/Runnable;)Landroid/view/ViewPropertyAnimator;",
+            &[JValue::Object(callback)],
+        )?;
+    }
     env.call_method(&anim, "start", "()V", &[])?;
     Ok(())
 }
@@ -84,6 +98,7 @@ fn touch(
     args: &JObjectArray<'_>,
     state: &mut Option<Drag>,
     dp: f32,
+    finish: &JObject<'_>,
 ) -> Result<bool> {
     const DOWN: i32 = 0;
     const UP: i32 = 1;
@@ -132,7 +147,7 @@ fn touch(
     } else {
         0.
     };
-    settle(env, &body, end)?;
+    settle(env, &body, end, close.then_some(finish))?;
     Ok(close)
 }
 
@@ -158,6 +173,13 @@ impl Card {
         let handled = env.new_global_ref(handled)?;
         let state = Mutex::new(None::<Drag>);
         let key = id.to_owned();
+        // 卡片完全离屏再交还给上游，以免纵向退场和横滑叠加。
+        let finish = proxy::implement(env, &["java.lang.Runnable"], move |_, _, _| {
+            let _ = dismiss.send(key.clone());
+            Ok(None)
+        })?;
+        let callback = env.new_global_ref(finish.as_obj())?;
+        let exiting = std::sync::atomic::AtomicBool::new(false);
         let listener = proxy::implement(
             env,
             &[
@@ -174,9 +196,13 @@ impl Card {
                     _ => return Ok(None),
                 }
                 // Box 的子按钮先收到点击。NSH 在窗口分发前独立跟踪纵向滑动与计时暂停。
-                match touch(env, args, &mut state.lock().unwrap(), dp) {
+                use std::sync::atomic::Ordering;
+                if exiting.load(Ordering::Relaxed) {
+                    return Ok(Some(handled.clone()));
+                }
+                match touch(env, args, &mut state.lock().unwrap(), dp, callback.as_obj()) {
                     Ok(true) => {
-                        let _ = dismiss.send(key.clone());
+                        exiting.store(true, Ordering::Relaxed);
                     }
                     Ok(false) => {}
                     Err(error) => {
@@ -199,6 +225,7 @@ impl Card {
             view,
             id: id.to_owned(),
             listener,
+            _finish: finish,
         })
     }
 

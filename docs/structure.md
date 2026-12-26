@@ -20,8 +20,8 @@ nsh-components/
 │   │   ├── native_list/       NativeList 跨平台模型、Basic 分组列表（NSH Item）、取色弹层与 iOS UICollectionView List（mod.rs / basic.rs / basic.m / color.rs / ios.rs / table.m）
 │   │   ├── native_select/     NativeSelect（iOS Dropdown/Wheel/Sheet、Android Dropdown/Dialog，mod.rs / ios.rs / android.rs / Select.m / Select.h，与 NativeList 共用 iOS 滚轮弹层）
 │   │   ├── native_sheet.rs    NativeSheet（iOS 原生 PageSheet/FormSheet，非 iOS 回退通用 Sheet）
-│   │   ├── toast/             Toaster 语义图标与 iOS 卡片横滑手势
-│   │   ├── native_toast/      移动端原生 Toast 桥接与扩展口子（mod.rs / ios.rs / android.rs）
+│   │   ├── toast/             Toaster 语义图标与移动端卡片横滑手势
+│   │   ├── native_toast/      原生提示状态、UIKit 胶囊和 HUD、Android PopupWindow
 │   │   ├── search_field.rs    SearchField（InputGroup 预设）
 │   │   ├── tabs.rs            水平 Tabs（nsh-base 选中跟踪、nsh-ui 主题令牌、胶囊与下划线）
 │   │   └── system_controls/   移动端系统按钮、开关、滑块及 iOS 滚动触摸延迟扩展（ios/scroll_touch.rs）
@@ -70,6 +70,6 @@ Gallery 示例应用或业务应用
 
 ## 后续扩展
 
-- 原生 Toast（`ui::native_toast_banner` / `nsh-components/toast`）目前保留桥接入口与占位实现，后续计划对标 Burnt 实现系统级 iOS / Android 原生 Toast。
+- 原生 Toast 通过 `ui::native_toaster()` 挂载窗口锚点。iOS 的 `Banner.m` 将原生视图添加到锚点所在窗口，Android 的 NativeSheet 在面板中挂载独立出口。每个表面只展示最新一条，桌面使用已有 Toaster。
 - 桌面系统菜单可通过 NSH 0.11 原生能力 `nsh_core::element::menus` 与 `nsh_core::element::desktop::set_menu_bar` 直接接入。
 - Rust 组件、示例与平台回归稳定后，再在同一主包增加可选 TSX 适配。未实现的能力见[完整设计](superpowers/specs/2026-12-17-nsh-components-design.md)。

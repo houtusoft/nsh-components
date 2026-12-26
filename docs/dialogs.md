@@ -119,11 +119,38 @@ fn example() -> impl IntoElement {
 
 带 `.action(...)` 或 `.cancel(...)` 的限时提示默认显示倒计时条。它从满宽向文字起始边匀速缩短，默认时长 4 秒，按住时暂停。单条提示可用 `.timer(false)` 隐藏横条，仍按原定时间关闭。加载中、常驻提示和开启减少动态效果时不显示倒计时条。
 
-iOS 和 Android 的底部提示支持左滑、右滑和下滑关闭。横向拖动达到 50 pt（Android 为 50 dp）或沿拖动方向快速甩动即可关闭，短距离慢拖后松手会回弹。手势只关闭触摸的那一条，卡片上的操作按钮仍可点击。iOS 的 NativeSheet 会避让从提示卡片起手的拖动。
+iOS 和 Android 的底部提示支持左滑、右滑和下滑关闭。横向拖动达到 50 pt（Android 为 50 dp）或沿拖动方向快速甩动即可关闭，短距离慢拖后松手会回弹。横滑先沿水平方向移出屏幕，动画结束后再通知队列关闭。手势只关闭触摸的那一条，卡片上的操作按钮仍可点击。iOS 的 NativeSheet 会避让从提示卡片起手的拖动。
 
 使用 `ui::toast()` 和 `ui::toaster()` 配对启用移动端横滑。`ui::ToastBuilder` 在移动端包装上游构建器，保留链式配置和 `ToastAnswer` 返回值。直接通过 `nsh_ui::toast()` 创建的提示不注册横滑。自定义 `.test_id(...)` 时应为每条提示使用唯一标识。桌面沿用上游手势。
 
 使用相同的 ID 可以原位更新提示。`ui::dismiss_toast(Some("refresh"))` 关闭指定提示，`ui::dismiss_toast(None)` 关闭全部。更多用法见 [Toaster 示例](../src/gallery/pages/toaster.rs)。
+
+## 原生 Toast
+
+根视图在 `ui::toaster()` 旁挂载一次 `ui::native_toaster()`。Gallery 已挂载，可以在 Toaster 示例中切换原生和 Basic。移动端默认演示原生版。原有 `ui::toast()` 调用继续使用 Basic。
+
+```rust
+use nsh_components::{core::prelude::*, ui::{self, NativeToastKind}};
+
+fn save() -> impl IntoElement {
+    view()
+        .child(ui::button().child("保存").on_press(|_: &_| {
+            let task = ui::native_toast("正在保存").kind(NativeToastKind::Loading).show();
+            set_timeout(std::time::Duration::from_secs(1), move || {
+                task.replace(ui::native_toast("保存成功")
+                    .subtitle("工作区配置已写入本地")
+                    .kind(NativeToastKind::Success));
+            });
+        }))
+        .child(ui::toaster())
+        .child(ui::native_toaster())
+}
+```
+
+- 每个 NSH 表面只保留最新一条。句柄的 `replace` 和 `dismiss` 只操作原消息，消息过期、被关闭或被替换后，旧任务无法覆盖新提示。`ui::dismiss_native_toast()` 关闭当前原生提示。Basic 的 `ui::dismiss_toast(None)` 独立管理其队列。
+- 短消息默认 2 秒，`Loading` 默认持续到被替换、主动关闭或所属作用域销毁。可用 `.duration(Duration::from_secs(3))` 指定时长。成功、警告、错误默认请求系统通知触感，`.haptics(false)` 可关闭。原有 `native_toast_banner(options)` 可用于随视图挂载显示。
+- iOS 使用 UIKit 材质胶囊，顶部向上滑动可关闭，短拖后回弹。成功显示蓝色对勾，错误显示红色叉号，普通、信息和警告仅显示文字。Android 使用原生 PopupWindow、应用图标和文字，立即替换上一条，不进入系统 Toast 队列，仅在应用窗口内显示。
+- 两端的加载提示均使用居中的系统进度控件和主题主色，不拦截下层操作。桌面回退到 Basic。需要堆叠、倒计时或撤销按钮时请用 `ui::toast()`。
 
 ## 验证
 

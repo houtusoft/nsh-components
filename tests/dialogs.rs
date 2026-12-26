@@ -20,6 +20,64 @@ fn builders_keep_upstream_and_native_types() {
 }
 
 #[test]
+fn native_toast_handle_rejects_late_results_and_closes_only_its_message() {
+    use nsh_core::prelude::*;
+    use std::time::{Duration, SystemTime};
+    #[component]
+    fn Notifications() -> impl IntoElement {
+        view()
+            .child(ui::native_toaster())
+            .child(ui::toaster())
+            .child(
+                view()
+                    .on_press(|| {
+                        let task = ui::native_toast("等待结果")
+                            .kind(ui::NativeToastKind::Loading)
+                            .show();
+                        let saved = task
+                            .replace(
+                                ui::native_toast("最新结果")
+                                    .subtitle("已写入")
+                                    .kind(ui::NativeToastKind::Success)
+                                    .haptics(false)
+                                    .duration(Duration::from_secs(2)),
+                            )
+                            .unwrap();
+                        task.dismiss();
+                        assert!(saved.is_current());
+                        assert!(task.replace(ui::native_toast("过期结果")).is_none());
+                    })
+                    .child("更新"),
+            )
+            .child(
+                view()
+                    .on_press(|| {
+                        let current = ui::native_toast("等待取消")
+                            .kind(ui::NativeToastKind::Loading)
+                            .show();
+                        ui::dismiss_native_toast();
+                        assert!(!current.is_current());
+                        assert!(current.replace(ui::native_toast("已取消的结果")).is_none());
+                    })
+                    .child("取消"),
+            )
+    }
+    let mut config = nsh_engine::EngineConfig::new(nsh_testing::windowed_root::<Notifications>());
+    config.clock = nsh_engine::Clock::manual(SystemTime::now());
+    let mut app = nsh_testing::Headless::start(config).unwrap();
+    app.first_render().unwrap();
+    app.press("text:更新").unwrap();
+    app.run_for(Duration::from_millis(500)).unwrap();
+    assert!(app.screen().id("text:最新结果").is_ok());
+    assert!(app.screen().id("text:已写入").is_ok());
+    app.run_for(Duration::from_secs(3)).unwrap();
+    assert!(app.screen().id("text:最新结果").is_err());
+    app.press("text:取消").unwrap();
+    app.run_for(Duration::from_secs(1)).unwrap();
+    assert!(app.screen().id("text:等待取消").is_err());
+}
+
+#[test]
 fn android_sheet_stretch_follows_panel_background() {
     use nsh_core::{MountItem, platform::Os, prelude::*};
     use std::sync::{Arc, Mutex};
@@ -222,7 +280,7 @@ mod gallery_tests {
     }
 
     #[test]
-    fn toast_layer_and_native_stub() {
+    fn toast_layer_and_async_examples() {
         let mut app = mount::<ToastPage>();
         app.press("成功提示").unwrap();
         app.wait_for("已保存到工作区").unwrap();
@@ -231,8 +289,14 @@ mod gallery_tests {
         app.press("关闭全部").unwrap();
         app.wait_for_gone("索引已刷新", std::time::Duration::from_secs(2))
             .unwrap();
-        app.press("显示原生 Toast 占位视图").unwrap();
-        app.wait_for("原生 Toast 占位\n后续对标 Burnt").unwrap();
+        app.press("异步保存").unwrap();
+        app.wait_for("工作区配置保存成功").unwrap();
+        app.press("持续加载").unwrap();
+        app.wait_for_gone("工作区配置保存成功", std::time::Duration::from_secs(2))
+            .unwrap();
+        app.press("关闭全部").unwrap();
+        app.press("附带操作按钮").unwrap();
+        app.wait_for("已归档 3 项内容").unwrap();
     }
 
     #[test]

@@ -691,6 +691,7 @@ fn home_inner(persist: bool) -> impl IntoElement {
         .text_color(|| theme().foreground)
         .child(debug_panel_stack(theme_state, false, None))
         .child(ui::toaster())
+        .child(ui::native_toaster())
 }
 
 /// 完整的组件库示例首页：对标 `rn-ui-kit` 调试首页 + 原生 `nav_stack` + `NativeList` + 全局 `Toaster`。

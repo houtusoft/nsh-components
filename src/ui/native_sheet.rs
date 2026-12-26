@@ -326,6 +326,7 @@ pub fn NativeSheet(props: NativeSheetProps, cx: Scope<NativeSheetEvent>) -> impl
             .child(children)
             // 只在弹层内容挂载期间接管全局提示，嵌套时由最上层面板显示。
             .child(nsh_ui::toaster_outlet())
+            .child(super::native_toaster())
             .into_element()
     }
 }

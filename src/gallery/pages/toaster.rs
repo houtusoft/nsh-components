@@ -1,123 +1,197 @@
 use crate::gallery::{row, section_desc};
-use crate::ui::{self, ButtonVariant, NativeToastKind, NativeToastOptions, ToastKind};
+use crate::ui::{self, ButtonVariant, NativeToastKind, ToastKind};
 use nsh_core::prelude::*;
 use std::time::Duration;
 
+const MOBILE: bool = cfg!(any(target_os = "ios", target_os = "android"));
+
+fn close_all() {
+    ui::dismiss_native_toast();
+    ui::dismiss_toast(None);
+}
+
+fn message(native: bool, title: &'static str, subtitle: &'static str, kind: ToastKind) {
+    if native {
+        ui::native_toast(title)
+            .kind(kind.into())
+            .subtitle(subtitle)
+            .show();
+    } else {
+        let mut toast = ui::toast(title).kind(kind);
+        if !subtitle.is_empty() {
+            toast = toast.description(subtitle);
+        }
+        toast.show();
+    }
+}
+
+fn load(native: bool, revision: Signal<u64>, task: &'static str, result: Option<&'static str>) {
+    revision.update(|n| *n += 1);
+    let current = revision.get_untracked();
+    let handle = if native {
+        Some(ui::native_toast(task).kind(NativeToastKind::Loading).show())
+    } else {
+        ui::toast(task)
+            .id("gallery-task")
+            .kind(ToastKind::Loading)
+            .duration(None)
+            .show();
+        None
+    };
+    let Some(title) = result else { return };
+    spawn(async move {
+        timer(Duration::from_millis(1100)).await;
+        if current != revision.get_untracked() {
+            return;
+        }
+        if let Some(handle) = handle {
+            handle.replace(
+                ui::native_toast(title)
+                    .kind(NativeToastKind::Success)
+                    .subtitle("异步任务已完成。"),
+            );
+        } else {
+            ui::toast(title)
+                .id("gallery-task")
+                .description("异步任务已完成。")
+                .kind(ToastKind::Success)
+                .show();
+        }
+    });
+}
+
 pub fn render() -> impl IntoElement {
-    let hint = if cfg!(any(target_os = "ios", target_os = "android")) {
-        "左右轻扫或向下滑动可关闭提示，短距离拖动后松手可回弹。"
+    let native = signal(MOBILE);
+    let revision = signal(0u64);
+    let reset = move || {
+        revision.update(|n| *n += 1);
+        close_all();
+    };
+    cleanup(|| ui::dismiss_toast(Some("gallery-task")));
+    let mut examples = row();
+    for (label, title, subtitle, kind, variant) in [
+        (
+            "普通",
+            "普通消息",
+            "这是一条基础提示。",
+            ToastKind::Default,
+            ButtonVariant::Outline,
+        ),
+        (
+            "信息",
+            "同步中",
+            "正在连接服务器。",
+            ToastKind::Info,
+            ButtonVariant::Secondary,
+        ),
+        (
+            "成功提示",
+            "已保存到工作区",
+            "工作区配置已写入本地。",
+            ToastKind::Success,
+            ButtonVariant::Default,
+        ),
+        (
+            "警告",
+            "空间不足",
+            "建议先清理附件缓存。",
+            ToastKind::Warning,
+            ButtonVariant::Outline,
+        ),
+        (
+            "错误提示",
+            "同步失败",
+            "请检查网络状态后重试。",
+            ToastKind::Error,
+            ButtonVariant::Destructive,
+        ),
+        (
+            "仅 Title",
+            "仅标题提示",
+            "",
+            ToastKind::Success,
+            ButtonVariant::Ghost,
+        ),
+    ] {
+        examples = examples.child(
+            ui::button()
+                .variant(variant)
+                .on_press(move |_: &_| message(native.get_untracked(), title, subtitle, kind))
+                .child(label),
+        );
+    }
+    let hint = if cfg!(target_os = "ios") {
+        "原生提示从顶部弹出，可上滑关闭。Basic 提示可向左、向右或向下滑动关闭。"
+    } else if MOBILE {
+        "原生提示显示在底部，新消息立即替换上一条。Basic 提示可左右或向下滑动关闭。"
     } else {
         "信息、成功、警告和错误图标跟随主题语义色。"
     };
-    let show_native_preview = signal(false);
-
     view()
         .gap_4()
         .child(
-            section_desc("基础 Toast（六种语义）", hint).child(
-                ui::card_content().gap_3().child(
-                    row()
-                        .child(
-                            ui::button()
-                                .variant(ButtonVariant::Outline)
-                                .on_press(|_: &_| {
-                                    ui::toast("普通消息")
-                                        .description("这是一条基础提示。")
-                                        .show();
+            section_desc("基础 Toast", hint).child(
+                ui::card_content()
+                    .gap_3()
+                    .when(MOBILE, |v| {
+                        v.child(
+                            ui::switch()
+                                .checked(native)
+                                .on_change(move |value: &bool| {
+                                    reset();
+                                    native.set(*value);
                                 })
-                                .child("普通"),
+                                .child("使用 Native Toast"),
                         )
-                        .child(
-                            ui::button()
-                                .variant(ButtonVariant::Secondary)
-                                .on_press(|_: &_| {
-                                    ui::toast("同步中")
-                                        .description("正在连接服务器。")
-                                        .kind(ToastKind::Info)
-                                        .show();
-                                })
-                                .child("信息"),
-                        )
-                        .child(
-                            ui::button()
-                                .on_press(|_: &_| {
-                                    ui::toast("已保存到工作区")
-                                        .description("工作区配置已写入本地。")
-                                        .kind(ToastKind::Success)
-                                        .show();
-                                })
-                                .child("成功提示"),
-                        )
-                        .child(
-                            ui::button()
-                                .variant(ButtonVariant::Outline)
-                                .on_press(|_: &_| {
-                                    ui::toast("空间不足")
-                                        .description("建议先清理附件缓存。")
-                                        .kind(ToastKind::Warning)
-                                        .show();
-                                })
-                                .child("警告"),
-                        )
-                        .child(
-                            ui::button()
-                                .variant(ButtonVariant::Destructive)
-                                .on_press(|_: &_| {
-                                    ui::toast("同步失败")
-                                        .description("请检查网络状态后重试。")
-                                        .kind(ToastKind::Error)
-                                        .show();
-                                })
-                                .child("错误提示"),
-                        )
-                        .child(
-                            ui::button()
-                                .variant(ButtonVariant::Ghost)
-                                .on_press(|_: &_| {
-                                    ui::toast("仅标题提示").kind(ToastKind::Success).show();
-                                })
-                                .child("仅 Title"),
-                        ),
-                ),
+                    })
+                    .child(examples),
             ),
         )
         .child(
-            section_desc("加载、原地更新与 Action 按钮", "同 ID 可原地更新。操作提示底部显示剩余时间。").child(
-                ui::card_content().gap_3().child(
+            section_desc(
+                "加载与异步任务",
+                "加载结束后显示结果。持续加载可通过「关闭全部」结束。",
+            )
+            .child(
+                ui::card_content().child(
                     row()
                         .child(
                             ui::button()
-                                .variant(ButtonVariant::Outline)
-                                .on_press(|_: &_| {
-                                    ui::toast("正在刷新索引…")
-                                        .id("refresh-index")
-                                        .kind(ToastKind::Loading)
-                                        .show();
-                                    set_timeout(Duration::from_millis(900), || {
-                                        ui::toast("索引已刷新")
-                                            .id("refresh-index")
-                                            .description("异步任务已完成。")
-                                            .kind(ToastKind::Success)
-                                            .show();
-                                    });
+                                .on_press(move |_: &_| {
+                                    load(
+                                        native.get_untracked(),
+                                        revision,
+                                        "正在刷新索引…",
+                                        Some("索引已刷新"),
+                                    )
                                 })
                                 .child("加载后完成"),
                         )
                         .child(
                             ui::button()
                                 .variant(ButtonVariant::Outline)
-                                .on_press(|_: &_| {
-                                    ui::toast("已归档 3 项内容")
-                                        .action("undo", "撤销")
-                                        .kind(ToastKind::Info)
-                                        .show();
+                                .on_press(move |_: &_| {
+                                    load(
+                                        native.get_untracked(),
+                                        revision,
+                                        "正在保存…",
+                                        Some("工作区配置保存成功"),
+                                    )
                                 })
-                                .child("附带操作按钮"),
+                                .child("异步保存"),
+                        )
+                        .child(
+                            ui::button()
+                                .variant(ButtonVariant::Outline)
+                                .on_press(move |_: &_| {
+                                    load(native.get_untracked(), revision, "持续加载", None)
+                                })
+                                .child("持续加载"),
                         )
                         .child(
                             ui::button()
                                 .variant(ButtonVariant::Ghost)
-                                .on_press(|_: &_| ui::dismiss_toast(None))
+                                .on_press(move |_: &_| reset())
                                 .child("关闭全部"),
                         ),
                 ),
@@ -125,25 +199,24 @@ pub fn render() -> impl IntoElement {
         )
         .child(
             section_desc(
-                "原生 Toast 扩展预留口子（后续对标 Burnt）",
-                "保留 iOS/Android 原生 Toast 桥接入口（`ui::native_toast_banner`），后续升级为对标 Burnt 的系统级原生 Toast。",
+                "自定义操作",
+                "操作按钮使用 Basic Toast，底部横条显示剩余时间。",
             )
             .child(
-                ui::card_content()
-                    .gap_3()
-                    .child(
-                        ui::switch()
-                            .checked(show_native_preview)
-                            .on_change(move |v: &bool| show_native_preview.set(*v))
-                            .child("显示原生 Toast 占位视图"),
-                    )
-                    .child(when(show_native_preview, || {
-                        ui::native_toast_banner(
-                            NativeToastOptions::new("原生 Toast 占位")
-                                .subtitle("后续对标 Burnt")
-                                .kind(NativeToastKind::Success),
-                        )
-                    })),
+                ui::card_content().child(
+                    row().child(
+                        ui::button()
+                            .variant(ButtonVariant::Outline)
+                            .on_press(|_: &_| {
+                                ui::dismiss_native_toast();
+                                ui::toast("已归档 3 项内容")
+                                    .action("undo", "撤销")
+                                    .kind(ToastKind::Info)
+                                    .show();
+                            })
+                            .child("附带操作按钮"),
+                    ),
+                ),
             ),
         )
 }

@@ -6,6 +6,7 @@
 @property(nonatomic, copy) NSDictionary<NSString *, NSString *> *targets;
 @property(nonatomic, copy) void (^dismiss)(NSString *);
 @property(nonatomic, weak) UIView *card;
+@property(nonatomic, strong) NSMapTable<UIView *, NSString *> *exits;
 @property(nonatomic) CGPoint origin;
 @property(nonatomic) CGFloat offset;
 @property(nonatomic, copy) NSString *identifier;
@@ -25,6 +26,7 @@
     self.origin = [touch locationInView:self.view];
     self.offset = 0;
     self.card = [self cardAt:touch.view];
+    if (self.card && [self.exits objectForKey:self.card]) return NO;
     self.identifier = self.card ? self.targets[self.card.accessibilityIdentifier] : nil;
     return self.identifier != nil;
 }
@@ -70,17 +72,16 @@
     BOOL close = self.state == UIGestureRecognizerStateEnded &&
         (fabs(x) >= 50 || (fabs(speed) >= 500 && x * speed > 0));
     CGFloat end = close ? copysign(self.view.bounds.size.width, x) : 0;
-    [self slide:x to:end duration:UIAccessibilityIsReduceMotionEnabled() ? 0 : 0.18];
+    // 先完成横移，随后上游的纵向退场在屏幕外进行。复用时清除旧动画。
+    [CATransaction begin];
     if (close) {
-        self.dismiss(self.identifier);
-        // 队列在退出期间仍允许同 ID 更新，避免复用视图时残留横向偏移。
-        __weak CALayer *layer = self.card.layer;
-        CAAnimation *exit = [layer animationForKey:@"nsh-components.toast.slide"];
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-            if ([layer animationForKey:@"nsh-components.toast.slide"] == exit)
-                [layer removeAnimationForKey:@"nsh-components.toast.slide"];
-        });
+        NSString *token = self.identifier;
+        [self.exits setObject:token forKey:self.card];
+        void (^dismiss)(NSString *) = self.dismiss;
+        [CATransaction setCompletionBlock:^{ dismiss(token); }];
     }
+    [self slide:x to:end duration:UIAccessibilityIsReduceMotionEnabled() ? 0 : 0.18];
+    [CATransaction commit];
     self.card = nil;
 }
 @end
@@ -110,6 +111,13 @@ void NSHCToastWatch(UIView *root, NSString *json, void (^dismiss)(NSString *)) {
         if (![item isKindOfClass:NSHCToastPan.class]) continue;
         NSHCToastPan *existing = (NSHCToastPan *)item;
         if (existing.root == root) {
+            for (UIView *card in existing.exits.keyEnumerator.allObjects) {
+                NSString *key = card.accessibilityIdentifier;
+                if (key && targets[key] && ![targets[key] isEqual:[existing.exits objectForKey:card]]) {
+                    [card.layer removeAnimationForKey:@"nsh-components.toast.slide"];
+                    [existing.exits removeObjectForKey:card];
+                }
+            }
             existing.targets = targets;
             existing.dismiss = dismiss;
             return;
@@ -118,6 +126,7 @@ void NSHCToastWatch(UIView *root, NSString *json, void (^dismiss)(NSString *)) {
     NSHCToastPan *pan = [NSHCToastPan new];
     [pan addTarget:pan action:@selector(pan)];
     pan.root = root;
+    pan.exits = [NSMapTable weakToStrongObjectsMapTable];
     pan.targets = targets;
     pan.dismiss = dismiss;
     pan.maximumNumberOfTouches = 1;

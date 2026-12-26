@@ -1,5 +1,12 @@
 # 进度与验收
 
+## 2026-12-26 原生 Toast 与 Basic 横滑退场
+
+- 增加 `ui::native_toast`、`ui::native_toaster` 和 `ui::dismiss_native_toast`。iOS 使用可上滑关闭的 UIKit 顶部胶囊，Android 使用当前窗口的原生 PopupWindow，即时替换消息。加载使用居中的原生进度控件。Gallery 可切换 Native 和 Basic，操作按钮仍走 Basic。
+- Basic 的横向滑出动画结束后才通知上游关闭。无界面测试覆盖同 ID 更新后旧手势失效、原生句柄替换与取消、桌面回退和示例异步操作。
+- iPhone 17 Pro 模拟器（iOS 26.4.1）和 Android 15 模拟器覆盖普通页面、分区 NativeSheet、连续替换、加载转成功、返回后清理和 Basic 左右横滑。iOS 另验证顶部上滑关闭。未验证真机触感及 iOS 15–18 的实际外观。
+- 默认 41 项、Gallery 111 项测试通过。示例配置、格式、full、示例包、工作区与两端 Clippy、打包清单和差异检查通过，Xcode 模拟器和 Android Debug 构建成功。
+
 ## Toast 加载图标跟随主色
 
 - 加载圆环使用主题的 `primary`，保留原有动画。无界面测试检查加载时切换主色后的圆环描边，以及同 ID 更新为信息、成功、警告和错误时的图标颜色。
