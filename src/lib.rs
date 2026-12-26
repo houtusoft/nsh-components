@@ -8,6 +8,7 @@ pub use nsh_ui;
 
 pub mod theme;
 pub mod ui;
+pub use ui::haptics;
 
 #[cfg(feature = "gallery")]
 pub mod gallery;

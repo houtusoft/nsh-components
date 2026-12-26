@@ -53,3 +53,30 @@ fn scroll_touch_delay_keeps_the_upstream_builder() {
     let _: Scroll = scroll().delays_content_touches(false).child(text("按钮"));
     let _: Scroll = scroll().horizontal().delays_content_touches(|| true);
 }
+
+#[test]
+fn custom_haptics_use_the_public_component_api() {
+    use nsh_components::haptics;
+    let _: fn(haptics::Haptic) = haptics::play;
+    let _: fn(haptics::HapticImpact) = haptics::impact;
+    let _: [fn(); 5] = [
+        haptics::button,
+        haptics::selection,
+        haptics::success,
+        haptics::warning,
+        haptics::error,
+    ];
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    {
+        haptics::button();
+        haptics::impact(haptics::HapticImpact::Light);
+        haptics::success();
+        haptics::warning();
+        haptics::error();
+        let ticks = haptics::slider();
+        ticks.tick(2.);
+        ticks.tick((2., 7.));
+        ticks.reset();
+        ui::haptics::SliderFeedback::new(ui::SliderHaptics::Interval(5.)).tick(10.);
+    }
+}

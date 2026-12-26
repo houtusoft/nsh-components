@@ -106,14 +106,11 @@ impl NativeToastOptions {
         let lifetime = self.lifetime();
         #[cfg(any(target_os = "ios", target_os = "android"))]
         if self.haptics {
-            let feedback = match self.kind {
-                NativeToastKind::Success => Some(HapticNotification::Success),
-                NativeToastKind::Warning => Some(HapticNotification::Warning),
-                NativeToastKind::Error => Some(HapticNotification::Error),
-                _ => None,
-            };
-            if let Some(kind) = feedback {
-                crate::ui::haptics::play(Haptic::Notification(kind));
+            match self.kind {
+                NativeToastKind::Success => crate::haptics::success(),
+                NativeToastKind::Warning => crate::haptics::warning(),
+                NativeToastKind::Error => crate::haptics::error(),
+                _ => {}
             }
         }
         #[cfg(not(any(target_os = "ios", target_os = "android")))]

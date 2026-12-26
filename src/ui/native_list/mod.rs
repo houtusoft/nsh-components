@@ -422,7 +422,7 @@ impl RowFeedback {
         if cfg!(any(target_os = "ios", target_os = "android"))
             && self.0.is_some_and(|enabled| enabled.get_untracked())
         {
-            crate::ui::haptics::play(Haptic::Selection);
+            crate::haptics::selection();
         }
     }
 }

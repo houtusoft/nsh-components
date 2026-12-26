@@ -97,6 +97,8 @@ pub fn App() -> impl IntoElement {
 
 移动端 `ui::checkbox()`、`ui::radio_group()`、`ui::toggle()`、`ui::toggle_group()` 和 `ui::tabs()` 默认在用户改变选择时反馈一次。对应的 `checkbox_with_haptics(false)`、`radio_group_with_haptics(false)`、`toggle_with_haptics(false)`、`toggle_group_with_haptics(false)` 和 `tabs_with_haptics(false)` 可关闭触感。普通按钮默认无震动，使用 `ui::button_with_haptics(true).child("确认")` 开启。以上入口保留原 Builder 和业务回调。
 
+自定义控件可在 NSH 事件回调中调用 `nsh_components::haptics::button()`、`selection()`、`impact(...)`、`success()`、`warning()`、`error()`。自定义滑块用 `haptics::slider()` 创建独立的分档与限流记录。详见[手动触感](docs/controls.md#手动触感)。
+
 运行 iOS 15 的 iPhone 6s、6s Plus 和第一代 SE 会尝试使用 [AudioServices 短反馈](docs/controls.md#旧款-iphone-的触感)。iPhone 7、7 Plus 和更新机型沿用系统触感。
 
 Gallery 和 `theme::default_tokens()` 通过 `dialog-from-press = 0` 让 Dialog 和 AlertDialog 从面板中心缩放。在调用方已有的主题令牌中设置 `tokens.set_number("dialog-from-press", 1.0)`，或给局部作用域传入 `theme::ScopeTokens::new().set("dialog-from-press", 1.0)`，可恢复从按下位置展开的效果。

@@ -41,6 +41,8 @@ fn button_actions() {
     a.press("text:Native Button").unwrap();
     a.press("text:Filled").unwrap();
     assert_eq!(a.screen().count("text:已完成 3 次操作").unwrap(), 1);
+    a.press("text:原生点击震动").unwrap();
+    assert_eq!(a.screen().count("text:已完成 4 次操作").unwrap(), 1);
     assert!(!a.screen().enabled("role:button[原生禁用]").unwrap());
 }
 
@@ -95,4 +97,30 @@ fn slider_keyboard_updates_volume() {
     app.press_key("right").unwrap();
     app.wait_for("text:音量 31 · 结束值 30").unwrap();
     assert_eq!(app.screen().count("text:音量 31 · 结束值 30").unwrap(), 1);
+}
+
+#[component]
+fn CustomSlider() -> impl IntoElement {
+    let value = signal(10.);
+    let ticks = nsh_components::haptics::slider();
+    let end = ticks.clone();
+    view()
+        .child(
+            ui::slider_with_haptics(ui::SliderHaptics::Off)
+                .value(move || Some(ui::SliderValue::Single(value.get())))
+                .on_change(move |v: &ui::SliderValue| {
+                    ticks.tick(*v);
+                    value.set(v.end());
+                })
+                .on_change_end(move |_: &ui::SliderValue| end.reset()),
+        )
+        .child(text(move || format!("当前值 {}", value.get())))
+}
+
+#[test]
+fn manual_slider_feedback_preserves_value_changes() {
+    let mut app = render::<CustomSlider>();
+    app.press_key("tab").unwrap();
+    app.press_key("right").unwrap();
+    app.wait_for("text:当前值 11").unwrap();
 }

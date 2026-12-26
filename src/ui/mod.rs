@@ -179,7 +179,7 @@ pub use nsh_ui::{
     tabs_trigger as nsh_tabs_trigger,
 };
 
-mod haptics;
+pub mod haptics;
 pub mod tabs;
 pub use tabs::*;
 pub mod dropdown;

@@ -1,7 +1,7 @@
 //! 移动端系统原生控件封装（Switch、Slider、Button / iOS 26 液态玻璃按钮）。
 //! 通用跨平台按钮、开关、滑块请直接使用 `ui::button`、`ui::switch`、`ui::slider`（来自 `nsh-ui`）。
 
-use crate::theme::theme;
+use crate::{haptics, theme::theme};
 use nsh_core::prelude::*;
 
 #[cfg(target_os = "ios")]
@@ -157,7 +157,7 @@ macro_rules! selection_control {
         pub fn $configured(enabled: bool) -> nsh_ui::$element {
             let control = nsh_ui::$upstream();
             if enabled && cfg!(any(target_os = "ios", target_os = "android")) {
-                control.on_change(|_: &$value| crate::ui::haptics::play(Haptic::Selection))
+                control.on_change(|_: &$value| haptics::selection())
             } else {
                 control
             }
@@ -192,7 +192,7 @@ selection_control!(switch, switch_with_haptics, SwitchElement, bool);
 pub fn button_with_haptics(enabled: bool) -> nsh_ui::ButtonElement {
     let button = nsh_ui::button();
     if enabled && cfg!(any(target_os = "ios", target_os = "android")) {
-        button.on_press(|_: &_| crate::ui::haptics::play(Haptic::Selection))
+        button.on_press(|_: &_| haptics::button())
     } else {
         button
     }
@@ -249,14 +249,14 @@ pub fn system_switch_with_haptics(
     {
         let with_feedback = move |next| {
             if haptics {
-                crate::ui::haptics::play(Haptic::Selection);
+                haptics::selection();
             }
             change(next);
         };
         // 直接操作 UISwitch 时 UIKit 自带反馈，避免重复触发。
         #[cfg(target_os = "ios")]
         let on_switch = move |next| {
-            if crate::ui::haptics::legacy_ios() {
+            if haptics::legacy_ios() {
                 with_feedback(next);
             } else {
                 change(next);
@@ -331,7 +331,7 @@ pub enum SliderHaptics {
 }
 
 impl SliderHaptics {
-    fn crossed(self, previous: f64, next: f64, step: f64) -> bool {
+    pub(super) fn crossed(self, previous: f64, next: f64, step: f64) -> bool {
         let interval = match self {
             Self::Off => return false,
             Self::Interval(n) if n.is_finite() && n > 0. => n,
@@ -339,37 +339,6 @@ impl SliderHaptics {
         };
         let bucket = |v: f64| (v / interval).floor();
         bucket(previous) != bucket(next)
-    }
-}
-
-#[derive(Clone, Copy, Default)]
-struct SliderGesture {
-    previous: Option<nsh_ui::SliderValue>,
-    last_tick: Option<std::time::Instant>,
-}
-
-impl SliderGesture {
-    fn tick(
-        &mut self,
-        feedback: SliderHaptics,
-        value: nsh_ui::SliderValue,
-        now: std::time::Instant,
-    ) -> bool {
-        let crossed = self.previous.replace(value).is_none_or(|old| {
-            feedback.crossed(old.start(), value.start(), 0.)
-                || feedback.crossed(old.end(), value.end(), 0.)
-        });
-        feedback != SliderHaptics::Off && crossed && self.allow_tick(now)
-    }
-
-    fn allow_tick(&mut self, now: std::time::Instant) -> bool {
-        if self.last_tick.is_some_and(|last| {
-            now.saturating_duration_since(last) < std::time::Duration::from_millis(50)
-        }) {
-            return false;
-        }
-        self.last_tick = Some(now);
-        true
     }
 }
 
@@ -384,19 +353,11 @@ pub fn slider_with_haptics(feedback: SliderHaptics) -> nsh_ui::SliderElement {
     if feedback == SliderHaptics::Off || !cfg!(any(target_os = "ios", target_os = "android")) {
         return control;
     }
-    use nsh_ui::SliderValue;
-    let gesture = std::rc::Rc::new(std::cell::Cell::new(SliderGesture::default()));
+    let gesture = haptics::SliderFeedback::new(feedback);
     let reset = gesture.clone();
     control
-        .on_change(move |value: &SliderValue| {
-            let mut state = gesture.get();
-            let tick = state.tick(feedback, *value, std::time::Instant::now());
-            gesture.set(state);
-            if tick {
-                crate::ui::haptics::play(Haptic::Selection);
-            }
-        })
-        .on_change_end(move |_: &SliderValue| reset.set(SliderGesture::default()))
+        .on_change(move |value: &nsh_ui::SliderValue| gesture.tick(*value))
+        .on_change_end(move |_: &nsh_ui::SliderValue| reset.reset())
 }
 
 /// 移动端原生单值横向滑块（iOS `UISlider` / Android `SeekBar`，范围 0..=100，步长 0 表示连续）。
@@ -435,7 +396,7 @@ pub fn system_slider_with_haptics(
         let revision = signal(0u32);
         let slider = control("slider", label, disabled);
         #[cfg(target_os = "ios")]
-        let ticks = std::cell::RefCell::new(SliderGesture::default());
+        let ticks = std::cell::RefCell::new(haptics::SliderGesture::default());
         #[cfg(target_os = "android")]
         let anchor = element_ref();
         #[cfg(target_os = "android")]
@@ -462,10 +423,10 @@ pub fn system_slider_with_haptics(
                     if next != previous {
                         if feedback.crossed(previous, next, step) {
                             #[cfg(target_os = "ios")]
-                            if !crate::ui::haptics::legacy_ios()
+                            if !haptics::legacy_ios()
                                 || ticks.borrow_mut().allow_tick(std::time::Instant::now())
                             {
-                                crate::ui::haptics::play(Haptic::Selection);
+                                haptics::selection();
                             }
                             #[cfg(target_os = "android")]
                             anchor.command("tick", nsh_core::JsonValue::Null);
@@ -568,21 +529,4 @@ fn switch_track_follows_thumb() {
     assert_eq!(blend_track(primary, 0.), 0x66808088);
     assert_eq!(blend_track(primary, 0.5), 0xb35184bbu32 as i32);
     assert_eq!(blend_track(primary, 1.), primary);
-}
-
-#[cfg(test)]
-#[test]
-fn shared_slider_limits_both_thumbs_without_delayed_ticks() {
-    use SliderHaptics::{Interval, Off};
-    use nsh_ui::SliderValue::Range;
-    let start = std::time::Instant::now();
-    let at = |ms| start + std::time::Duration::from_millis(ms);
-    let mut drag = SliderGesture::default();
-    let interval = Interval(5.);
-    assert!(drag.tick(interval, Range(1., 20.), start));
-    assert!(!drag.tick(interval, Range(5., 20.), at(12)));
-    assert!(!drag.tick(interval, Range(6., 20.), at(55)));
-    assert!(drag.tick(interval, Range(6., 40.), at(65)));
-    assert!(drag.tick(interval, Range(11., 40.), at(115)));
-    assert!(!SliderGesture::default().tick(Off, Range(10., 20.), start));
 }

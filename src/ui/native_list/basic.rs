@@ -759,9 +759,9 @@ fn play_tap(pulse: AnimatedValue) {
 pub(super) fn switch_feedback(model: Signal<ListModel>, id: &str) {
     if model.with_untracked(|m| m.find(id).is_some_and(|(_, r)| r.switch_haptics)) {
         #[cfg(target_os = "ios")]
-        crate::ui::haptics::play(Haptic::Impact(HapticImpact::Light));
+        crate::haptics::impact(HapticImpact::Light);
         #[cfg(not(target_os = "ios"))]
-        crate::ui::haptics::play(Haptic::Selection);
+        crate::haptics::selection();
     }
 }
 

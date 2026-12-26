@@ -71,7 +71,7 @@ impl Selection {
             self.local.set(Some(value.clone()));
         }
         if cfg!(any(target_os = "ios", target_os = "android")) && self.haptics.get_untracked() {
-            crate::ui::haptics::play(Haptic::Selection);
+            crate::haptics::selection();
         }
         self.cx.emit(TabsEvent::Change(value));
     }
