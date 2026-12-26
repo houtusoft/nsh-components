@@ -77,4 +77,4 @@ Android 的 AAB 和原生调试符号另存为 `android-extra`，仅在 Actions 
 
 - macOS 和 iOS 在同一个 `macos-26` 任务内串行执行，只占一个 Mac runner，避免同时写入 NSH 生成目录。iOS 使用自有 Xcode 工程的 Release archive 和 nsh-build 构建阶段，跳过需要 Apple 签名的导出步骤。
 - Android 在 Ubuntu 上用 JDK 17、SDK 36、NDK 27.0.12077973 执行 `nsh-build package android`。Windows x64 和 ARM64 分别使用 `windows-2025` 和 `windows-11-arm`。Linux 和 Windows 使用官方 `nsh package`。
-- [安装脚本](../tools/install-nsh.sh) 固定 NSH 0.11.0 四种宿主下载包和 SHA-256。升级时同时核对工作流内的 `NSH_BUILD_REV`、移动端接入工程、Cargo 依赖和 SDK。移动端原生脚本指定 Rust nightly，CI 跟随同一通道。
+- [安装脚本](../tools/install-nsh.sh) 固定 NSH 0.11.1 四种宿主下载包和 SHA-256。升级时同时核对工作流内的 `NSH_BUILD_REV`、移动端接入工程、Cargo 依赖和 SDK。移动端原生脚本指定 Rust nightly，CI 跟随同一通道。

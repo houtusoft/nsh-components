@@ -5,5 +5,5 @@ edition = "2024"
 publish = false
 
 [dependencies]
-nsh-core = "0.11"
+nsh-core = "0.11.1"
 nsh-components = { path = "../..", features = ["gallery", "full"] }

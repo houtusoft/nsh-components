@@ -30,26 +30,26 @@ emoji-picker = ["nsh-base/emoji-picker"]
 math = ["nsh-base/math"]
 
 [dependencies]
-nsh-core = "0.11"
-nsh-base = { version = "0.11", default-features = false }
+nsh-core = "0.11.1"
+nsh-base = { version = "0.11.1", default-features = false }
 # crates.io 的 0.1.0 仍使用 NSH 0.10，固定官方支持 0.11 的提交。
 nsh-ui = { version = "0.2.0", git = "https://github.com/native-shell/nsh-ui", rev = "a76fd460eb052afaca003ace4aa7ac48a66b3372" }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 libc = "0.2"
-nsh-platform-ios = { version = "0.11", default-features = false }
+nsh-platform-ios = { version = "0.11.1", default-features = false }
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSString"] }
 objc2-ui-kit = { version = "0.3", default-features = false, features = ["UILabel", "UIActivityIndicatorView", "UIFont", "NSText", "UISwitch", "UISlider", "UIButton", "UIButtonConfiguration", "UIColor", "UIImage", "UIControl", "UIAction", "UIAccessibility", "UIResponder", "UIView", "UIWindow", "UIScrollView", "objc2-core-foundation", "UIMenuElement", "block2"] }
 block2 = "0.6"
 
 [target.'cfg(target_os = "android")'.dependencies]
-nsh-platform-android = { version = "0.11", default-features = false }
+nsh-platform-android = { version = "0.11.1", default-features = false }
 ndk-context = "0.1"
 
 [dev-dependencies]
-nsh-engine = { version = "0.11", default-features = false }
-nsh-testing = { version = "0.11", default-features = false }
+nsh-engine = { version = "0.11.1", default-features = false }
+nsh-testing = { version = "0.11.1", default-features = false }
 
 [target.'cfg(any(target_os = "ios", target_os = "android"))'.dependencies]
 serde_json = "1"

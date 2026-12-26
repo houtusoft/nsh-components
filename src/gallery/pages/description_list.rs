@@ -16,7 +16,7 @@ pub fn render() -> impl IntoElement {
                     .child(
                         ui::description_item()
                             .child(ui::description_term().child("底层框架"))
-                            .child(ui::description_details().child("NSH 0.11.0")),
+                            .child(ui::description_details().child("NSH 0.11.1")),
                     )
                     .child(
                         ui::description_item()

@@ -14,7 +14,10 @@ pub fn render() -> impl IntoElement {
 
     let rows = DataTableRows::new(4)
         .texts("name", ["nsh-components", "nsh-ui", "nsh-core", "nsh-base"])
-        .texts("version", ["0.1.0", "0.1.0", "0.11.0", "0.11.0"])
+        .texts(
+            "version",
+            [env!("CARGO_PKG_VERSION"), "0.2.0", "0.11.1", "0.11.1"],
+        )
         .texts("status", ["就绪", "已接入", "最新", "最新"]);
 
     view().gap_4().child(
